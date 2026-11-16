@@ -30,6 +30,7 @@
 #include "perfhud.h"
 #include "fps.h"
 #include "possess.h"
+#include "ds3_icon_sheets.h"
 #include "attunetrace.h"
 #include "saveredirect.h"
 #include "serverblock.h"
@@ -659,6 +660,8 @@ static DWORD WINAPI Run(LPVOID) {
     fps::Start(game);
     // Boss Mode possession ([boss] enabled = 1, arena sessions and test kits only): DS3's own NPC control call.
     possess::Start(game);
+    // DS3 icon cells for ported items ([ds3_icons]; on unless enabled = 0): icon ids 20000+ to the sheets' extension rows.
+    ds3_icon_sheets::Start(game);
     // Hide first: the overlay's start (a D3D device to find Present) can hold this up long
     // enough for the game's first screens to show.
     if (c.enabled && c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);
