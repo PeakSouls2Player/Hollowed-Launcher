@@ -124,6 +124,7 @@ public partial class SettingsPage : Pad.IPadPage
                 box.AddChild(rule);
                 box.MoveChild(rule, title.GetIndex() + 1);
             }
+            else if (child is GridContainer or VBoxContainer && child is Container late) Hairlines(late);
             else if (child is CheckButton or HBoxContainer)
             {
                 var line = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.13f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
@@ -131,6 +132,28 @@ public partial class SettingsPage : Pad.IPadPage
                 box.MoveChild(line, child.GetIndex() + 1);
             }
         }
+    }
+
+    /// <summary>
+    /// Hairlines under the rows of a list or table a section fills or refills later (the health check's lines, the
+    /// bindings table): drawn by the container itself after each layout, so rows that come and go keep them.
+    /// </summary>
+    static void Hairlines(Container rows)
+    {
+        if (rows.HasMeta("hairlines")) return;
+        rows.SetMeta("hairlines", true);
+        rows.SortChildren += rows.QueueRedraw;
+        rows.Draw += () =>
+        {
+            var colour = new Color(LauncherTheme.Accent, 0.13f);
+            float last = -1;
+            foreach (float y in rows.GetChildren().OfType<Control>().Where(c => c.Visible).Select(c => Mathf.Round(c.Position.Y + c.Size.Y)).Distinct().Order())
+            {
+                // Between two rows, in the middle of the gap; none under the last.
+                if (last >= 0) rows.DrawLine(new Vector2(0, last + 2), new Vector2(rows.Size.X, last + 2), colour, 1);
+                last = y;
+            }
+        };
     }
 
     void ShowCategory(int index)
