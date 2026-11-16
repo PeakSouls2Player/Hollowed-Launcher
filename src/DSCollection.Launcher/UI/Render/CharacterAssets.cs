@@ -187,7 +187,43 @@ public static class CharacterAssets
         if (body != Game.Ds3 && Fitted(body, assembler) is { } fitted)
             return await Task.Run(() => fitted.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, On(body, pose ?? Pose.Ds3Idle), look))
                 .ConfigureAwait(false);
+        if (body == Game.Ds3 && draft.Game == Game.Dsr && await DsrOnDs3(draft, assembler, ids, pose, look).ConfigureAwait(false) is { } dsrOnDs3)
+            return dsrOnDs3;
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A DSR character on DS3's body (the Appearance page draws every world in DS3's parts): each piece with no DS3 version
+    /// (most of DS1's own armour, its catalysts, talismans and many weapons: 183 of its 432 rows) is DSR's own part fitted
+    /// onto DS3's body, instead of being left out (a bare torso where the chest armour was). A mapped row DS3's table does
+    /// not have counts as no version. Null when every piece has a DS3 version or DSR's data is missing.
+    /// </summary>
+    static async Task<AssembledCharacter?> DsrOnDs3(LoadoutDraft draft, Ds3CharacterAssembler assembler,
+        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose? pose, Appearance look)
+    {
+        if (_dsrOwn.Value is not { Skeleton: { } dsrSkeleton } native || assembler.Skeleton is not { } ds3Skeleton) return null;
+        int? Own(SlotKind kind) => draft[new EquipSlot(kind, 0)]?.Id;
+        int? Known(int? row, bool weapon) => row is int r && (weapon ? assembler.Table.WeaponModel(r) != null : assembler.Table.Armor(r) != null) ? r : null;
+        var slots = new (string Role, int? Own, int? Ds3)[]
+        {
+            ("Head", Own(SlotKind.Head), Known(ids.Head, false)), ("Chest", Own(SlotKind.Chest), Known(ids.Chest, false)),
+            ("Hands", Own(SlotKind.Hands), Known(ids.Hands, false)), ("Legs", Own(SlotKind.Legs), Known(ids.Legs, false)),
+            ("RightWeapon", Own(SlotKind.RightHand), Known(ids.Right, true)), ("LeftWeapon", Own(SlotKind.LeftHand), Known(ids.Left, true)),
+        };
+        var gaps = slots.Where(s => s.Own != null && s.Ds3 == null).Select(s => s.Role).ToHashSet();
+        if (gaps.Count == 0) return null;
+        HeldKind Kind(int i) => slots[i].Ds3 is int d ? assembler.Table.WeaponKind(d) : slots[i].Own is int n ? native.Table.WeaponKind(n) : HeldKind.Unknown;
+        var held = (pose ?? Pose.Ds3Idle).Holding(Kind(4), Kind(5));
+        return await Task.Run(() =>
+        {
+            var built = assembler.Assemble(slots[0].Ds3, slots[1].Ds3, slots[2].Ds3, slots[3].Ds3, slots[4].Ds3, slots[5].Ds3, held, look);
+            var fit = BodyFit.Deltas(dsrSkeleton, ds3Skeleton, held.Solve(ds3Skeleton), toDs3: true);
+            int? Gap(int i) => gaps.Contains(slots[i].Role) ? slots[i].Own : null;
+            var fill = native.Assemble(Gap(0), Gap(1), Gap(2), Gap(3), Gap(4), Gap(5), held, deltas: fit);
+            var notes = built.Notes.Concat(fill.Notes.Where(n => gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal))))
+                .Concat(gaps.Select(r => $"{r}: no Dark Souls III version, drawn as Dark Souls' own"));
+            return PartFill.Replace(built, fill, gaps, notes, look);
+        }).ConfigureAwait(false);
     }
 
     /// <summary>DS2's or DSR's own body wearing DS3 rows through GearPort's tables, DS3's pieces fitted where that game has none.</summary>
