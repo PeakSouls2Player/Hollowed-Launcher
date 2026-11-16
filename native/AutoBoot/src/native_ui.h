@@ -47,6 +47,8 @@ struct Prompt {
     const char* label;    // "Search"
 };
 float PromptWidth(const Pen& pen, const Prompt& p, bool pad, float size = 1);
+// The button or key alone (no label), its left end at at.x, centred on at.y; returns its width. draw false: measure.
+float DrawButton(ImDrawList* dl, const Pen& pen, const Prompt& p, bool pad, ImVec2 at, float size = 1, float alpha = 1, bool draw = true);
 // Draws "<icon>:<label>" with its left end at at.x, centred on at.y; returns its width.
 float DrawPrompt(ImDrawList* dl, const Pen& pen, const Prompt& p, bool pad, ImVec2 at, float size = 1, float alpha = 1);
 
@@ -97,6 +99,28 @@ namespace nativeui {
 // A game without them stays silent: a sound of another game would be worse than none.
 enum class Sound { Move, Decide, Back };
 void Play(GameId game, Sound sound);
+
+}  // namespace nativeui
+}  // namespace autoboot
+
+namespace autoboot {
+namespace nativeui {
+
+// ---- In step with the game's own menu.
+// The entries are known to be up from the game's menu code running, which is seen to stop a moment after the menu is
+// gone; the games also fade a closing menu out. So an entry leaves on the menu's own close input (pad B or START, Esc,
+// Q, Backspace), as the menu starts to go, instead of after it: PresenceAlpha gives the entry's opacity this frame: in
+// over 90 ms when it appears, out over 70 ms from the close input, and back in if the menu is still there 0.4 s later
+// (the press closed a box over it, not the menu). present false: gone at once.
+struct Presence {
+    bool was = false;
+    ULONGLONG since = 0, leaveAt = 0;
+};
+float PresenceAlpha(Presence& p, bool present, bool closeInput, ULONGLONG now);
+// The close input went down this frame (render thread; now = this frame's tick, the same for every caller).
+bool CloseInput(ULONGLONG now, bool gameHasFocus, WORD padButtons);
+// The opacity of the entries drawn after it this frame (GuideEntry, LooseEntry); BeginFrame sets it back to 1.
+void SetEntryAlpha(float alpha);
 
 }  // namespace nativeui
 }  // namespace autoboot

@@ -171,7 +171,7 @@ void DsrTick(GameId game, ULONGLONG now) {
     lastRow = row;
     lastId = id;
     if (id == 0xFFFFFFFF || (id & 0x0FFFFFFF) == 0x0FFFFFFF) return;
-    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 300);
+    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 120);
 }
 
 
@@ -294,7 +294,7 @@ void Ds2Tick(GameId game, ULONGLONG now) {
     lastCursor = cursor;
     lastId = id;
     if (id == 0 || id == 0xFFFFFFFF) return;
-    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 300);
+    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 120);
 }
 
 }  // namespace
@@ -343,7 +343,7 @@ void Tick(GameId game, ULONGLONG now) {
     lastIndex = index;
     lastId = id;
     if ((id & 0x0FFFFFFF) == 0x0FFFFFFF) return;
-    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 300);
+    codexlink::Offer(codexlink::Kind::Item, codexlink::ItemQuery(game, "any", static_cast<int>(id)), 120);
 }
 
 

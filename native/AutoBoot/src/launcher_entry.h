@@ -43,7 +43,9 @@ namespace autoboot {
 //   ds3_latch / dsr_latch / ds2_latch = 0 (DS2: 1)  1: the signal opens only after a START or Esc seen by our hooks while it was
 //                         closed (within 3 s), and closes on the next START / Esc or when the signal itself does.
 //                         A class or field that also runs in the world then cannot show the plate by itself.
-//   hold_ms = 250         the menu counts as open this long after the last call
+//   hold_ms = 250         the menu counts as open this long after the last call (its code pauses between frames; at
+//                         120 the travel signal blinked closed, nativeui travel1 2026-11-16). The entries do not
+//                         wait for it to close: they leave on the menu's own close input (native_ui.h PresenceAlpha)
 //   x, y                  where the entry sits, as fractions of the game's screen (default: next to each game's menu,
 //                         entry_plate.h)
 // Evidence and what is still to confirm: docs/research/launcher-entry.md.

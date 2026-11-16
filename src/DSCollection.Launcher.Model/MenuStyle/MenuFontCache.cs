@@ -49,7 +49,7 @@ public static class MenuFontCache
     /// <summary>The icons of DSR's font: the Xbox pad set and the key caps (font\english\DSFont24, 2026-11-15).</summary>
     public static readonly IReadOnlyDictionary<string, int> DsrIcons = new Dictionary<string, int>
     {
-        ["y"] = 9347, ["x"] = 9348, ["cancel"] = 9349, ["ok"] = 9350, ["r3"] = 9357, ["l3"] = 9358,
+        ["y"] = 9347, ["x"] = 9348, ["cancel"] = 9349, ["ok"] = 9350, ["rb"] = 9353, ["lb"] = 9355, ["r3"] = 9357, ["l3"] = 9358,
         ["key_enter"] = 14117, ["key_esc"] = 14118, ["key_slash"] = 14132, ["key_f4"] = 14137,
         ["key_down"] = 14157, ["key_up"] = 14158,
     };
@@ -57,7 +57,7 @@ public static class MenuFontCache
     /// <summary>The icons of DS2's font (font\English\FeFont_Small): the pad buttons as the key guide uses them.</summary>
     public static readonly IReadOnlyDictionary<string, int> Ds2Icons = new Dictionary<string, int>
     {
-        ["y"] = 9312, ["x"] = 9313, ["r3"] = 9322, ["l3"] = 9323, ["ok"] = 9330, ["cancel"] = 9331,
+        ["y"] = 9312, ["x"] = 9313, ["rb"] = 9318, ["lb"] = 9320, ["r3"] = 9322, ["l3"] = 9323, ["ok"] = 9330, ["cancel"] = 9331,
     };
 
     /// <summary>DSR: font\english\DSFont24.ccm.dcx and .tpf.dcx, loose in the install.</summary>
@@ -175,7 +175,7 @@ public static class MenuFontCache
 
     static string Stamp(params string[] paths) =>
         string.Join("|", paths.Select(p => $"{Path.GetFileName(p)}:{new FileInfo(p).Length}:{File.GetLastWriteTimeUtc(p).Ticks}"))
-            .Replace('\t', ' ') + "|v" + FormatVersion;
+            .Replace('\t', ' ') + "|v" + FormatVersion + "|icons2";  // icons2: LB and RB joined the icon set (2026-11-16), so older caches rebuild
 
     static bool UpToDate(string outDir, string stamp)
     {

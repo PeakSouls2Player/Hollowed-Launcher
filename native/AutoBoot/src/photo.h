@@ -30,6 +30,8 @@ void HandleInput(bool focus, bool inWorld, bool blocked);
 void Request(bool on);
 
 bool Active();
+// The poll thread, every tick: the game's character object (GameState::PlayerPtr), for [photo] hide_player.
+void SetPlayer(uintptr_t player);
 // Photo mode is on and wants an ImGui frame this frame (the filter, the bar or the flash).
 bool WantsFrame();
 // Inside the overlay's ImGui frame: the filter over the whole picture and, unless a shot is taken this frame, the bar.

@@ -806,7 +806,7 @@ void DsrTick(GameId game, ULONGLONG now) {
     }
     bool resting = DsrRestTick(now, talking, list);
     g_dsrResting.store(resting, std::memory_order_relaxed);
-    if (t && speaker && !resting) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, speaker), 300);
+    if (t && speaker && !resting) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, speaker), 120);
 }
 
 
@@ -1010,7 +1010,7 @@ void Ds2TalkTick(GameId game, ULONGLONG now, bool resting) {
         Log("codex link: npc talk ended; npc latch cleared");
         speaker = nullptr;
     }
-    if (speaker && !resting) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, speaker), 300);
+    if (speaker && !resting) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, speaker), 120);
 }
 
 }  // namespace
@@ -1043,7 +1043,7 @@ void Tick(GameId game, ULONGLONG now, bool resting) {
     if (cfg.scan) ScanKey(repo);
     if (cfg.cls.empty() || cfg.offset < 0) {
         std::string talk = TalkTick(repo, now, resting);
-        if (!talk.empty()) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, talk), 300);
+        if (!talk.empty()) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, talk), 120);
         return;
     }
     // The place an earlier run's scan found (npc_class / npc_offset), instead of the latch.
@@ -1061,7 +1061,7 @@ void Tick(GameId game, ULONGLONG now, bool resting) {
         else Log("codex link: npc name id=%d name=\"%s\"", id, name.c_str());
         lastId = id;
     }
-    if (id >= 0 && !name.empty()) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, name), 300);
+    if (id >= 0 && !name.empty()) codexlink::Offer(codexlink::Kind::Npc, codexlink::NpcQuery(game, name), 120);
 }
 
 }  // namespace codexnpc

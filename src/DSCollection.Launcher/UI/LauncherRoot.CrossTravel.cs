@@ -145,7 +145,7 @@ public partial class LauncherRoot
     /// </summary>
     OverlaySettings WithCrossSession(Game game, OverlaySettings overlay) =>
         CrossGameDestinations.Session(overlay, _settings.PlayMode, game, SaveSyncRecord.Load(_characters.Directory, game)?.Slot,
-            MenuStyleCache.DefaultRoot);
+            MenuStyleCache.DefaultRoot) with { BonfireArtDirectory = DSCollection.Launcher.Model.Hubs.BonfireArt.RootDirectory };
 
     /// <summary>
     /// The games' own menu looks for the travel pages, cut from the installs into the cache once and again after a game
@@ -160,6 +160,9 @@ public partial class LauncherRoot
             MenuStyleCache.BuildAll(settings, MenuStyleCache.DefaultRoot, notes);
             MenuFontCache.BuildAll(settings, MenuStyleCache.DefaultRoot, notes);
             MenuSoundCache.BuildAll(settings, MenuStyleCache.DefaultRoot, notes);
+            // DS2's travel grid shows another game's areas and bonfires with the Codex's own pictures.
+            MenuPictureCache.BuildAll(DSCollection.Core.Wiki.WikiLibrary.Load(), DSCollection.Core.Difficulty.TierTable.Load(),
+                MenuStyleCache.DefaultRoot, notes);
             foreach (var note in notes) GD.Print($"Menu style: {note}");
         });
     }

@@ -244,6 +244,8 @@ public sealed record GameStyle(Game Game, IReadOnlyList<SpriteSpec> Sprites, Men
             new("kg_x", "01_common.tpf.dcx", null, "KG_R_L", 32, 32, 0, 0, 32, 32),
             new("kg_y", "01_common.tpf.dcx", null, "KG_R_U", 32, 32, 0, 0, 32, 32),
             new("kg_r2", "01_common.tpf.dcx", null, "KG_R2", 32, 32, 0, 0, 32, 32),
+            new("kg_lb", "01_common.tpf.dcx", null, "KG_L1", 32, 32, 0, 0, 32, 32),
+            new("kg_rb", "01_common.tpf.dcx", null, "KG_R1", 32, 32, 0, 0, 32, 32),
         ],
             new MenuColors("#dcd2bc", "#8c8576", "#e8762a", "#e9e1cf", "#000000b8"),
             new MenuMetrics(26, 32, 42, 36, 720, 30)),

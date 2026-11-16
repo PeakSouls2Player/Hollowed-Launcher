@@ -1223,9 +1223,6 @@ ds3_id	name	kind	slot	ds3_req	ds3_weight	ds3_poise	ds3_slots	ds3_load	ds2_id	ds2
 110156000	Chester's Trousers	legs	legs	0/0/0/0/0	3.5	4.9	0	0		none				703000	native	0/0/0/0/0	3.2	0	0	0						3343	1
 110157000	Bloated Head	head	head	0/0/0/0/0	2.7	4.6	0	0		none				710000	native	0/0/0/0/0	2.5	0	0	0						3160	1
 110158000	Bloated Sorcerer Head	head	head	0/0/0/0/0	2.4	4.6	0	0		none				720000	native	0/0/0/0/0	2.2	0	0	0						3160	1
-120002000	1001 [Body] - chest -- 1001 【素体】・胸	chest	chest	0/0/0/0/0	0	9.5	0	0	21001101	native	0/0/0/0/0	0	0		none											3021	1
-120003000	1001 [Body] - Arm -- 1001 【素体】・腕	hands	hands	0/0/0/0/0	0	1.7	0	0	21001102	native	0/0/0/0/0	0	0		none											3026	1
-120004000	1001 [Body] - foot -- 1001 【素体】・足	legs	legs	0/0/0/0/0	0	4.7	0	0	21001103	native	0/0/0/0/0	0	0		none											3027	1
 120005000	Pate's Helm	head	head	0/0/0/0/0	3.5	0	0	0	21010100	native	0/0/0/0/0	3.5	0	8500000	port	0/0/0/0/0	3.1	5	0	0						3000	0
 120006000	Pate's Armor	chest	chest	0/0/0/0/0	5.9	9.5	0	0	21010101	native	0/0/0/0/0	5.9	0	8501000	port	0/0/0/0/0	5.9	0	0	0						3021	0
 120007000	Pate's Gloves	hands	hands	0/0/0/0/0	3.5	1.7	0	0	21010102	native	0/0/0/0/0	3.5	0	8502000	port	0/0/0/0/0	3.2	0	0	0						3026	0
@@ -1242,7 +1239,6 @@ ds3_id	name	kind	slot	ds3_req	ds3_weight	ds3_poise	ds3_slots	ds3_load	ds2_id	ds2
 120018000	Leather Armor	chest	chest	0/0/0/0/0	4.7	9.5	0	0	21040101	native	0/0/0/0/0	4.7	0	241000	native	0/0/0/0/0	4.7	0	0	0						3021	1
 120019000	Leather Gloves	hands	hands	0/0/0/0/0	2.8	1.7	0	0	21040102	native	0/0/0/0/0	2.8	0	242000	native	0/0/0/0/0	2.8	0	0	0						3026	1
 120020000	Leather Boots	legs	legs	0/0/0/0/0	2.8	4.7	0	0	21040103	native	0/0/0/0/0	2.8	0	243000	native	0/0/0/0/0	2.8	0	0	0						3027	1
-120021000	Hunter's Hat (NPC exclusive)	head	head	0/0/0/0/0	6.5	0	0	0	21041100	missing					none											3000	1
 120022000	Knight Helm	head	head	0/0/0/0/0	4.2	0	0	0	21050100	native	0/0/0/0/0	4.2	0	390000	native	0/0/0/0/0	4.2	8	0	0						3000	1
 120023000	Knight Armor	chest	chest	0/0/0/0/0	10.9	9.5	0	0	21050101	native	0/0/0/0/0	10.9	0	391000	native	0/0/0/0/0	10.9	20	0	0						3021	1
 120024000	Knight Gauntlets	hands	hands	0/0/0/0/0	3.5	1.7	0	0	21050102	native	0/0/0/0/0	3.5	0	392000	native	0/0/0/0/0	3.5	6	0	0						3026	1
@@ -1307,7 +1303,6 @@ ds3_id	name	kind	slot	ds3_req	ds3_weight	ds3_poise	ds3_slots	ds3_load	ds2_id	ds2
 120083000	Monastery Longshirt	chest	chest	0/0/0/0/0	1.6	9.5	0	0	21370101	native	0/0/0/0/0	1.6	0	8611000	port	0/0/0/0/0	1.3	0	0	0						3021	0
 120084000	Monastery Long Gloves	hands	hands	0/0/0/0/0	0.9	1.7	0	0	21370102	native	0/0/0/0/0	0.9	0	8612000	port	0/0/0/0/0	0.9	0	0	0						3026	0
 120085000	Monastery Skirt	legs	legs	0/0/0/0/0	4	4.7	0	0	21370103	native	0/0/0/0/0	4	0	8613000	port	0/0/0/0/0	4	0	0	0						3027	0
-120086000	Crimson Waistcloth (NPC exclusive)	legs	legs	0/0/0/0/0	0	4.7	0	0	21380103	missing					none											3027	1
 120087000	Dingy Hood	head	head	0/0/0/0/0	0.8	0	0	0	21390100	native	0/0/0/0/0	0.8	0	400000	native	0/0/0/0/0	0.8	0	0	0						3000	1
 120088000	Dingy Robe	chest	chest	0/0/0/0/0	3	9.5	0	0	21390101	native	0/0/0/0/0	3	0	401000	native	0/0/0/0/0	3	0	0	0						3021	1
 120089000	Dingy Cuffs	hands	hands	0/0/0/0/0	1.2	1.7	0	0	21390102	native	0/0/0/0/0	1.2	0	8622000	port	0/0/0/0/0	1.1	0	0	0						3026	0
@@ -1469,8 +1464,6 @@ ds3_id	name	kind	slot	ds3_req	ds3_weight	ds3_poise	ds3_slots	ds3_load	ds2_id	ds2
 120245000	Smelter Demon Leggings	legs	legs	0/0/0/0/0	10.4	4.7	0	0	23050103	native	16/0/0/0/0	10.4	0	9093000	port	0/0/0/0/0	10.4	28	0	0						3027	0
 120246000	Alonne Captain Helm	head	head	0/0/0/0/0	5.1	0	0	0	23060100	native	0/0/0/0/0	5.1	0	9100000	port	0/0/0/0/0	5.1	8	0	0						3000	0
 120247000	Alonne Captain Armor	chest	chest	0/0/0/0/0	15.6	9.5	0	0	23060101	native	0/0/0/0/0	15.6	0	9101000	port	0/0/0/0/0	15.6	23	0	0						3021	0
-120248000	3060 [Demon Armor: Captain] Arms -- 3060 【デーモン鎧：隊長】・腕	hands	hands	0/0/0/0/0	0	1.7	0	0	23060102	missing					none											3026	1
-120249000	3060 [Demon Armor: Captain] Feet -- 3060 【デーモン鎧：隊長】・足	legs	legs	0/0/0/0/0	0	4.7	0	0	23060103	missing					none											3027	1
 120250000	Alonne Knight Helm	head	head	0/0/0/0/0	4.6	0	0	0	23061100	native	0/0/0/0/0	4.6	0	9110000	port	0/0/0/0/0	4.6	6	0	0						3000	0
 120251000	Alonne Knight Armor	chest	chest	0/0/0/0/0	14.2	9.5	0	0	23061101	native	0/0/0/0/0	14.2	0	9111000	port	0/0/0/0/0	14.2	23	0	0						3021	0
 120252000	Alonne Knight Gauntlets	hands	hands	0/0/0/0/0	6.7	1.7	0	0	23061102	native	0/0/0/0/0	6.7	0	9112000	port	0/0/0/0/0	6.7	9	0	0						3026	0
@@ -1484,7 +1477,6 @@ ds3_id	name	kind	slot	ds3_req	ds3_weight	ds3_poise	ds3_slots	ds3_load	ds2_id	ds2
 120260000	Lion Warrior Skirt	legs	legs	0/0/0/0/0	1.2	4.7	0	0	23080103	native	0/0/0/0/0	1.2	0	9133000	port	0/0/0/0/0	1.2	0	0	0						3027	0
 120261000	Lion Warrior Helm	head	head	0/0/0/0/0	0.5	0	0	0	23081100	native	0/0/0/0/0	0.5	0	9140000	port	0/0/0/0/0	0.5	0	0	0						3000	0
 120262000	Red Lion Warrior Cape	chest	chest	0/0/0/0/0	1.5	9.5	0	0	23081101	native	0/0/0/0/0	1.5	0	9141000	port	0/0/0/0/0	1.5	0	0	0						3021	0
-120263000	3081 (Making) [Lion Warrior Color (2)) Feet -- 3081 （作成中）【獅子戦士　色②】・足	legs	legs	0/0/0/0/0	0	4.7	0	0	23081103	missing					none											3027	1
 120264000	Grave Warden Mask	head	head	0/0/0/0/0	0.5	0	0	0	23120100	native	0/0/0/0/0	0.5	0	9150000	port	0/0/0/0/0	0.5	0	0	0						3000	0
 120265000	Grave Warden Top	chest	chest	0/0/0/0/0	6	9.5	0	0	23120101	native	0/0/0/0/0	6	0	9151000	port	0/0/0/0/0	4.9	0	0	0						3021	0
 120266000	Grave Warden Cuffs	hands	hands	0/0/0/0/0	2.2	1.7	0	0	23120102	native	0/0/0/0/0	2.2	0	9152000	port	0/0/0/0/0	2.2	0	0	0						3026	0

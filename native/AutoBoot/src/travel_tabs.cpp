@@ -1,10 +1,12 @@
 #include "travel_tabs.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cfloat>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <vector>
 
 #include "gamegate.h"
 #include "input.h"
@@ -25,6 +27,7 @@ Session g_session;
 Tabs* g_tabs = nullptr;
 float g_list[4] = {0, 0, 0, 0};  // the game's travel list area, fractions of the screen
 std::atomic<bool> g_showing{false};
+std::wstring g_artDir;  // [overlay] bonfire_art_dir: the launcher's bonfire pictures
 std::atomic<bool> g_blocking{false};  // the game's input is held back while another game's page shows (read by SwallowKey)
 
 // The game's own travel list, read off its menu (estimates until a slot screenshot: [travel] list overrides).
@@ -48,11 +51,11 @@ uintptr_t Static(const char* pattern, int relOffset, int instrLength) {
 // Pad and key edges, read through dscboot (the game's own reads may be held back).
 struct Edges {
     WORD lastPad = 0;
-    bool lastKey[6] = {};
+    bool lastKey[8] = {};
 };
 Edges g_edges;
 // Page back / on (set per game by Configure: [travel] <game>_page_keys), up, down, travel, back.
-int kKeys[6] = {0xDB, 0xDD, VK_UP, VK_DOWN, VK_RETURN, VK_ESCAPE};
+int kKeys[8] = {0xDB, 0xDD, VK_UP, VK_DOWN, VK_RETURN, VK_ESCAPE, VK_LEFT, VK_RIGHT};
 
 }  // namespace
 
@@ -76,6 +79,13 @@ void Configure(GameId game) {
     if (text[0] && !ParsePageKeys(text, keys)) Log("travel_tabs: [travel] %ls = %s not understood; [ ] kept", keyName.c_str(), text);
     kKeys[0] = keys.prev;
     kKeys[1] = keys.next;
+    {
+        // The launcher's bonfire pictures for the travel pages: [overlay] bonfire_art_dir (dscboot-local.ini for test boots).
+        wchar_t art[MAX_PATH] = {};
+        GetPrivateProfileStringW(L"overlay", L"bonfire_art_dir", L"", art, MAX_PATH, ini.c_str());
+        if (!art[0]) GetPrivateProfileStringW(L"overlay", L"bonfire_art_dir", L"", art, MAX_PATH, SiblingPath(L"dscboot-local.ini").c_str());
+        g_artDir = art;
+    }
     delete g_tabs;
     g_tabs = new Tabs(GameName(game));
     Log("travel_tabs: cross_mode %d, shared_slot %d, list %.3f,%.3f-%.3f,%.3f, page keys %s %s", g_session.crossMode ? 1 : 0,
@@ -152,7 +162,7 @@ bool SwallowKey(int key) {
     if (key == kKeys[0] || key == kKeys[1]) return true;
     // Another game's page: its up / down / travel / back keys are ours, not the game's.
     if (g_blocking.load())
-        for (int i = 2; i < 6; i++)
+        for (int i = 2; i < 8; i++)
             if (key == kKeys[i]) return true;
     return false;
 }
@@ -180,6 +190,29 @@ void ForceCrossModeForTest() {
     Log("travel_tabs: Cross Mode forced for the self-test (shared_slot %d)", g_session.sharedSlot);
 }
 
+// Up / down on another game's page: one bonfire, except in DS2, whose page is a grid of areas four to a row: a row of
+// areas, landing on that area's first bonfire.
+static void MoveRow(int dir, const overlay::Model& model) {
+    if (g_game != GameId::Ds2) {
+        g_tabs->Move(dir, model);
+        return;
+    }
+    std::vector<std::vector<int>> areas;
+    int at = -1;
+    for (const Row& r : g_tabs->Rows(model)) {
+        if (r.header || areas.empty()) areas.emplace_back();
+        if (r.header) continue;
+        if (r.id == g_tabs->Selected()) at = static_cast<int>(areas.size()) - 1;
+        areas.back().push_back(r.id);
+    }
+    areas.erase(std::remove_if(areas.begin(), areas.end(), [](const std::vector<int>& a) { return a.empty(); }), areas.end());
+    if (areas.empty()) return;
+    if (at < 0) at = 0;
+    const int to = std::max(0, std::min(static_cast<int>(areas.size()) - 1, at + dir * 4));
+    if (to == at && g_tabs->Selected() >= 0) return;
+    for (int guard = 0; guard < 400 && g_tabs->Selected() != areas[to].front(); guard++) g_tabs->Move(to > at ? +1 : -1, model);
+}
+
 bool Update(ULONGLONG now, const overlay::Model& model, bool pipeConnected, bool overlayBusy) {
     entry::TravelTick(now);
     if (!g_tabs) return false;
@@ -198,12 +231,14 @@ bool Update(ULONGLONG now, const overlay::Model& model, bool pipeConnected, bool
     WORD held = pad.connected ? pad.buttons : 0;
     if (pad.connected && pad.ly > 16000) held |= 0x0001;   // the stick as the d-pad
     if (pad.connected && pad.ly < -16000) held |= 0x0002;
+    if (pad.connected && pad.lx < -16000) held |= 0x0004;
+    if (pad.connected && pad.lx > 16000) held |= 0x0008;
     WORD pressed = held & ~g_edges.lastPad;
     g_edges.lastPad = held;
     bool focus = keyboard::GameHasFocus();
-    bool key[6] = {};
+    bool key[8] = {};
     bool anyKey = false;
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < 8; i++) {
         bool down = focus && (GetAsyncKeyState(kKeys[i]) & 0x8000);
         key[i] = down && !g_edges.lastKey[i];
         g_edges.lastKey[i] = down;
@@ -214,8 +249,13 @@ bool Update(ULONGLONG now, const overlay::Model& model, bool pipeConnected, bool
         if ((pressed & 0x0100) || key[0]) g_tabs->Step(-1);  // LB / the page-back key
         if ((pressed & 0x0200) || key[1]) g_tabs->Step(+1);  // RB / the page-on key
         if (!g_tabs->NativePage()) {
-            if ((pressed & 0x0001) || key[2]) g_tabs->Move(-1, model);
-            if ((pressed & 0x0002) || key[3]) g_tabs->Move(+1, model);
+            if ((pressed & 0x0001) || key[2]) MoveRow(-1, model);
+            if ((pressed & 0x0002) || key[3]) MoveRow(+1, model);
+            if (g_game == GameId::Ds2) {
+                // DS2's grid: left / right walk the bonfires (its own page moves the same way).
+                if ((pressed & 0x0004) || key[6]) g_tabs->Move(-1, model);
+                if ((pressed & 0x0008) || key[7]) g_tabs->Move(+1, model);
+            }
             if ((pressed & 0x1000) || key[4]) {
                 auto travel = g_tabs->Pick(model);
                 if (!travel.empty()) {
@@ -255,6 +295,7 @@ void Draw(const overlay::Model& model, const plate::Fonts& fonts, float scale, I
     v.display = display;
     v.prevKey = KeyCaption(kKeys[0]);
     v.nextKey = KeyCaption(kKeys[1]);
+    v.artDir = g_artDir;
     DrawTabs(ImGui::GetForegroundDrawList(), v, fonts.body ? fonts.body : ImGui::GetFont(), scale);
 }
 

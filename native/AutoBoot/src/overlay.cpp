@@ -827,17 +827,31 @@ static bool EntryWanted(ULONGLONG now) {
     return true;
 }
 
-static void DrawEntry() {
+static void DrawEntry(float alpha) {
     ImGuiIO& io = ImGui::GetIO();
     const auto& cfg = entry::Settings(g_game);
-    // In the game's own menu style, at its own place next to the menu unless [launcher_entry] x / y say otherwise.
-    plate::Anchor a = plate::DefaultAnchor(g_game);
-    float x = cfg.x >= 0 ? cfg.x : a.x, y = cfg.y >= 0 ? cfg.y : a.y;
-    plate::Fonts fonts;
-    fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
-    ImVec4 r = plate::Draw(ImGui::GetForegroundDrawList(), g_game, ImVec2(io.DisplaySize.x * x, io.DisplaySize.y * y),
-                           ImVec2(a.pivotX, a.pivotY), io.DisplaySize.y / 1080.0f, cfg.padButton, fonts,
-                           reinterpret_cast<ImTextureID>(g_sunTexture));
+    ImVec4 r;
+    if (g_game == GameId::Ds3 && cfg.x < 0) {
+        // DS3: an entry of the start menu's own key guide ("A :OK  B :Close"), after its last entry, in its letters and
+        // icons (native_ui.h), instead of a plate above the menu (Michael, 2026-11-16: it showed up weird and lingered).
+        const nativeui::Pen pen = nativeui::PenFor(g_game, g_plateFont ? g_plateFont : g_bodyFont, io.DisplaySize.y / 1080.0f);
+        const nativeui::Prompt prompt{cfg.padButton == 0x0080 ? "r3" : "l3", cfg.padButton == 0x0080 ? "R" : "L", nullptr, "F1",
+                                      "Open Launcher"};
+        const bool pad = nativeui::PadPrompts();
+        const float lh = nativeui::LineHeight(pen);
+        const float x = io.DisplaySize.x * 0.2830f, y = io.DisplaySize.y * 0.7259f;
+        const float w = nativeui::DrawPrompt(ImGui::GetForegroundDrawList(), pen, prompt, pad, ImVec2(x, y), 1.0f, alpha);
+        r = ImVec4(x, y - lh * 0.5f, x + w, y + lh * 0.5f);
+    } else {
+        // In the game's own menu style, at its own place next to the menu unless [launcher_entry] x / y say otherwise.
+        plate::Anchor a = plate::DefaultAnchor(g_game);
+        float x = cfg.x >= 0 ? cfg.x : a.x, y = cfg.y >= 0 ? cfg.y : a.y;
+        plate::Fonts fonts;
+        fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
+        r = plate::Draw(ImGui::GetForegroundDrawList(), g_game, ImVec2(io.DisplaySize.x * x, io.DisplaySize.y * y),
+                        ImVec2(a.pivotX, a.pivotY), io.DisplaySize.y / 1080.0f, cfg.padButton, fonts,
+                        reinterpret_cast<ImTextureID>(g_sunTexture));
+    }
     // Display size is the back buffer; the window's client area is what clicks are measured in.
     g_entryLeft = static_cast<int>(g_view.ClientX(r.x));
     g_entryTop = static_cast<int>(g_view.ClientY(r.y));
@@ -1091,6 +1105,28 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
         bool panel = g_open && !g_launcherShown;
         bool hud = (minimap::Visible() || perfhud::Visible()) && !g_open && !g_travelling && !photoOn;
         bool entryPlate = g_entryShown;
+        // In step with the game's own menu (native_ui.h PresenceAlpha): the entries leave on the menu's close input and
+        // fade in as it opens, instead of going a moment after it.
+        float entryAlpha = 0, codexAlpha = 0, searchAlpha = 0;
+        {
+            static nativeui::Presence entryP, codexP, searchP;
+            const ULONGLONG tick = GetTickCount64();
+            xinput::Pad cp = xinput::LastRealPad();
+            const bool closing = nativeui::CloseInput(tick, keyboard::GameHasFocus(), static_cast<WORD>((cp.connected ? cp.buttons : 0) | xinput::FakeButtons()));
+            const bool overPanel = g_open && !g_launcherShown;
+            // The start menu's entry also leaves on its confirm (A, Enter, E): a page of the menu opens over it, and the
+            // menu's own guide changes at once, while the child page reads as one only 0.4 s later (entry::Covered).
+            static WORD lastConfirm = 0;
+            static bool lastConfirmKey = false;
+            const WORD held = static_cast<WORD>((cp.connected ? cp.buttons : 0) | xinput::FakeButtons());
+            const bool confirmKey = keyboard::GameHasFocus() && ((GetAsyncKeyState(VK_RETURN) & 0x8000) || (GetAsyncKeyState('E') & 0x8000));
+            const bool confirm = ((held & 0x1000) && !(lastConfirm & 0x1000)) || (confirmKey && !lastConfirmKey);
+            lastConfirm = held;
+            lastConfirmKey = confirmKey;
+            entryAlpha = nativeui::PresenceAlpha(entryP, entryPlate && !overPanel, closing || confirm, tick);
+            codexAlpha = nativeui::PresenceAlpha(codexP, codexPlate && !overPanel, closing, tick);
+            searchAlpha = nativeui::PresenceAlpha(searchP, search && !overPanel && invsearch::PlateShown(), closing, tick);
+        }
         ID3D11Texture2D* photoBack = nullptr;
         if (photoOn) chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&photoBack));
         // The death recap: over the game and its death and load screens, never over the panel, the launcher or photo mode.
@@ -1123,7 +1159,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 if (panel || g_travelling) DrawPanel(*g_model);
                 else if (toast) DrawToast(*g_model);
             }
-            if (entryPlate && !panel) DrawEntry();
+            if (entryPlate && !panel && entryAlpha > 0.01f) DrawEntry(entryAlpha);
             if (travelTabs && !panel) {
                 plate::Fonts fonts;
                 fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
@@ -1137,6 +1173,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     sx = rc.right / io.DisplaySize.x;
                     sy = rc.bottom / io.DisplaySize.y;
                 }
+                nativeui::SetEntryAlpha(codexAlpha);
                 codexlink::Draw(codex, g_plateFont ? g_plateFont : g_bodyFont, sx, sy);
             } else {
                 codexlink::Hidden();
@@ -1148,6 +1185,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     sx = rc.right / io.DisplaySize.x;
                     sy = rc.bottom / io.DisplaySize.y;
                 }
+                nativeui::SetEntryAlpha(searchAlpha);
                 invsearch::Draw(g_titleFont, g_plateFont ? g_plateFont : g_bodyFont, sx, sy);
             }
             if (photoOn) photo::Draw(photoBack);
@@ -2203,6 +2241,79 @@ static bool ProbeDs2TravelSignal(selftest::Session& t) {
 // then searches for items far from the cursor and checks the game's own cursor lands on each (keyboard and pad), that
 // Esc closes only the page, and in DS3 the same in an Equipment list. Report: selftest\inv-search.txt.
 
+// The start menu entry's look and timing ([selftest] entry_look = 1): the start menu opened and closed a few times by the
+// game's own START and B (the fake pad), with frames while it is open, right after the close press (60 ms and 180 ms:
+// the entry must already be gone while the menu fades), and once the menu is gone. Then A on its top page (a page opens
+// over it): frames at 60 ms and 500 ms. Report: selftest\entry-look.txt.
+static bool EntryLookWanted() {
+    for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
+        if (GetPrivateProfileIntW(L"selftest", L"entry_look", 0, SiblingPath(file).c_str()) != 0) return true;
+    return false;
+}
+
+static DWORD WINAPI EntryLookSelfTest(LPVOID) {
+    selftest::Session t("entry look: selftest", L"entry-look.txt");
+    int pass = 0, fail = 0;
+    auto check = [&](bool ok, const char* what) {
+        (ok ? pass : fail)++;
+        t.Report("%s: %s", ok ? "PASS" : "FAIL", what);
+        return ok;
+    };
+    t.Report("game %s", GameName(g_game));
+    // A box the save left up at arrival: B first.
+    GamePadPress(0x2000, 200);
+    Sleep(900);
+    for (int round = 1; round <= 2; round++) {
+        GamePadPress(0x0010, 200);  // START
+        bool open = WaitUntil([] { return g_entryShown.load(); }, 4000);
+        char what[96], shot[40];
+        snprintf(what, sizeof(what), "round %d: the start menu opens and the entry shows", round);
+        check(open, what);
+        Sleep(700);
+        snprintf(shot, sizeof(shot), "el-%d-open", round);
+        t.TakeShot(shot);
+        // B: the menu closes; the entry goes with the press.
+        xinput::SetPresent(true);
+        xinput::SetFakeButtons(0x2000);
+        Sleep(60);
+        snprintf(shot, sizeof(shot), "el-%d-close-060ms", round);
+        t.TakeShot(shot);
+        Sleep(120);
+        xinput::SetFakeButtons(0);
+        snprintf(shot, sizeof(shot), "el-%d-close-180ms", round);
+        t.TakeShot(shot);
+        xinput::SetPresent(false);
+        Sleep(1200);
+        snprintf(shot, sizeof(shot), "el-%d-closed", round);
+        t.TakeShot(shot);
+        snprintf(what, sizeof(what), "round %d: the menu is closed and the entry gone", round);
+        check(!g_entryShown.load(), what);
+        Sleep(800);
+    }
+    // A on the top page: a page of the menu opens over it.
+    GamePadPress(0x0010, 200);
+    if (check(WaitUntil([] { return g_entryShown.load(); }, 4000), "the start menu opens again")) {
+        Sleep(700);
+        xinput::SetPresent(true);
+        xinput::SetFakeButtons(0x1000);
+        Sleep(60);
+        t.TakeShot("el-3-confirm-060ms");
+        Sleep(140);
+        xinput::SetFakeButtons(0);
+        Sleep(300);
+        t.TakeShot("el-3-page-500ms");
+        xinput::SetPresent(false);
+        GamePadPress(0x2000, 200);
+        Sleep(700);
+        GamePadPress(0x2000, 200);
+        Sleep(1200);
+    }
+    check(!g_entryShown.load(), "back in the world: no entry");
+    t.Report("RESULT %s: %d passed, %d failed", fail ? "FAIL" : "PASS", pass, fail);
+    t.Finish();
+    return 0;
+}
+
 static bool InvSearchSelfTestWanted() {
     for (const wchar_t* file : {L"dscboot-local.ini", L"dscboot.ini"})
         if (GetPrivateProfileIntW(L"selftest", L"inv_search", 0, SiblingPath(file).c_str()) != 0) return true;
@@ -2542,6 +2653,10 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
     const char* own = g_game == GameId::Dsr ? "dsr" : g_game == GameId::Ds2 ? "ds2" : "ds3";
     bool opened = false;
     if (g_game == GameId::Ds3) {
+        // A box the save left up at arrival (travel1, 2026-11-16: an item's text over the world) would cover the menu:
+        // B on the fake pad closes it (in the world, B only rolls).
+        GamePadPress(0x2000, 250);
+        Sleep(900);
         g_pendingTravelMenu = true;
         opened = WaitUntil([] { return entry::TravelMenuOpen(); }, 6000);
     } else if (g_game == GameId::Dsr) {
@@ -2801,6 +2916,13 @@ DWORD WINAPI Run(LPVOID) {
             HANDLE t = CreateThread(nullptr, 0, LauncherEntrySelfTest, nullptr, 0, nullptr);
             if (t) CloseHandle(t);
         }
+        static bool entryLookStarted = false;
+        static const bool entryLookWanted = EntryLookWanted();
+        if (entryLookWanted && g_config.enabled && worldAt && !entryLookStarted && now - worldAt > 12000 && !g_open && !g_launcherShown) {
+            entryLookStarted = true;
+            HANDLE t = CreateThread(nullptr, 0, EntryLookSelfTest, nullptr, 0, nullptr);
+            if (t) CloseHandle(t);
+        }
         static bool invSearchTestStarted = false;
         static const bool invSearchTestWanted = InvSearchSelfTestWanted();
         if (invSearchTestWanted && g_config.enabled && worldAt && !invSearchTestStarted && now - worldAt > 12000 && !g_open &&
@@ -2845,6 +2967,7 @@ DWORD WINAPI Run(LPVOID) {
         if (g_inWorld && g_config.enabled && g_config.borderless && g_windowed == 1 && g_hwnd) MakeBorderless(g_hwnd);
 
         minimap::Tick(GameName(g_game), state.PlayerPtr(), state.WorldPtr());
+        photo::SetPlayer(g_inWorld ? state.PlayerPtr() : 0);
         // "View area in Codex" while resting at a bonfire (codex_link.h): the block the minimap reads, and the position
         // so the launcher can tell the areas of a shared block apart by the nearest bonfire.
         // DSR has no animation reader, so its resting comes from the bonfire's menus (codexnpc::MenuResting); its map
@@ -2860,6 +2983,9 @@ DWORD WINAPI Run(LPVOID) {
             float pos[3];
             bool havePos = minimap::LastPosition(pos);
             if (!mapId.empty()) codexlink::Offer(codexlink::Kind::Area, codexlink::AreaQuery(g_game, mapId, havePos ? pos : nullptr));
+        } else {
+            // Up from the fire: the entry goes with the rest, not when its offer runs out 1.5 s later.
+            codexlink::Withdraw(codexlink::Kind::Area);
         }
         int anim = calls::CurrentAnimation();
 
