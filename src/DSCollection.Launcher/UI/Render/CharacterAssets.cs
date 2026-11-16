@@ -302,6 +302,10 @@ public static class CharacterAssets
         (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look, Ds2Head? head = null,
         bool bareUnder = false, bool ds3Draft = false)
     {
+        // The grips DS3 knows for these weapons (a Knight Shield is a shield), set before either build: the other game's assembler
+        // does not know DS3's ids and kept the clip's hands, so its bare arms (kept under DS3's fitted armour) stood out of the
+        // sleeves when a weapon or shield was held.
+        bodyPose = assembler.Holding(bodyPose, ids.Right, ids.Left);
         AssembledCharacter? Build((int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) i) => body == Game.Ds2
             ? _ds2.Value?.Assemble(i.Head, i.Chest, i.Hands, i.Legs, i.Right, i.Left, bodyPose, look, playerHead: head)
             // No DS3 look for DSR's body: its own head parts (BodyParts), not DS3's face pieces.
@@ -313,7 +317,16 @@ public static class CharacterAssets
         // A DS3 character's pieces on DS2's or DSR's body keep that body's bare skin under them (PartFill.WithBareUnder), under
         // whichever piece is drawn. The bare build holds the same weapons, so its arms take the same pose.
         if (bareUnder && await Task.Run(() => Build((null, null, null, null, ids.Right, ids.Left))).ConfigureAwait(false) is { } bare)
+        {
+            // Posed with the fitted pieces' own body moves, so the skin kept under them lies where their sleeves and legs are.
+            if (Fitted(body, assembler) is { } fa)
+            {
+                var moves = fa.BodyDeltas(bodyPose, ids.Right, ids.Left);
+                bare = bare with { Parts = bare.Parts.Select(p => p.Role is "Chest" or "Hands" or "Legs" && p.Transform.IsIdentity && p.Model.NodeNames.Count > 0
+                    ? PartFill.Repose(p, moves) : p).ToList() };
+            }
             own = PartFill.WithBareUnder(own, bare);
+        }
         return own;
     }
 

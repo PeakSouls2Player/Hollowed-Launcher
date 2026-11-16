@@ -122,16 +122,46 @@ public static class BakedSkin
     /// it (within <paramref name="inside"/>: a piece cut tighter than the body, trousers drawn inside its thighs). Only the
     /// body's skin is kept (DS2's bare legs carry a cloth of their own), unless it has none. Null when nothing is left.
     /// </summary>
-    public static PlacedPart? HideUnder(PlacedPart body, IEnumerable<PlacedPart> cover, float reach = 0.06f, float inside = 0.08f)
+    /// <remarks>Skin lying within <paramref name="near"/> of the piece's surface in any direction is covered too: a body
+    /// fuller than the piece fitted over it (DS2's upper arm in the Lothric Knight's fitted sleeve, turned with a held sword)
+    /// stood a little out through it, beside the sleeve rather than along its own normal.</remarks>
+    public static PlacedPart? HideUnder(PlacedPart body, IEnumerable<PlacedPart> cover, float reach = 0.06f, float inside = 0.08f,
+        float near = 0.035f)
     {
         bool anySkin = body.Meshes.Any(m => IsSkinMtd(body.Model, m));
         var grid = new Grid(reach);
+        var points = new Dictionary<(int, int, int), List<Vector3>>();
+        (int, int, int) Cell(Vector3 p) => ((int)MathF.Floor(p.X / near), (int)MathF.Floor(p.Y / near), (int)MathF.Floor(p.Z / near));
+        void Point(Vector3 p)
+        {
+            var c = Cell(p);
+            if (!points.TryGetValue(c, out var l)) points[c] = l = [];
+            l.Add(p);
+        }
         foreach (var p in cover)
             foreach (var m in p.Meshes)
                 for (int i = 0; i + 2 < m.Indices.Length; i += 3)
-                    grid.Add(Vector3.Transform(At(m, m.Indices[i]), p.Transform), Vector3.Transform(At(m, m.Indices[i + 1]), p.Transform),
-                        Vector3.Transform(At(m, m.Indices[i + 2]), p.Transform));
+                {
+                    var a = Vector3.Transform(At(m, m.Indices[i]), p.Transform);
+                    var b = Vector3.Transform(At(m, m.Indices[i + 1]), p.Transform);
+                    var c = Vector3.Transform(At(m, m.Indices[i + 2]), p.Transform);
+                    grid.Add(a, b, c);
+                    Point(a); Point(b); Point(c); Point((a + b + c) / 3);
+                }
         if (grid.IsEmpty) return body;
+        // Only surface behind the skin (against its normal): skin standing out through a piece, not skin beside a piece's
+        // edge with the piece in front of it (the thighs beside DS3's Loincloth stayed whole).
+        bool Near(Vector3 p, Vector3 n)
+        {
+            var (x, y, z) = Cell(p);
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dz = -1; dz <= 1; dz++)
+                        if (points.TryGetValue((x + dx, y + dy, z + dz), out var l))
+                            foreach (var q in l)
+                                if (Vector3.DistanceSquared(p, q) < near * near && Vector3.Dot(q - p, n) < 0.005f) return true;
+            return false;
+        }
         var visible = new List<int>();
         var meshes = new List<PartMesh>();
         for (int k = 0; k < body.Meshes.Count; k++)
@@ -145,7 +175,7 @@ public static class BakedSkin
                 if (n.LengthSquared() < 1e-12f) continue;
                 var at = Vector3.Transform(At(m, v), body.Transform);
                 n = Vector3.Normalize(n);
-                covered[v] = grid.Ray(at, n) != null || grid.Ray(at, -n) is float t && t < inside;
+                covered[v] = grid.Ray(at, n) != null || grid.Ray(at, -n) is float t && t < inside || Near(at, n);
             }
             var kept = new List<int>(m.Indices.Length);
             for (int i = 0; i + 2 < m.Indices.Length; i += 3)

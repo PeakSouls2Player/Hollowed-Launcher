@@ -158,6 +158,22 @@ public sealed class FittedCharacterAssembler
 
     public Skeleton Skeleton => _skeleton;
 
+    /// <summary>
+    /// The body's own bone moves for a pose with these weapons, as the fitted pieces are placed by: the hands closed around
+    /// what DS3 says they hold, an empty arm relaxed on the standing idle. The body's own bare parts kept under fitted pieces
+    /// are skinned with the same moves (<see cref="PartFill.Repose"/>): posed by the other game's assembler, which does not
+    /// know DS3's weapon ids, DS2's bare forearm hung beside the Lothric Knight's raised gauntlet.
+    /// </summary>
+    public IReadOnlyDictionary<string, Matrix4x4> BodyDeltas(Pose pose, int? rightWeapon, int? leftWeapon)
+    {
+        pose = _home.Holding(pose, rightWeapon, leftWeapon);
+        IReadOnlyDictionary<string, Matrix4x4> deltas = pose.ForHands(_home.Holds(rightWeapon), _home.Holds(leftWeapon)).Solve(_skeleton);
+        if (!Ds3CharacterAssembler.IsStandingIdle(pose)) return deltas;
+        var relaxed = new Dictionary<string, Matrix4x4>(deltas);
+        PoseHands.Relax(relaxed, _skeleton, !_home.Holds(rightWeapon), !_home.Holds(leftWeapon));
+        return relaxed;
+    }
+
     /// <param name="pose">A pose for this body (one sampled on DS3, carried over with <see cref="Pose.Retarget"/>).</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose pose,
         Appearance? look = null)
@@ -165,14 +181,8 @@ public sealed class FittedCharacterAssembler
         // DS3's own pose, for the bones this body has no counterpart for (BodyFit's fromDeltas: the skirts).
         var source = pose.Source;
         // The hands closed around what they hold (a staff in the left hand is not gripped like a shield); an empty hand keeps the idle hand.
+        var deltas = BodyDeltas(pose, rightWeapon, leftWeapon);
         pose = _home.Holding(pose, rightWeapon, leftWeapon);
-        IReadOnlyDictionary<string, Matrix4x4> deltas = pose.ForHands(_home.Holds(rightWeapon), _home.Holds(leftWeapon)).Solve(_skeleton);
-        if (Ds3CharacterAssembler.IsStandingIdle(pose))
-        {
-            var relaxed = new Dictionary<string, Matrix4x4>(deltas);
-            PoseHands.Relax(relaxed, _skeleton, !_home.Holds(rightWeapon), !_home.Holds(leftWeapon));
-            deltas = relaxed;
-        }
         var ds3 = _home.Skeleton;
         if (ds3 == null) return new AssembledCharacter([], ["DS3 skeleton (chr\\c0000.chrbnd.dcx) not found"], look);
         var fit = BodyFit.Deltas(ds3, _skeleton, deltas,
@@ -281,7 +291,10 @@ public static class PartFill
     public static AssembledCharacter WithBareUnder(AssembledCharacter own, AssembledCharacter bare)
     {
         var parts = new List<PlacedPart>();
-        foreach (var role in new[] { "Chest", "Hands", "Legs" })
+        // Not under gauntlets: DS3 hides its body's forearms under every gauntlet, which covers forearm and hand whole. The other
+        // body's bare forearm kept under one stood out beside it wherever the two arms differ (DS2's beside the Lothric Knight's
+        // gauntlet, raised around a sword: a second, bare forearm).
+        foreach (var role in new[] { "Chest", "Legs" })
         {
             var pieces = own.Parts.Where(p => p.Role == role && p.Meshes.Count > 0 && !IsBare(p.Model.Name)).ToList();
             if (pieces.Count == 0 || own.Parts.Any(p => p.Role == "Bare" + role)) continue;
@@ -290,6 +303,17 @@ public static class PartFill
         }
         return parts.Count == 0 ? own : own with { Parts = [.. parts, .. own.Parts] };
     }
+
+    /// <summary>A part skinned to a body, posed again with that body's bone moves <paramref name="deltas"/> (from its bind pose).</summary>
+    public static PlacedPart Repose(PlacedPart part, IReadOnlyDictionary<string, Matrix4x4> deltas) => part with
+    {
+        Meshes = part.VisibleMeshes.Select(i =>
+        {
+            var m = part.Model.Meshes[i];
+            var (pos, nrm, tan) = Pose.Skin(m, part.Model.NodeNames, deltas, part.Model.NodeParents);
+            return m with { Positions = pos, Normals = nrm, Tangents = tan };
+        }).ToList(),
+    };
 
     /// <summary>A game's bare body part: DS2's model 1001, DSR's and DS3's model 0.</summary>
     static bool IsBare(string model) =>

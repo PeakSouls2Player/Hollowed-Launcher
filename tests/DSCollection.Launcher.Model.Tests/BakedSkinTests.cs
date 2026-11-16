@@ -67,6 +67,25 @@ public class BakedSkinTests
         Assert.Equal(6, open!.Meshes[0].Indices.Length);
     }
 
+    // A 10 cm square in the XY plane at depth z, facing +Z, moved along X.
+    static PartMesh Shifted(float x, float z)
+    {
+        float[] p = [x - 0.05f, -0.05f, z, x + 0.05f, -0.05f, z, x + 0.05f, 0.05f, z, x - 0.05f, 0.05f, z];
+        float[] n = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
+        return new PartMesh(0, p, n, new float[8], [0, 1, 2, 0, 2, 3], -1, [], [], []);
+    }
+
+    [Fact]
+    public void Skin_standing_out_beside_a_piece_goes_but_skin_beside_a_piece_in_front_stays()
+    {
+        var bare = Part("Chest", "bd_1001_m", Ds2Skin, Square(0));
+        // A sleeve 1 cm behind the skin and 3 cm to one side (a fuller arm standing out of it): every corner is near it.
+        Assert.Null(BakedSkin.HideUnder(bare, [Part("Chest", "bd_m_5200", Cloth, Shifted(0.03f, -0.01f))]));
+        // A cloth 1 cm in front and to the side (the thigh beside a loincloth's edge): the skin past its edge stays.
+        var kept = BakedSkin.HideUnder(bare, [Part("Legs", "lg_m_2850", Cloth, Shifted(0.03f, 0.01f))]);
+        Assert.NotNull(kept);
+        Assert.NotEmpty(kept!.Meshes[0].Indices);
+    }
     [Fact]
     public void Only_the_old_games_skin_textures_count_as_baked_skin()
     {
