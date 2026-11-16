@@ -152,7 +152,9 @@ public sealed partial class PartMeshes
         // (Human[Skin], [Hair]) are already coloured.
         bool custom = mtd.Contains("ChrCustom_", StringComparison.OrdinalIgnoreCase);
         // DS2's stock head is NPCFace[...], DSR's bare body Ps_Body[...]: skin too, not metal.
+        // DS2's player FaceGen face is Face[Ibl][DSB][M] (Ds2FaceGen).
         bool skin = mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) || mtd.Contains("NPCFace", StringComparison.OrdinalIgnoreCase)
+                    || mtd.Contains("Face[", StringComparison.OrdinalIgnoreCase)
                     || mtd.Contains("Ps_Body", StringComparison.OrdinalIgnoreCase) || mtd.Contains("Ps_FaceGen", StringComparison.OrdinalIgnoreCase);
         // DSR's hair (Ps_Hair[D], Ps_Hair[DS]_Alp) too: not taken for hair, it drew untinted, as white strands.
         bool dsrHair = IsDsrHair(mtd);
@@ -177,6 +179,10 @@ public sealed partial class PartMeshes
     /// </summary>
     bool PortAlpha(PartModel model, string albedo, string mtd) => _portAlpha.GetOrAdd(model.Name + "/" + albedo,
         _ => AlbedoAlpha.IsPortData(mtd, albedo, model.Textures.TryGetValue(albedo, out var dds) ? dds : null));
+
+    /// <summary>DS2's FaceGen brows (fg_4xxx), beards (fg_5xxx) and hairstyles (fg_70NN): grey cards tinted with the save's colours.</summary>
+    static bool IsDs2FaceHair(string model) =>
+        model.Length > 4 && model.StartsWith("FG_", StringComparison.OrdinalIgnoreCase) && model[3] is '4' or '5' or '7' && char.IsDigit(model[4]);
 
     /// <summary>DSR's hair materials (Ps_Hair[D], Ps_Hair[DS]_Alp): a grey albedo the game tints with the save's hair colour.</summary>
     static bool IsDsrHair(string mtd) => mtd.Contains("Ps_Hair[", StringComparison.OrdinalIgnoreCase);
@@ -285,6 +291,9 @@ public sealed partial class PartMeshes
         string mtd = info?.Mtd ?? "";
         var (custom, skin, hair, eye, cutout, veil) = KindsOf(mtd);
         if (cutout && info?.Albedo is string pa && PortAlpha(model, pa, mtd)) cutout = false;
+        // DS2's own brows, beards and hair (Ds2FaceGen: fg_4xxx, fg_5xxx, fg_70NN) take the save's colours as DSR's hair does.
+        bool ds2FaceHair = IsDs2FaceHair(model.Name);
+        if (ds2FaceHair) { hair = true; cutout = true; skin = false; }
         // Bare skin baked into ported armour (BakedSkin): drawn as DS3 draws its own skin, the texture's luminance as grey
         // detail times the save's colour calibrated on that grey's mean, so what is left of it meets the face and body as one skin.
         float? bakedGrey = !custom && !hair && !eye && info?.Albedo is string baked && BakedSkin.IsAlbedo(baked, onDs3Body)
@@ -293,11 +302,13 @@ public sealed partial class PartMeshes
         // Calibrated against the albedo's own mean grey where it can be measured: women's skin and many hair cards are
         // far lighter than the 90/255 the constants assume, and an 8.5x lift turned Karla's and Irina's skin chalk
         // white and Karla's near-black (0, 0, 60) hair a vivid blue.
-        bool dsrHair = hair && IsDsrHair(mtd);
+        bool dsrHair = hair && (IsDsrHair(mtd) || ds2FaceHair);
         float Grey(float fallback) => (custom || dsrHair) && info?.Albedo is string g ? MeanGrey(model, g, keepAlpha: custom || cutout) ?? fallback : fallback;
         // DSR's hair takes the save's hair colour as DS3's does (its albedo is grey too); without a look it stays as drawn.
         var tint = bakedGrey is { } bg ? Calibrated(skinColor, bg)
             : dsrHair && ownColor is { } dh ? Calibrated(DarkHairNeutral(dh), Grey(HairGrey))
+            // DS2's own eyes (fg_3001) take the save's eye colour, as DS3's and DSR's do.
+            : eye && !custom && model.Name.StartsWith("FG_3", StringComparison.OrdinalIgnoreCase) && ownColor is { } d2e ? Tint(d2e)
             : !custom ? Colors.White : skin ? Calibrated(skinColor, Grey(SkinGrey))
             : hair && ownColor is { } hc ? Calibrated(DarkHairNeutral(hc), Grey(HairGrey)) : eye && ownColor is { } oc ? Tint(oc) : Colors.White;
         // DS3's eyes (ChrCustom_Eye): the albedo's alpha is the iris mask (about 5% of the texture), not a cut-out.

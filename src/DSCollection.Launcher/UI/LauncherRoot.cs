@@ -595,6 +595,15 @@ public partial class LauncherRoot : Control
         // DSC_SCREENSHOT=<file.png> [DSC_SCREENSHOT_DELAY=seconds] saves one frame, then quits.
         if (System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 } shot)
         {
+            // No scripted input: real controllers do nothing here (Godot reads them unfocused; a pad in a game beside the run
+            // pressed Back and the shot came out on Home). Their bindings are dropped and PadInput skips them.
+            if (System.Environment.GetEnvironmentVariable("DSC_PAD_SCRIPT") is not { Length: > 0 })
+            {
+                Shell.Pad.PadInput.IgnoreRealPads = true;
+                foreach (var action in InputMap.GetActions())
+                    foreach (var ev in InputMap.ActionGetEvents(action))
+                        if (ev is InputEventJoypadButton or InputEventJoypadMotion) InputMap.ActionEraseEvent(action, ev);
+            }
             double delay = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT_DELAY"), out var d) ? d : 8;
             // DSC_HOVER=x,y (window pixels): the mouse moves there two seconds before the shot, for hover states.
             if (System.Environment.GetEnvironmentVariable("DSC_HOVER")?.Split(',') is { Length: 2 } at

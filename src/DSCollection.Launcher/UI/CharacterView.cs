@@ -677,7 +677,7 @@ public partial class CharacterView : SubViewportContainer
         // belong to the launcher's tabs.
         if (IsVisibleInTree() && Input.GetConnectedJoypads().Count > 0)
         {
-            float rx = Input.GetJoyAxis(0, JoyAxis.RightX), ry = Input.GetJoyAxis(0, JoyAxis.RightY);
+            float rx = Shell.Pad.PadInput.IgnoreRealPads ? 0 : Input.GetJoyAxis(0, JoyAxis.RightX), ry = Shell.Pad.PadInput.IgnoreRealPads ? 0 : Input.GetJoyAxis(0, JoyAxis.RightY);
             if (Mathf.Abs(rx) > 0.15f) { _targetYaw += rx * 2.6f * dt; Touched(); }
             if (Mathf.Abs(ry) > 0.15f) { _targetDistance = Mathf.Clamp(_targetDistance * (1f + ry * 0.9f * dt), _minZoom, _maxZoom); Touched(); }
         }

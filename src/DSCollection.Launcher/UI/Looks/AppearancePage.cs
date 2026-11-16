@@ -181,9 +181,9 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         _character = ch;
         // Each world as that game draws it where the launcher can build that game's own head with the save's face: DSR on
         // DSR's body and FaceGen head, wearing DSR's own parts with DSR's hiding flags. On DS3's parts DSR's hood was
-        // fitted over DS3's larger face, which poked through it (Michael: "the mask is in bros face"). DS2 has no DS2
-        // head with the save's face yet, so DS2 is drawn in DS3's parts.
-        _stage.SetPresentation(_world == Game.Dsr ? Game.Dsr : Game.Ds3);
+        // fitted over DS3's larger face, which poked through it (Michael: "the mask is in bros face").
+        // DS2 likewise on DS2's body and its own FaceGen head (Ds2FaceGen); on DS3's head MIKE's face read flat and plastic.
+        _stage.SetPresentation(_world);
         // No caption over the figure (it sat on the legs): the footnote under the lines says what the stage shows.
         _stage.Caption = "";
         // The world's own stage light (as on the Character page), not its glow colour: that washed the whole figure orange.
@@ -454,6 +454,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         if (look != null) Look.Preview(_character.Character, look, _savedRender);
         // On DSR's own body the head, hairstyle and sex come from the DSR look itself.
         if (_edit?.Dsr is { } dsr) Look.PreviewDsr(_character.Character, dsr.Clone());
+        if (_edit?.Ds2 is { } ds2) Look.PreviewDs2(_character.Character, ds2.Clone());
         // Living, as the games' creators show you: a Hollow's drained skin would hide the tone being picked.
         Render.Hollowing.ShowLiving(_character.Character, true);
         _stage.ShowCharacter(_character);
@@ -508,6 +509,7 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         if (_character == null) return;
         Look.Preview(_character.Character, null, _savedRender);
         Look.PreviewDsr(_character.Character, null);
+        Look.PreviewDs2(_character.Character, null);
         Render.Hollowing.ShowLiving(_character.Character, false);
     }
 

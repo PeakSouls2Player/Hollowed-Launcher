@@ -96,7 +96,8 @@ public sealed class Ds2CharacterAssembler
     {
         _modelDirs = modelDirs;
         _map = map;
-        _skeleton = new(() => Find("chr", "c0001.bnd") is { } p ? Skeleton.ReadChrbnd(p) : null);
+        // The game's file, else the launcher's own copy (data\ref\skeletons\ds2-c0001.tsv): never an unposed figure.
+        _skeleton = new(() => Find("chr", "c0001.bnd") is { } p ? Skeleton.ReadChrbnd(p) : Skeleton.Embedded("ds2-c0001"));
         _common = new(ReadCommon);
     }
 
@@ -105,6 +106,9 @@ public sealed class Ds2CharacterAssembler
 
     /// <summary>The NPC head drawn for the character (face, eyes, brows, beard and hair in one DS2 part).</summary>
     public string Face { get; set; } = "FC_8100_M";
+
+    /// <summary>DS2's FaceGen head for a player's own look (<see cref="Assemble"/>'s playerHead); null: the stock face.</summary>
+    public Ds2FaceGen? FaceGen { get; init; }
 
     /// <summary>The stock face for a woman (DS2's female preset head).</summary>
     public string FemaleFace { get; set; } = "FC_8120_F";
@@ -117,8 +121,9 @@ public sealed class Ds2CharacterAssembler
     /// <param name="female">The _f parts and bare body (Rosabeth's dress is only bd_7630_f), each falling back to _m.</param>
     /// <param name="faceId">An NPC's own face part number (fc_7630_f), instead of <see cref="Face"/>.</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
-        Appearance? look = null, bool modelNumbers = false, bool female = false, int? faceId = null)
+        Appearance? look = null, bool modelNumbers = false, bool female = false, int? faceId = null, Ds2Head? playerHead = null)
     {
+        if (playerHead != null) female = playerHead.Female;
         string sex = female ? "f" : "m";
         PartModel? Gendered(string folder, string prefix, int model) =>
             LoadPart(folder, $"{prefix}_{model:D4}_{sex}") ?? (female ? LoadPart(folder, $"{prefix}_{model:D4}_m") : null);
@@ -129,6 +134,13 @@ public sealed class Ds2CharacterAssembler
         pose = (pose ?? RestPose).Holding(KindOf(rightWeapon), KindOf(leftWeapon));
         var skeleton = _skeleton.Value;
         var deltas = skeleton != null ? pose.ForHands(rightWeapon != null, leftWeapon != null).Solve(skeleton) : new Dictionary<string, Matrix4x4>();
+        // An empty arm hangs nearer the body on the standing idle, as on DS3's body (PoseHands.Relax).
+        if (skeleton != null && Ds3CharacterAssembler.IsStandingIdle(pose))
+        {
+            var relaxed = new Dictionary<string, Matrix4x4>(deltas);
+            PoseHands.Relax(relaxed, skeleton, rightWeapon == null, leftWeapon == null);
+            deltas = relaxed;
+        }
         var notes = new List<string>();
         var parts = new List<PlacedPart>();
         void Add(string role, PartModel model, Matrix4x4 transform, Func<PartMesh, bool>? keep = null, bool skin = true)
@@ -161,10 +173,16 @@ public sealed class Ds2CharacterAssembler
             Add(slot.ToString(), part, Matrix4x4.Identity);
         }
 
+        // A player's own head (DS2's FaceGen face, hair, brows, eyes, beard), drawn as the stock face is under a helmet.
+        if (playerHead != null && FaceGen?.For(playerHead) is { Count: > 0 } own)
+        {
+            var cover = helm != null ? new HelmCover(helm) : null;
+            foreach (var p in own)
+                Add("Face", p, Matrix4x4.Identity, m => cover == null || !IsHair(p, m) && !cover.Covers(HelmCover.Sample(m).ToList()));
+        }
         // An NPC's own face, else the stock one (a woman's for a woman).
-        var facePart = (faceId is int own ? Gendered("face", "fc", own) : null)
-                       ?? (female ? LoadPart("face", FemaleFace) : null) ?? LoadPart("face", Face);
-        if (facePart is { } face)
+        else if (((faceId is int npc ? Gendered("face", "fc", npc) : null)
+                  ?? (female ? LoadPart("face", FemaleFace) : null) ?? LoadPart("face", Face)) is { } face)
         {
             // Hair always goes under a helmet; the rest of the head shows where the helmet leaves it bare.
             var cover = helm != null ? new HelmCover(helm) : null;

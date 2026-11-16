@@ -153,7 +153,13 @@ public sealed class FittedCharacterAssembler
     {
         // The hands closed around what they hold (a staff in the left hand is not gripped like a shield); an empty hand keeps the idle hand.
         pose = _home.Holding(pose, rightWeapon, leftWeapon);
-        var deltas = pose.ForHands(_home.Holds(rightWeapon), _home.Holds(leftWeapon)).Solve(_skeleton);
+        IReadOnlyDictionary<string, Matrix4x4> deltas = pose.ForHands(_home.Holds(rightWeapon), _home.Holds(leftWeapon)).Solve(_skeleton);
+        if (Ds3CharacterAssembler.IsStandingIdle(pose))
+        {
+            var relaxed = new Dictionary<string, Matrix4x4>(deltas);
+            PoseHands.Relax(relaxed, _skeleton, !_home.Holds(rightWeapon), !_home.Holds(leftWeapon));
+            deltas = relaxed;
+        }
         var ds3 = _home.Skeleton;
         if (ds3 == null) return new AssembledCharacter([], ["DS3 skeleton (chr\\c0000.chrbnd.dcx) not found"], look);
         var fit = BodyFit.Deltas(ds3, _skeleton, deltas);

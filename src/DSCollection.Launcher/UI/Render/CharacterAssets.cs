@@ -58,7 +58,7 @@ public static class CharacterAssets
         {
             var ds2Dirs = settings.ResolveDs2ModelDirs();
             if (ds2Dirs.Count == 0) return null;
-            try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())) { RestPose = On(Game.Ds2, Pose.Ds3Idle) }; }
+            try { return new Ds2CharacterAssembler(ds2Dirs, new Ds2GearMap(settings.ResolveGearPortOut())) { RestPose = On(Game.Ds2, Pose.Ds3Idle), FaceGen = Ds2FaceGen.Read(ds2Dirs) }; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
         });
         _dsr = new(() =>
@@ -74,6 +74,7 @@ public static class CharacterAssets
                 var face = DsrFaceGen.Read(Path.Combine(install, "facegen", "FaceGen.fgbnd"));
                 return new Ds3CharacterAssembler([gearPort, install], new DsrModelTable(gameParam, paramdefs, gearPort))
                 {
+                    FallbackSkeleton = "dsr-c0000",
                     DrawModelZero = true,
                     // DSR's player face is FaceGen-made at run time (DsrFaceGen: its FaceGen head, here FaceGen's mean face);
                     // FC_M_9000, its stock NPC head with no eyes, stands in only when FaceGen.fgbnd cannot be read.
@@ -95,6 +96,7 @@ public static class CharacterAssets
             {
                 return new Ds3CharacterAssembler([install], new DsrOwnTable(gameParam, paramdefs))
                 {
+                    FallbackSkeleton = "dsr-c0000",
                     DrawModelZero = true,
                     // For a DSR save's own head (AssembleAsync); NPC figures keep their stock heads (BodyParts, their look's Parts).
                     DsrFace = DsrFaceGen.Read(Path.Combine(install, "facegen", "FaceGen.fgbnd")),
@@ -108,7 +110,7 @@ public static class CharacterAssets
         _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            try { var made = new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)); PerfProbe.Note("DS3 assembler built (background)", sw.Elapsed.TotalMilliseconds); return made; }
+            try { var made = new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)) { FallbackSkeleton = "ds3-c0000" }; PerfProbe.Note("DS3 assembler built (background)", sw.Elapsed.TotalMilliseconds); return made; }
             catch (Exception ex)
             {
                 Problem = $"Could not read {Path.GetFileName(regulation)}: {ex.Message}";
@@ -182,7 +184,9 @@ public static class CharacterAssets
                 if (routed != null)
                     return PartFill.Replace(mine, routed, gaps, mine.Notes.Where(n => !gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal))).Concat(routed.Notes), look);
             }
-            if (await AssembleOtherBody(body, assembler, ids, bodyPose, look).ConfigureAwait(false) is { } other) return other;
+            // A DS2 character on DS2's body: its own head (DS2's FaceGen face with the save's look, hair, brows, beard).
+            var head = body == Game.Ds2 && draft.Game == Game.Ds2 && Appearance.Ds2LookOf(draft.Character) is { } d2 ? Appearance.HeadOf(d2) : null;
+            if (await AssembleOtherBody(body, assembler, ids, bodyPose, look, head).ConfigureAwait(false) is { } other) return other;
         }
         if (body != Game.Ds3 && Fitted(body, assembler) is { } fitted)
             return await Task.Run(() => fitted.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, On(body, pose ?? Pose.Ds3Idle), look))
@@ -234,10 +238,10 @@ public static class CharacterAssets
 
     /// <summary>DS2's or DSR's own body wearing DS3 rows through GearPort's tables, DS3's pieces fitted where that game has none.</summary>
     static async Task<AssembledCharacter?> AssembleOtherBody(Game body, Ds3CharacterAssembler assembler,
-        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look)
+        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look, Ds2Head? head = null)
     {
         var own = await Task.Run(() => body == Game.Ds2
-            ? _ds2.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look)
+            ? _ds2.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look, playerHead: head)
             // No DS3 look for DSR's body: its own head parts (BodyParts), not DS3's face pieces.
             : _dsr.Value?.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose)).ConfigureAwait(false);
         if (own == null) return null;
