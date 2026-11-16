@@ -336,6 +336,9 @@ public sealed partial class PartMeshes
             var normal2 = tangents && info?.Normal2 is string n2 ? Texture(model, n2, normalMap: true) : null;
             var lit = LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular, normal2);
             if (bakedGrey != null) lit.SetShaderParameter("albedo_grey", true);
+            // The old games' skin specular maps are not a colour: DS2's _s keeps specular in red (gloss in green), DS1's
+            // varies by channel. Read as F0 colour, DSR's bare body (bd_m_body_s) glowed red on the chest and hips.
+            if (oldSpecular && skinRefl != null) lit.SetShaderParameter("refl_channel", mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase) ? 2 : 1);
             if (IsFaceGen(model, materialIndex))
             {
                 lit.SetShaderParameter("albedo_uv2", true);

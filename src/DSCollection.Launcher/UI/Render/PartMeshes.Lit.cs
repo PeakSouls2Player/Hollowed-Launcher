@@ -38,6 +38,8 @@ public sealed partial class PartMeshes
             // Specular colour where there is no reflectance map (skin's 0.028, cloth's 0.04).
             uniform vec3 f0_default = vec3(0.04);
             uniform float refl_gain = 1.0;
+            // How the reflectance map is read: 0 its colour (DS3's _r), 1 its luminance, 2 its red channel (DS2's _s).
+            uniform int refl_channel = 0;
             uniform sampler2D gloss_tex : hint_default_white, filter_linear_mipmap_anisotropic;
             uniform bool has_gloss = false;
             uniform float gloss_default = 0.35;
@@ -72,7 +74,9 @@ public sealed partial class PartMeshes
                     base = mix(base, mix(dried, base * 0.55, 0.15), hollow);
                 }
                 ALBEDO = base;
-                f0 = has_refl ? texture(refl_tex, UV).rgb * refl_gain : f0_default;
+                vec3 rs = has_refl ? texture(refl_tex, UV).rgb : vec3(0.0);
+                if (refl_channel == 1) { rs = vec3(dot(rs, vec3(0.2126, 0.7152, 0.0722))); } else if (refl_channel == 2) { rs = vec3(rs.r); }
+                f0 = has_refl ? rs * refl_gain : f0_default;
                 float g = has_gloss ? texture(gloss_tex, UV).r : gloss_default;
                 if (hollow > 0.0) { g *= 1.0 - 0.6 * hollow; f0 *= 1.0 - 0.5 * hollow; }
                 ROUGHNESS = clamp(1.0 - g, 0.08, 1.0);
