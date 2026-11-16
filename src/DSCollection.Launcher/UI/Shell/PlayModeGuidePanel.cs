@@ -40,8 +40,8 @@ public partial class PlayModeGuidePanel : Control
         card.AnchorBottom = 1;
         card.OffsetLeft = -580;
         card.OffsetRight = 580;
-        card.OffsetTop = 36;
-        card.OffsetBottom = -36;
+        card.OffsetTop = 12;
+        card.OffsetBottom = -12;
         AddChild(card);
 
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -53,7 +53,9 @@ public partial class PlayModeGuidePanel : Control
         var head = Ui.HBox(12);
         var titles = Ui.VBox(0);
         titles.AddChild(Ui.Label("TWO WAYS TO PLAY", "Caption"));
-        titles.AddChild(Ui.Label("Cross Mode or Classic", "TitleLabel"));
+        var guideTitle = Ui.Label("Cross Mode or Classic", "TitleLabel");
+        guideTitle.AddThemeFontSizeOverride("font_size", 32);
+        titles.AddChild(guideTitle);
         head.AddChild(titles);
         head.AddChild(Ui.Spacer());
         var close = new Button { Text = "Close  ×", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsVertical = SizeFlags.ShrinkBegin };
@@ -61,7 +63,7 @@ public partial class PlayModeGuidePanel : Control
         head.AddChild(close);
         col.AddChild(head);
         col.AddChild(Wrapped("The switch on Home decides how the next Travel starts. Nothing moves until you travel, and whatever a Classic launch moves goes back as soon as the game closes.", "ItalicLabel"));
-        col.AddChild(Ui.Margin(Ui.Rule(1080, jewel: true), 0, 8, 0, 8));
+        col.AddChild(Ui.Margin(Ui.Rule(1080, jewel: true), 0, 2, 0, 4));
 
         var columns = Ui.HBox(20);
         columns.AddChild(Column(PlayMode.Collection, "Cross Mode", PlayModeChooser.Tagline(PlayMode.Collection)));
@@ -87,7 +89,7 @@ public partial class PlayModeGuidePanel : Control
         col.MouseFilter = MouseFilterEnum.Ignore;
         panel.AddChild(col);
         var name = Ui.Label(title, "TitleLabel");
-        name.AddThemeFontSizeOverride("font_size", 30);
+        name.AddThemeFontSizeOverride("font_size", 26);
         col.AddChild(name);
         col.AddChild(Ui.Label(tagline, "ItalicLabel"));
         col.AddChild(Ui.Margin(Ui.Rule(480), 0, 4, 0, 4));
@@ -96,14 +98,15 @@ public partial class PlayModeGuidePanel : Control
         {
             col.AddChild(Ui.Label(head, "Caption"));
             var text = Wrapped(body, "BodyLabel");
-            text.AddThemeFontSizeOverride("font_size", 17);
-            col.AddChild(Ui.Margin(text, 0, 0, 0, 6));
+            text.AddThemeFontSizeOverride("font_size", 16);
+            text.AddThemeConstantOverride("line_spacing", 0);
+            col.AddChild(Ui.Margin(text, 0, -2, 0, 2));
         }
         col.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
-        var choose = new Button { ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.Fill, CustomMinimumSize = new Vector2(0, 52) };
+        var choose = new Button { ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.Fill, CustomMinimumSize = new Vector2(0, 42) };
         choose.Pressed += () => Choose(mode);
         _choose[mode] = choose;
-        col.AddChild(Ui.Margin(choose, 0, 8, 0, 0));
+        col.AddChild(Ui.Margin(choose, 0, 4, 0, 0));
         return panel;
     }
 
@@ -152,7 +155,7 @@ public partial class PlayModeGuidePanel : Control
     void ShowWorld()
     {
         _files.QueueFreeChildren();
-        _worldCaption.Text = $"ON THIS PC  ·  {WorldStyle.For(_world).Title}";
+        _worldCaption.Text = $"On this PC  ·  {WorldStyle.For(_world).Title}";
         var g = _guideFor(_world);
         if (g == null)
         {

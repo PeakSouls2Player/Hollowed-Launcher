@@ -29,8 +29,8 @@ public partial class SettingsPage : Pad.IPadPage
             column.QueueFree();
         }
 
-        _categoryList = Ui.VBox(2);
-        _categoryList.CustomMinimumSize = new Vector2(300, 0);
+        _categoryList = Ui.VBox(0);
+        _categoryList.CustomMinimumSize = new Vector2(290, 0);
         _categoryList.SizeFlagsVertical = SizeFlags.ShrinkBegin;
         cols.AddChild(_categoryList);
         cols.AddChild(new ColorRect { Color = new Color(LauncherTheme.Accent, 0.22f), CustomMinimumSize = new Vector2(1, 0), SizeFlagsVertical = SizeFlags.Fill, MouseFilter = MouseFilterEnum.Ignore });
@@ -54,6 +54,7 @@ public partial class SettingsPage : Pad.IPadPage
             var holder = new MarginContainer { Visible = false, SizeFlagsHorizontal = SizeFlags.ExpandFill };
             card.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             card.CustomMinimumSize = new Vector2(0, 0);
+            Plain(card);
             holder.AddChild(card);
             stack.AddChild(holder);
             _categories.Add((row, holder, card));
@@ -65,6 +66,40 @@ public partial class SettingsPage : Pad.IPadPage
         string? wanted = DevHooks.Enabled ? System.Environment.GetEnvironmentVariable("DSC_SETTINGS_SECTION") : null;
         int start = wanted == null ? -1 : _categories.FindIndex(c => c.Row.Text.Equals(wanted, StringComparison.OrdinalIgnoreCase));
         ShowCategory(start >= 0 ? start : Math.Max(0, _categories.FindIndex(c => c.Row.Visible)));
+    }
+
+    /// <summary>
+    /// A section as the games set an options page: no plate of its own, its name as a heading over a thin rule, and a
+    /// hairline under each of its rows. (The sections were framed cards when they stood three abreast.)
+    /// </summary>
+    static void Plain(Control card)
+    {
+        if (card is not PanelContainer panel) return;
+        var none = new StyleBoxEmpty();
+        none.SetContentMarginAll(0);
+        none.ContentMarginLeft = 26;
+        panel.AddThemeStyleboxOverride("panel", none);
+        if (panel.GetChildCount() == 0 || panel.GetChild(0) is not VBoxContainer box) return;
+        foreach (var child in box.GetChildren().OfType<Control>().ToList())
+        {
+            if (child is Label { ThemeTypeVariation: var kind } title && kind == "SectionTitle")
+            {
+                title.AddThemeStyleboxOverride("normal", new StyleBoxEmpty());
+                title.AddThemeFontOverride("font", LauncherTheme.Serif);
+                title.AddThemeFontSizeOverride("font_size", 28);
+                title.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+                var rule = Ui.Rule(0);
+                rule.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+                box.AddChild(rule);
+                box.MoveChild(rule, title.GetIndex() + 1);
+            }
+            else if (child is CheckButton or HBoxContainer)
+            {
+                var line = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.13f), CustomMinimumSize = new Vector2(0, 1), MouseFilter = MouseFilterEnum.Ignore };
+                box.AddChild(line);
+                box.MoveChild(line, child.GetIndex() + 1);
+            }
+        }
     }
 
     void ShowCategory(int index)
@@ -95,13 +130,13 @@ public partial class SettingsPage : Pad.IPadPage
     static Button CategoryRow(string title)
     {
         var b = new Button { Text = title, Alignment = HorizontalAlignment.Left, ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand, FocusMode = FocusModeEnum.All, SizeFlagsHorizontal = SizeFlags.Fill };
-        var empty = new StyleBoxEmpty { ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 6, ContentMarginBottom = 8 };
+        var empty = new StyleBoxEmpty { ContentMarginLeft = 14, ContentMarginRight = 14, ContentMarginTop = 3, ContentMarginBottom = 5 };
         StyleBox Glow(float strength)
         {
             var sb = MenuStyle.RowGlow(strength);
             sb.ContentMarginLeft = sb.ContentMarginRight = 14;
-            sb.ContentMarginTop = 6;
-            sb.ContentMarginBottom = 8;
+            sb.ContentMarginTop = 3;
+            sb.ContentMarginBottom = 5;
             return sb;
         }
         b.AddThemeStyleboxOverride("normal", empty);
@@ -111,7 +146,7 @@ public partial class SettingsPage : Pad.IPadPage
         b.AddThemeStyleboxOverride("hover_pressed", Glow(0.9f));
         b.AddThemeStyleboxOverride("focus", Glow(1f));
         b.AddThemeFontOverride("font", LauncherTheme.Serif);
-        b.AddThemeFontSizeOverride("font_size", 21);
+        b.AddThemeFontSizeOverride("font_size", 19);
         b.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.6f));
         foreach (var state in new[] { "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color" })
             b.AddThemeColorOverride(state, LauncherTheme.Bone);

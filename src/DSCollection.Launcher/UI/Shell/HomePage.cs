@@ -107,6 +107,8 @@ public partial class HomePage : Control
         // Over everything else on the page.
         _guide = new PlayModeGuidePanel(g => GuideFor(g));
         _guide.ModeChosen += mode => PlayModeChosen?.Invoke(mode);
+        // The guide dims the page under it; the header above the page dims with it (the shell follows this).
+        _guide.VisibilityChanged += () => ModalChanged?.Invoke(_guide.Visible);
         AddChild(_guide);
         ShowPlayMode(_mode);
 

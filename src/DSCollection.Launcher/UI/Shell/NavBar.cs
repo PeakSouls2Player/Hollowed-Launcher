@@ -58,6 +58,7 @@ public partial class NavBar : Control
     StyleBoxTexture _barStyle = null!, _homeStyle = null!;
     PanelContainer _panel = null!;
     TextureRect _homeShade = null!;
+    ColorRect? _dim;
     // The bar's bottom edge: a hairline fading out at both ends, in the mode's colour (the game's over a game).
     TextureRect _edge = null!;
     DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
@@ -388,6 +389,20 @@ public partial class NavBar : Control
     public void SetView(int view)
     {
         if (_current >= 0) Select(_current, view);
+    }
+
+    /// <summary>A modal covers the page under the header: the header dims with it and takes no clicks.</summary>
+    public void Dim(bool on)
+    {
+        // A shade over the whole bar: Home's scene shows through the header (StageBleed), so fading the bar's own
+        // parts would leave a bright strip above the dimmed page.
+        if (_dim == null)
+        {
+            _dim = new ColorRect { Color = new Color(0.02f, 0.016f, 0.012f, 0), AnchorRight = 1, OffsetBottom = BarHeight, MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(_dim);
+        }
+        _dim.MouseFilter = on ? MouseFilterEnum.Stop : MouseFilterEnum.Ignore;
+        CreateTween().TweenProperty(_dim, "color:a", on ? 0.86f : 0f, Accessibility.Seconds(0.18f));
     }
 
     /// <summary>The section of the page shown now; null on Home.</summary>

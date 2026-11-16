@@ -9,6 +9,9 @@ namespace DSCollection.Launcher.UI.Shell;
 // the bonfire list); every other entry opens its section's window. B or Esc on the world choice comes back here.
 public partial class HomePage
 {
+    /// <summary>A modal of Home (the mode guide) came up or went away.</summary>
+    public event Action<bool>? ModalChanged;
+
     /// <summary>A section was chosen in the menu.</summary>
     public event Action<Section>? SectionRequested;
 

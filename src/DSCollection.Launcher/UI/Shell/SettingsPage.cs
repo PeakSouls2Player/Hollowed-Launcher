@@ -43,7 +43,7 @@ public partial class SettingsPage : Control
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true };
         scroll.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(scroll);
-        var page = Ui.VBox(18);
+        var page = Ui.VBox(10);
         page.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         var titles = Ui.VBox(0);
         titles.AddChild(Ui.Label("Display, sound, travel and where each game lives. Changes are kept at once.", "ItalicLabel"));
@@ -53,7 +53,7 @@ public partial class SettingsPage : Control
         page.AddChild(cols);
         // Narrower sides at large text sizes, so the three columns still fit.
         int side = Accessibility.TextScale > 1.2f ? 56 : 96;
-        var m = Ui.Margin(page, side, 36, side, 36);
+        var m = Ui.Margin(page, side, 20, side, 20);
         m.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(m);
 
