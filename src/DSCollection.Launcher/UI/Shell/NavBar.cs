@@ -69,6 +69,24 @@ public partial class NavBar : Control
     /// <summary>The Exit button, right of the character: LauncherRoot asks "Quit to desktop?" first.</summary>
     public event Action? ExitPressed;
 
+    /// <summary>The profile (face, name and level, top right) was clicked: the root opens the character list under it.</summary>
+    public event Action? ProfilePressed;
+
+    Button _profile = null!;
+    PanelContainer _portraitFrame = null!;
+    TextureRect _portrait = null!;
+
+    /// <summary>The profile's rectangle on screen, for the list that opens under it.</summary>
+    public Rect2 ProfileRect => _profile.GetGlobalRect();
+
+    /// <summary>The character's face beside the name (<see cref="ProfilePortrait"/>); null takes the frame away.</summary>
+    public void SetPortrait(Texture2D? picture)
+    {
+        if (!IsInstanceValid(this) || !IsInstanceValid(_portrait)) return;
+        _portrait.Texture = picture;
+        _portraitFrame.Visible = picture != null;
+    }
+
     /// <summary>The mode badge was clicked: open "How will you play?".</summary>
     public event Action? ModePressed;
     int _current = -1;
@@ -264,7 +282,35 @@ public partial class NavBar : Control
         _whoSub.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.6f));
         who.AddChild(_who);
         who.AddChild(_whoSub);
-        corner.AddChild(who);
+        // The profile: the name and level with the character's face beside them (LauncherRoot.Profile.cs), one button
+        // that opens the list of characters under it. Michael, 2026-11-15: "the player's profile image from their last
+        // played game ... clicking there gives a drop down to select another character".
+        _profile = new Button { Flat = true, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "Your character. Click to choose another." };
+        foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus", "disabled" })
+            _profile.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
+        var chip = Ui.HBox(12);
+        chip.MouseFilter = MouseFilterEnum.Ignore;
+        who.MouseFilter = MouseFilterEnum.Ignore;
+        _who.MouseFilter = _whoSub.MouseFilter = MouseFilterEnum.Ignore;
+        chip.AddChild(who);
+        // The face in a small frame, as the games frame a portrait: dark ground, a thin bronze line.
+        _portraitFrame = new PanelContainer { CustomMinimumSize = new Vector2(44, 44), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore, Visible = false };
+        var frame = LauncherTheme.Box(new Color(0.05f, 0.042f, 0.035f, 0.95f), new Color(LauncherTheme.Accent, 0.55f), 1, 2, 0);
+        frame.SetContentMarginAll(2);
+        _portraitFrame.AddThemeStyleboxOverride("panel", frame);
+        _portrait = new TextureRect { ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered, TextureFilter = TextureFilterEnum.LinearWithMipmaps, MouseFilter = MouseFilterEnum.Ignore };
+        _portraitFrame.AddChild(_portrait);
+        chip.AddChild(_portraitFrame);
+        _profile.AddChild(chip);
+        chip.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        // The button is as large as what it holds (a Button sizes to its own text only).
+        void Fit() => _profile.CustomMinimumSize = chip.GetCombinedMinimumSize();
+        chip.MinimumSizeChanged += Fit;
+        Fit();
+        _profile.MouseEntered += () => { _who.AddThemeColorOverride("font_color", LauncherTheme.Accent.Lightened(0.25f)); frame.BorderColor = LauncherTheme.Accent; };
+        _profile.MouseExited += () => { _who.AddThemeColorOverride("font_color", LauncherTheme.Bone); frame.BorderColor = new Color(LauncherTheme.Accent, 0.55f); };
+        _profile.Pressed += () => ProfilePressed?.Invoke();
+        corner.AddChild(_profile);
         // Exit, last in the corner behind another rule: the launcher closes from its own bar, not only the window's X.
         // Hidden over a running game, where the bar's way out is Back to game.
         _exitRule = new ColorRect { Color = new Color(LauncherTheme.Accent, 0.28f), CustomMinimumSize = new Vector2(1, 30), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
