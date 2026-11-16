@@ -89,14 +89,19 @@ public static class CharacterAssets
         });
         _dsrOwn = new(() =>
         {
-            // DSR's own rows on DSR's own parts (the install only): the Codex's DS1 items and armoured NPCs.
+            // DSR's own rows on DSR's own parts: the Codex's DS1 items and armoured NPCs, and the rows GearPort's DSR build adds.
+            // Its GameParam is the install's plus the ported rows, and its parts folder holds their models, so a DSR row
+            // ported from DS2 (Smelter Demon Helm, King's Crown: no DS3 row to route through) draws on its own model, as in
+            // the game. Without GearPort's build, the install alone.
             string install = settings.InstallDirOf(Game.Dsr);
-            string gameParam = Path.Combine(install, "param", "GameParam", "GameParam.parambnd.dcx");
+            string gearPort = Path.Combine(settings.ResolveGearPortOut(), "dsr");
+            string builtParam = Path.Combine(gearPort, "param", "GameParam", "GameParam.parambnd.dcx");
+            string gameParam = File.Exists(builtParam) ? builtParam : Path.Combine(install, "param", "GameParam", "GameParam.parambnd.dcx");
             string paramdefs = Path.Combine(install, "paramdef", "paramdef.paramdefbnd.dcx");
             if (!File.Exists(gameParam) || !File.Exists(paramdefs)) return null;
             try
             {
-                return new Ds3CharacterAssembler([install], new DsrOwnTable(gameParam, paramdefs))
+                return new Ds3CharacterAssembler(gameParam == builtParam ? [gearPort, install] : [install], new DsrOwnTable(gameParam, paramdefs))
                 {
                     FallbackSkeleton = "dsr-c0000",
                     DrawModelZero = true,
