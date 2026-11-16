@@ -183,46 +183,38 @@ public sealed class Pose
     /// Bonfire's ports of DS2's shields (wp_a_5600 to wp_a_5699) and DS2's own shields are modelled with the forearm along
     /// -Y, where DS3's and DS1's run along +X (their kite shields stand tall on Y; asymmetric ones reach further to -Y,
     /// DS3's to +X). This model-space turn (a quarter round about Z: -Y onto +X) puts them in DS3's frame before the grip.
-    /// Greatshields have a frame of their own (<see cref="Ds2GreatshieldToDs3"/>).
+    /// Greatshields included (all stand tall along Y and face -Z in DS2's frame).
     /// </summary>
     public static Matrix4x4 Ds2ShieldToDs3 { get; } = new(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 
     /// <summary>
-    /// DS2's greatshields (Bonfire's ports wp_a_5650 on) stand along X like DS3's, but face along -Y where every other shield
-    /// faces -Z, and lie turned about 24 degrees in the model: their principal axes, measured on Tower, Orma's, Reeve's,
-    /// King's Mirror, Mastodon and Old Knight (within 3 degrees of each other), are long (0.91 0.41 -0.06) and face normal
-    /// (-0.41 0.87 -0.28), the front toward -Y (their middle sits on that side of the grip). Held with DS3's grip they faced
-    /// forward and back and showed edge on, lying across the arm. This turn takes the long axis onto +X and the front onto
-    /// -Z, DS3's frame (where DS3's own greatshields lean about 20 degrees too, as the game draws them).
+    /// A quarter round about X, front (+Y) onto -Z: what DS2's own node does for Loyce's round shields (sd_1290, sd_1295),
+    /// whose vertices face Y. Bonfire's ports of them (wp_a_5627, 5628) lost that node and lay flat.
     /// </summary>
-    public static Matrix4x4 Ds2GreatshieldToDs3 { get; } = FrameOnto(new Vector3(0.91f, 0.41f, -0.06f), new Vector3(-0.41f, 0.87f, -0.28f));
+    public static Matrix4x4 FacingYToZ { get; } = new(1, 0, 0, 0, 0, 0, -1, 0, 0, 1, 0, 0, 0, 0, 0, 1);
 
-    /// <summary>The model-space turn taking <paramref name="along"/> onto +X and <paramref name="back"/> (the side away from the face) onto +Z.</summary>
-    static Matrix4x4 FrameOnto(Vector3 along, Vector3 back)
-    {
-        var x = Vector3.Normalize(along);
-        var z = Vector3.Normalize(back - Vector3.Dot(back, x) * x);
-        var y = Vector3.Cross(z, x);
-        // Row vectors: p' = (p.x, p.y, p.z) with p'.X = p . x and so on, so the columns are x, y and z.
-        return new Matrix4x4(x.X, y.X, z.X, 0, x.Y, y.Y, z.Y, 0, x.Z, y.Z, z.Z, 0, 0, 0, 0, 1);
-    }
+    /// <summary>
+    /// Bonfire's ports of DS2's shields (wp_a_5600 to wp_a_5699, and their _l lods). Their vertices are already in model
+    /// space, in DS2's frame, and must be read as they are: their nodes carry DS2's bone turns, not placements. Placed by them,
+    /// every greatshield port (5650-5663, 5668, 5669, 5677) came out turned about 24 degrees and facing Y, lying across the
+    /// arm, and Havel's (5657, half its vertices on each of two nodes) split into two crossed slabs.
+    /// </summary>
+    public static bool IsDs2ShieldPort(string partName) =>
+        partName.Length >= 9 && partName.StartsWith("wp_a_56", StringComparison.OrdinalIgnoreCase) && char.IsDigit(partName[7]) && char.IsDigit(partName[8]);
 
     /// <summary>
     /// The model-space turn into DS3's frame for a held part that is one of DS2's shields (by its file name: DS2's own sd_*,
-    /// Bonfire's ports wp_a_56NN), or null: <see cref="Ds2ShieldToDs3"/>, or <see cref="Ds2GreatshieldToDs3"/> for a greatshield.
+    /// Bonfire's ports wp_a_56NN), or null.
     /// </summary>
     /// <remarks>
-    /// Which of the two frames a shield is in shows in its shape, not its kind: the thinnest way through it is its face.
-    /// Facing Z (Wooden, Kite, and DS2's Havel's Greatshield too): <see cref="Ds2ShieldToDs3"/>. Facing Y (Tower, Orma's,
-    /// Reeve's and the other greatshields, and Loyce's round shields, which lay flat): <see cref="Ds2GreatshieldToDs3"/>.
+    /// The thinnest way through a shield is its face. Facing Z, as all of them do once read right (<see cref="IsDs2ShieldPort"/>):
+    /// <see cref="Ds2ShieldToDs3"/>. Facing Y (Bonfire's Loyce ports): <see cref="FacingYToZ"/> first.
     /// </remarks>
     public static Matrix4x4? Ds2ShieldTurn(string partName, PartModel model)
     {
-        bool ds2 = partName.StartsWith("sd_", StringComparison.OrdinalIgnoreCase)
-                   || partName.Length >= 9 && partName.StartsWith("wp_a_56", StringComparison.OrdinalIgnoreCase) && char.IsDigit(partName[7]) && char.IsDigit(partName[8]);
-        if (!ds2) return null;
+        if (!partName.StartsWith("sd_", StringComparison.OrdinalIgnoreCase) && !IsDs2ShieldPort(partName)) return null;
         var face = ThinAxis(model);
-        return MathF.Abs(face.Y) > MathF.Abs(face.Z) ? Ds2GreatshieldToDs3 : Ds2ShieldToDs3;
+        return MathF.Abs(face.Y) > MathF.Abs(face.Z) ? FacingYToZ * Ds2ShieldToDs3 : Ds2ShieldToDs3;
     }
 
     /// <summary>The direction a model is thinnest along (its vertices' least spread; a shield's face normal), model space.</summary>
