@@ -139,6 +139,41 @@ public sealed partial class PartMeshes
                && !name.Contains("Fire", StringComparison.OrdinalIgnoreCase);
     }
 
+    readonly Dictionary<string, bool> _glossInNormal = new();
+
+    /// <summary>
+    /// DS3 keeps each texel's gloss in its normal map's blue channel (red and green are the normal; the parts ship no _s:
+    /// their materials name FC_M_0000_s, BD_M_1950_s ... that do not exist). FC_M_0000_n's blue averages 46/255, the female
+    /// body's real _s 47/255; the Knight's armour runs dark on cloth and bright on steel. Without it every DS3 surface took one
+    /// gloss: skin, cloth and metal the same even sheen, the "clay" look. The raw normal map when its blue reads as gloss (a
+    /// dark mean); a map whose blue is the normal's Z (near white: other games' and ports' maps) is not used.
+    /// </summary>
+    Texture2D? NormalGloss(PartModel model, PartMaterial? info)
+    {
+        if (info?.Normal is not string n) return null;
+        string mtd = info.Mtd ?? "";
+        if (!mtd.Contains("ARSN", StringComparison.OrdinalIgnoreCase) && !mtd.Contains("ChrCustom", StringComparison.OrdinalIgnoreCase)) return null;
+        string key = model.Name + "/" + n;
+        if (!_glossInNormal.TryGetValue(key, out bool ok))
+        {
+            ok = false;
+            if (Texture(model, n, normalMap: false)?.GetImage() is { } image && image.GetWidth() > 0)
+            {
+                var copy = new Image();
+                copy.CopyFrom(image);
+                while (copy.GetWidth() > 64 && copy.HasMipmaps()) copy.ShrinkX2();
+                if (copy.IsCompressed()) copy.Decompress();
+                copy.ClearMipmaps();
+                copy.Resize(16, 16, Image.Interpolation.Bilinear);
+                float blue = 0;
+                for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) blue += copy.GetPixel(x, y).B;
+                ok = blue / 256f < 0.5f;
+            }
+            _glossInNormal[key] = ok;
+        }
+        return ok ? Texture(model, n, normalMap: false) : null;
+    }
+
     /// <summary>DS2's own gear materials (P[Ibl][DSB], P[Cloth][Ibl]_Alp_1bit, W[Ibl][DSB]): not DS3's [ARSN] ports, not skin, hair or eyes.</summary>
     static bool IsDs2Gear(string mtd)
     {
@@ -387,10 +422,13 @@ public sealed partial class PartMeshes
             // read as a colour lit the neck pinker and glossier than the face beside it.
             var skinRefl = bakedGrey == null && info?.Reflectance is string sr ? Texture(model, sr, normalMap: false) : null;
             var skinGloss = bakedGrey == null && info?.Shininess is string sg ? Texture(model, sg, normalMap: false) : null;
+            bool skinGlossInNormal = false;
+            if (skinGloss == null && bakedGrey == null && custom && NormalGloss(model, info) is { } sn) { skinGloss = sn; skinGlossInNormal = true; }
             bool oldSpecular = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase) || !custom;
             // A second normal map on the second UV set (DSR's FaceGen head: the atlas's toward the scalp), blended by vertex alpha.
             var normal2 = tangents && info?.Normal2 is string n2 ? Texture(model, n2, normalMap: true) : null;
             var lit = LitMaterial(mat, skinRefl, skinGloss, skin: true, ds2Specular: oldSpecular, normal2);
+            if (skinGlossInNormal) lit.SetShaderParameter("gloss_channel", 2);
             if (bakedGrey != null) lit.SetShaderParameter("albedo_grey", true);
             // The old games' own skin textures (DSR's body and FaceGen head, DS2's) are far more saturated than the games show
             // them: DSR's body drew at r/g 1.85, b/g 0.58 in linear light; DS1's own in-game skin (the wiki's Hollow Soldier
@@ -489,7 +527,13 @@ public sealed partial class PartMeshes
         }
         // DS3's specular workflow: the reflectance as specular colour and the gloss map, lit as the game lights them.
         if (ds3Reflectance != null && !mat.EmissionEnabled && !veil && mat.AlbedoTexture != null)
-            return LitMaterial(mat, ds3Reflectance, info?.Shininess is string gl ? Texture(model, gl, normalMap: false) : null, skin: false, ds2Specular: false);
+        {
+            var gloss = info?.Shininess is string gl ? Texture(model, gl, normalMap: false) : null;
+            var inNormal = gloss == null ? NormalGloss(model, info) : null;
+            var ds3 = LitMaterial(mat, ds3Reflectance, gloss ?? inNormal, skin: false, ds2Specular: false);
+            if (inNormal != null) ds3.SetShaderParameter("gloss_channel", 2);
+            return ds3;
+        }
         return Tagged(mat, skin ? "skin" : hair ? "hair" : eye ? "eye" : null);
     }
 

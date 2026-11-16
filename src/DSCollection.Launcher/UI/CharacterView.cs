@@ -807,7 +807,7 @@ public partial class CharacterView : SubViewportContainer
                     var pm = part.Model.Meshes[i];
                     var mat = pm.Material < part.Model.Materials.Count ? part.Model.Materials[pm.Material] : null;
                     GD.Print($"[parts]   {part.Role} {part.Model.Name} mesh {i} group {pm.MaskGroup} mat '{mat?.Name}' mtd '{mat?.Mtd}' albedo '{mat?.Albedo}' "
-                        + $"(found {(mat?.Albedo is { } a && part.Model.Textures.ContainsKey(a))}) normal '{mat?.Normal}'");
+                        + $"(found {(mat?.Albedo is { } a && part.Model.Textures.ContainsKey(a))}) normal '{mat?.Normal}' refl '{mat?.Reflectance}' gloss '{mat?.Shininess}'");
                 }
         }
         bool onDs3Body = BakedSkin.OnDs3Body(character.Parts);
