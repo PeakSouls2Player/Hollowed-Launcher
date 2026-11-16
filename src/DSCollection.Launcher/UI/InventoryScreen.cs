@@ -214,7 +214,7 @@ public partial class InventoryScreen : Control
         var page = Ui.VBox(0);
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(page);
-        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 8), MouseFilter = MouseFilterEnum.Ignore });
+        page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
         var row = Ui.HBox(0);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
         page.AddChild(row);
@@ -273,6 +273,8 @@ public partial class InventoryScreen : Control
         top.OffsetLeft = 16;
         top.OffsetRight = -16;
         top.Alignment = BoxContainer.AlignmentMode.End;
+        // Wider than the stage (a long character name, Cinzel's wide capitals): it reaches left over the open stage, never under the status card.
+        top.GrowHorizontal = GrowDirection.Begin;
         _characterPicker = new OptionButton { TooltipText = "Character slot in your DS3 save" };
         _characterPicker.ItemSelected += i => SelectCharacter((int)i, picked: true);
         top.AddChild(_characterPicker);
@@ -304,10 +306,10 @@ public partial class InventoryScreen : Control
         plate.OffsetTop = -122;
         plate.OffsetBottom = -86;
         var plateBox = LauncherTheme.Box(new Color(0.035f, 0.03f, 0.025f, 0.72f), new Color(LauncherTheme.Border, 0.5f), 1, 2, 0);
-        plateBox.ContentMarginLeft = plateBox.ContentMarginRight = 18;
+        plateBox.ContentMarginLeft = plateBox.ContentMarginRight = 12;
         plateBox.ContentMarginTop = plateBox.ContentMarginBottom = 2;
         plate.AddThemeStyleboxOverride("panel", plateBox);
-        var bottom = Ui.HBox(24);
+        var bottom = Ui.HBox(10);
         bottom.Alignment = BoxContainer.AlignmentMode.Center;
         plate.AddChild(bottom);
         var group = new ButtonGroup();
@@ -319,8 +321,8 @@ public partial class InventoryScreen : Control
                 Text = style.Title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group,
                 TooltipText = $"Show your character as it looks in {style.Realm}", FocusMode = FocusModeEnum.None,
             };
-            b.AddThemeFontSizeOverride("font_size", 13);
-            GameEmblem.OnButton(b, g, 20, dimIdle: true);
+            b.AddThemeFontSizeOverride("font_size", 12);
+            GameEmblem.OnButton(b, g, 18, dimIdle: true);
             b.Pressed += () => SetPresentation(g);
             _presentation[g] = b;
             bottom.AddChild(b);
@@ -406,6 +408,15 @@ public partial class InventoryScreen : Control
     }
 
     // ================================================================ loading (one character: DS3's)
+
+    /// <summary>
+    /// The shared character in play changed (the top bar's list or Settings, Characters): the save is read again and the
+    /// page shows the character of the slot the settings now name, instead of the one picked before the switch.
+    /// </summary>
+    public void CharacterSwitched()
+    {
+        if (IsNodeReady()) LoadCharacters();
+    }
 
     void LoadCharacters()
     {
@@ -618,7 +629,7 @@ public partial class InventoryScreen : Control
             {
                 var list = slots.ToList();
                 if (list.Count == 0) continue;
-                var block = Ui.VBox(9);  // room for the focus brackets, which reach past the tile, under the caption
+                var block = Ui.VBox(8);  // room for the focus brackets, which reach past the tile, under the caption
                 block.AddChild(Ui.Label(caption, "Caption"));
                 var tiles = Ui.HBox(8);
                 foreach (var slot in list)
@@ -641,10 +652,10 @@ public partial class InventoryScreen : Control
             return row;
         }
 
-        _equipBox.AddChild(Row(("RIGHT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.RightHand), 76),
-                               ("LEFT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.LeftHand), 76)));
-        _equipBox.AddChild(Ui.Margin(Row(("ARMOR", _draft.Slots.Where(s => s.IsArmor), 76)), 0, 4, 0, 0));
-        _equipBox.AddChild(Ui.Margin(Row(("RINGS", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 76)), 0, 4, 0, 0));
+        _equipBox.AddChild(Row(("RIGHT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.RightHand), 70),
+                               ("LEFT HAND", _draft.Slots.Where(s => s.Kind == SlotKind.LeftHand), 70)));
+        _equipBox.AddChild(Ui.Margin(Row(("ARMOR", _draft.Slots.Where(s => s.IsArmor), 70)), 0, 4, 0, 0));
+        _equipBox.AddChild(Ui.Margin(Row(("RINGS", _draft.Slots.Where(s => s.Kind == SlotKind.Ring), 70)), 0, 4, 0, 0));
         var spells = _draft.Slots.Where(s => s.Kind == SlotKind.Spell).ToList();
         _equipBox.AddChild(Ui.Margin(Row(("ATTUNED SPELLS", spells.Take(5), 52)), 0, 4, 0, 0));
         if (spells.Count > 5) _equipBox.AddChild(Row(("", spells.Skip(5), 52)));

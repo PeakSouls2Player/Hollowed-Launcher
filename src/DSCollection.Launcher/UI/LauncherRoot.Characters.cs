@@ -68,6 +68,8 @@ public partial class LauncherRoot
             }
             _audio.Confirm();
             _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
+            // Equipment keeps its own pick of the save's characters: it follows the switch too.
+            _inventory.CharacterSwitched();
             _home.ShowPlayMode(_settings.PlayMode);
             _inventory.SharedCharacterChanged();
         }
