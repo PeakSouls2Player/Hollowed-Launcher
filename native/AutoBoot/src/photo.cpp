@@ -40,6 +40,8 @@ struct Settings {
     bool hideProbe = false;      // [photo] hide_player_probe
     std::wstring hideChain;      // [photo] hide_player_chain
     float hideLift = 25.0f;       // [photo] hide_player_lift, metres
+    bool hideHasOffset = false;  // [photo] hide_player_offset = f,u,r: moved this way in the player's frame instead
+    float hideOffset[3] = {};
     bool hideHud = true;    // [photo] hide_hud: the game's own HUD fades out while photo mode is on (gamehud.h)
     UINT hotkey = VK_F9;
     std::wstring dir;  // the gallery root; one folder per game under it
@@ -86,6 +88,11 @@ void LoadSettings(GameId game) {
     g_settings.hidePlayer = GetPrivateProfileIntW(L"photo", L"hide_player", 0, ini.c_str()) != 0;
     g_settings.hideProbe = GetPrivateProfileIntW(L"photo", L"hide_player_probe", 0, ini.c_str()) != 0;
     g_settings.hideLift = static_cast<float>(_wtof(IniW(L"hide_player_lift", L"25").c_str()));
+    {
+        std::wstring o = IniW(L"hide_player_offset", L"");
+        g_settings.hideHasOffset = swscanf_s(o.c_str(), L" %f , %f , %f", &g_settings.hideOffset[0], &g_settings.hideOffset[1],
+                                             &g_settings.hideOffset[2]) == 3;
+    }
     g_settings.hideChain = IniW(L"hide_player_chain", L"0xF8,0xF0,0x20; 0xF8,0xF0,0x40");
     if (g_settings.dir.empty()) g_settings.dir = DefaultDir();
     std::string dir(g_settings.dir.begin(), g_settings.dir.end());
@@ -317,6 +324,7 @@ static int g_poseStep = -1;  // -1 not started, 99 done
 static std::atomic<uintptr_t> g_player{0};
 struct Lift { uintptr_t at; float pos[3]; int level; std::string where; };
 static std::vector<Lift> g_lifts;
+static uintptr_t g_liftPlayer = 0;  // the character object the lifts were found on
 static int g_liftGroup = -1;  // -1 nothing held; 0..2 pointers away from the player object; 9 all
 // 8 m still showed the character in the front pose; 25 m is out of every pose's frame.
 
@@ -377,6 +385,7 @@ static std::vector<std::vector<intptr_t>> ParseChains(const std::wstring& text) 
 static bool FindLifts() {
     g_lifts.clear();
     uintptr_t player = g_player.load();
+    g_liftPlayer = player;
     float p[3];
     if (!player || !SafeRead(reinterpret_cast<void*>(player + 0x90), p, 12)) {
         Log("photo: hide player: no player object (0x%llx)", static_cast<unsigned long long>(player));
@@ -438,9 +447,22 @@ static std::vector<std::string> g_overwritten;
 
 static void HoldLift() {
     if (g_liftGroup < 0) return;
+    // The character object changed (a death and respawn): what was found may be freed memory now; write nothing.
+    if (g_player.load() != g_liftPlayer) {
+        Log("photo: hide player: the character object changed; lift dropped");
+        g_liftGroup = -1;
+        g_lifts.clear();
+        return;
+    }
     for (const auto& l : g_lifts) {
         if (!InGroup(l, g_liftGroup)) continue;
+        // Up by hide_player_lift, or by hide_player_offset in the player's frame (back out of a low room).
         float up[3] = {l.pos[0], l.pos[1] + g_settings.hideLift, l.pos[2]};
+        if (g_settings.hideHasOffset) {
+            const float* o = g_settings.hideOffset;
+            for (int i = 0; i < 3; ++i) up[i] = l.pos[i] + g_fwd[i] * o[0] + g_right[i] * o[2];
+            up[1] += o[1];
+        }
         float now[3];
         // Probe: which lifted values the game itself put back since the last frame (it computes them from elsewhere).
         if (g_settings.hideProbe && SafeRead(reinterpret_cast<void*>(l.at), now, 12) && std::fabs(now[1] - up[1]) > 0.1f &&
@@ -463,7 +485,11 @@ static void SetLift(int group) {
     g_overwritten.clear();
     g_liftGroup = group;
     HoldLift();
-    if (group >= 0) Log("photo: hide player: lifted %.1f m (group %d)", g_settings.hideLift, group);
+    if (group >= 0 && g_settings.hideHasOffset)
+        Log("photo: hide player: moved %.1f %.1f %.1f (forward, up, right; group %d)", g_settings.hideOffset[0],
+            g_settings.hideOffset[1], g_settings.hideOffset[2], group);
+    else if (group >= 0)
+        Log("photo: hide player: lifted %.1f m (group %d)", g_settings.hideLift, group);
     else Log("photo: hide player: put back");
 }
 
@@ -593,6 +619,8 @@ static void PoseTest(bool inWorld) {
                 ToWorld(g_poses[k].eye, eye);
                 ToWorld(g_poses[k].target, target);
             }
+            // Found again before each lift: after a death the respawned character's objects are new ones.
+            if (g_hideFound && !g_settings.hideProbe) FindLifts();
             if (g_hideFound) SetLift(g_settings.hideProbe ? (k == 0 ? -1 : k == 1 ? 0 : k == 2 ? 1 : k == 3 ? 2 : 9) : 9);
             freecam::LookAt(eye, target);
             Log("photo: self-test: pose %d (%s): eye %.2f %.2f %.2f, target %.2f %.2f %.2f", k + 1,
