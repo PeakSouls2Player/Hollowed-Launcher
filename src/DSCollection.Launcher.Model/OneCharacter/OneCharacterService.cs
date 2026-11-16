@@ -268,10 +268,11 @@ public sealed class OneCharacterService
     // ================================================================== launch
 
     /// <summary>A <see cref="SaveWriteStep"/> in the one-character flow, on this service's store and provisioner.</summary>
-    public SaveWriteStep WriteStep(bool dryRun = false) => new(_store, _migrator.Value)
+    public SaveWriteStep WriteStep(bool dryRun = false, bool discardUnsyncedChanges = false) => new(_store, _migrator.Value)
     {
         OneCharacter = Options,
         DryRun = dryRun,
+        DiscardUnsyncedChanges = discardUnsyncedChanges,
         CollectionSaveName = CollectionSaveName,
         IsGameRunning = IsGameRunning,
         UtcNow = UtcNow,
@@ -298,9 +299,12 @@ public sealed class OneCharacterService
     /// the same <see cref="SaveWriteStep"/> a launch runs. <paramref name="savePath"/> is needed for a game the master is not
     /// in yet (afterwards the sync record names it).
     /// </summary>
-    public async Task<(StepResult Result, SaveWriteReport? Report)> SyncAsync(Game game, string? savePath, bool dryRun = false, CancellationToken cancel = default)
+    /// <param name="discardTargetChanges">Write over a linked slot that changed in the game since the launcher last wrote or
+    /// read it (the save's own change is dropped; items it removed come back from the character). Only on the player's say-so.</param>
+    public async Task<(StepResult Result, SaveWriteReport? Report)> SyncAsync(Game game, string? savePath, bool dryRun = false, CancellationToken cancel = default,
+        bool discardTargetChanges = false)
     {
-        var step = WriteStep(dryRun);
+        var step = WriteStep(dryRun, discardTargetChanges);
         var r = await step.RunAsync(new LaunchRequest(game, savePath, null, null), cancel).ConfigureAwait(false);
         return (r, step.LastReport);
     }

@@ -21,7 +21,7 @@ public static class CharacterCommands
     public const string Usage = """
           dsc character create <ds3 Collection save.sl2> [--slot N] [--replace] [--dir D]
           dsc character status [--dir D]
-          dsc character sync --game dsr|ds2|ds3 [--save <save.sl2>] [--write] [--dir D]
+          dsc character sync --game dsr|ds2|ds3 [--save <save.sl2>] [--write] [--discard-target-changes] [--dir D]
           dsc character readback --game dsr|ds2|ds3 [--save <save.sl2>] [--dir D]
           dsc character template --game dsr|ds2 [--save <save.sl2>] [--slot N] [--accept] [--dir D]
           dsc character new --name N --class C [--body a|b] [--face 1-10] [--write] [--replace] [--dir D]
@@ -65,7 +65,7 @@ public static class CharacterCommands
             {
                 "create" => Create(CliArgs.Parse(args, 2, new HashSet<string> { "--slot", "--dir" }, new HashSet<string> { "--replace" }), o),
                 "status" => Status(CliArgs.Parse(args, 2, new HashSet<string> { "--dir" }, new HashSet<string>()), o),
-                "sync" => Sync(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--dir" }, new HashSet<string> { "--write" }), o),
+                "sync" => Sync(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--dir" }, new HashSet<string> { "--write", "--discard-target-changes" }), o),
                 "readback" => ReadBack(CliArgs.Parse(args, 2, new HashSet<string> { "--game", "--save", "--dir" }, new HashSet<string>()), o),
                 "new" => New(CliArgs.Parse(args, 2, new HashSet<string> { "--name", "--class", "--body", "--face", "--dir", "--regulation", "--save", "--out", "--start" },
                     new HashSet<string> { "--write", "--replace", "--any-start", "--store-start" }), o),
@@ -235,7 +235,7 @@ public static class CharacterCommands
         string? target = save ?? SaveSyncRecord.Load(svc.Store.Directory, game)?.SavePath;
         if (write && target != null && IsReferenceCopy(target))
             throw new CliException(ExitCodes.Refused, $"{target} is one of the repo's reference saves (data/saves), which are never written; copy it elsewhere first");
-        var (r, rep) = svc.SyncAsync(game, save, dryRun: !write).GetAwaiter().GetResult();
+        var (r, rep) = svc.SyncAsync(game, save, dryRun: !write, discardTargetChanges: a.Flag("--discard-target-changes")).GetAwaiter().GetResult();
         o.WriteLine($"{(r.Ok ? "OK" : "REFUSED")}: {r.Message}");
         if (rep != null) Print(rep, o, svc.Store.Directory);
         if (r.Ok && !write) o.WriteLine("Dry run: nothing was changed. Add --write to replace the save (it is backed up first).");
