@@ -3,6 +3,7 @@
 # DSR goods live in GearPort out\dsr, DS3 goods in Bonfire's data\ds3-build.
 # Arrows and bolts (std ammo items, ids 2,0xx,000 DSR / 40x,x00 DS3) are GearPort port-ammo weapon rows (Rules/ammo-ports.tsv).
 # DS2 goods (game ds2: template = the DS2 goods cloned) are built by GearPort port-goods-ds2 into Ds2Collection\pack (Rules/goods-ports-ds2.tsv).
+# 2026-11-16: +123 gap ports (soul items, herbs, urns, resins, balms, coins, spices, tools; gems and online multiplayer items as tagged carries).
 game	id	std_id	name	from_game	from_id	template	why
 dsr	1200	heal.lifegem	Lifegem	ds2	60010000	260	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
 ds3	1300	heal.lifegem	Lifegem	ds2	60010000	260	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
@@ -159,6 +160,122 @@ ds3	1366	boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	dsr	708	712	Use for 1
 ds3	1367	boss-soul.ds1.guardian-soul	Guardian Soul	dsr	709	712	Use for 12000 souls, its DS1 value.
 ds3	1368	boss-soul.ds1.soul-of-artorias	Soul of Artorias	dsr	710	712	Use for 16000 souls, its DS1 value.
 ds3	1369	boss-soul.ds1.soul-of-manus	Soul of Manus	dsr	711	712	Use for 18000 souls, its DS1 value.
+dsr	1285	buff.def.magic	Blue Bug Pellet	ds3	458	260	Magic damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+dsr	1286	buff.def.fire	Red Bug Pellet	ds3	459	260	Fire damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+dsr	1287	buff.def.lightning	Yellow Bug Pellet	ds3	460	260	Lightning damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+dsr	1288	buff.resin.magic	Pale Pine Resin	ds3	336	310	Magic on the right-hand weapon for 60 s: +80 magic like DS1 Magic Weapon (its state 28), on Charcoal Pine Resin's use.
+dsr	1289	cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	310	DS2's magic resin: +80 magic on the right-hand weapon for 60 s, as Pale Pine Resin.
+dsr	1290	item.discovery	Rusted Coin	ds3	455	260	Item discovery up for 60 s: DS1 Covetous Gold Serpent Ring's state 66.
+dsr	1291	item.discovery-gold	Rusted Gold Coin	ds3	457	260	Item discovery up for 60 s: DS1 Covetous Gold Serpent Ring's state 66.
+ds3	1370	tool.silver-talisman	Silver Talisman	ds2	60370000	454	DS2's disguise charm: DS3 Young White Branch's chameleon.
+ds3	1371	cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	336	DS2's magic resin: DS3 Pale Pine Resin's buff.
+dsr	1292	throw.bleed-knife	Kukri	ds3	290	290	Thrown knife that builds bleed: DS1 Throwing Knife with Bandit's Knife's bleed (SpEffect 6400) on hit.
+dsr	1293	throw.lightning-urn	Lightning Urn	ds3	300	292	Firebomb's throw with 180 lightning instead of fire and Lightning Spear's hit flash.
+dsr	1294	throw.witching-urn	Witching Urn	ds2	60550000	292	Firebomb's throw with 180 magic instead of fire and Soul Arrow's hit flash.
+ds3	1372	throw.witching-urn	Witching Urn	ds2	60550000	300	Lightning Urn's throw with 150 magic instead of lightning and Soul Arrow's hit flash.
+ds3	1373	throw.hexing-urn	Hexing Urn	ds2	60580000	300	Lightning Urn's throw with 150 dark instead of lightning and Dark Orb's hit flash.
+dsr	1295	buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	260	Cures poison and toxic (DS1 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
+dsr	1296	buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	260	Cures poison and toxic (DS1 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
+dsr	1297	buff.siegbrau	SiegbrÃ¤u	ds3	456	260	Restores 20% HP + 100 at once, DS3's heal (its frost resistance has no DS1 status).
+ds3	1374	buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	260	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
+ds3	1375	buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	260	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
+dsr	1298	heal.amber-herb	Amber Herb	ds2	60040000	380	No effect in DSR: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+ds3	1376	heal.amber-herb	Amber Herb	ds2	60040000	260	DS2 spell-use refill as DS3 FP: 30 FP over 2 s, 15 FP a second (DS2 small / some / a great deal; amounts estimated).
+dsr	1299	heal.twilight-herb	Twilight Herb	ds2	60050000	380	No effect in DSR: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+ds3	1377	heal.twilight-herb	Twilight Herb	ds2	60050000	260	DS2 spell-use refill as DS3 FP: 60 FP over 4 s, 15 FP a second (DS2 small / some / a great deal; amounts estimated).
+dsr	1300	heal.wilted-dusk-herb	Wilted Dusk Herb	ds2	60060000	380	No effect in DSR: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+ds3	1378	heal.wilted-dusk-herb	Wilted Dusk Herb	ds2	60060000	260	DS2 spell-use refill as DS3 FP: 120 FP over 8 s, 15 FP a second (DS2 small / some / a great deal; amounts estimated).
+dsr	1301	cure.frost	Rime-blue Moss Clump	ds3	276	380	No effect in DSR: DS1 has no frostbite to cure.
+ds3	1379	cure.egg	Egg Vermifuge	dsr	275	380	No effect in DS3: DS3 has no egg parasite to cure.
+dsr	1302	buff.resin.dark	Human Pine Resin	ds3	334	310	Dark on the right-hand weapon: DS1 has no dark element (its Abyss sorceries deal magic), so +80 magic for 60 s as Pale Pine Resin.
+dsr	1303	buff.resin.bleed	Carthus Rouge	ds3	335	313	Status on the right-hand weapon: DS1 has no bleed weapon buff, so Rotten Pine Resin's poison buff (closest status buff).
+ds3	1380	buff.transient-curse	Transient Curse	dsr	312	380	No effect in DS3: DS3 has no ghosts to strike.
+dsr	1304	buff.def.dark	Black Bug Pellet	ds3	461	260	Dark damage taken x0.85 for 120 s as DS1 magic (DS1 has no dark element; its Abyss attacks deal magic).
+dsr	1305	buff.ds2.old-growth-balm	Old Growth Balm	ds2	60235000	260	STR +5 for 45 s (DS2 1000:0): DS1 SpEffects cannot add stats, so physicsAttackPowerRate x1.05 for 45 s (estimated equivalent).
+dsr	1306	buff.ds2.vine-balm	Vine Balm	ds2	60236000	260	DEX +5 for 45 s (DS2 1000:0): DS1 SpEffects cannot add stats, so physicsAttackPowerRate x1.05 for 45 s (estimated equivalent).
+dsr	1307	buff.ds2.blackweed-balm	Blackweed Balm	ds2	60237000	260	INT +5 for 45 s (DS2 1000:0): DS1 SpEffects cannot add stats, so magicAttackPowerRate x1.05 for 45 s (estimated equivalent).
+dsr	1308	buff.ds2.goldenfruit-balm	Goldenfruit Balm	ds2	60238000	260	FTH +5 for 45 s (DS2 1000:0): DS1 SpEffects cannot add stats, so thunderAttackPowerRate x1.05 for 45 s (estimated equivalent).
+dsr	1309	buff.ds2.brightbug	Brightbug	ds2	60239000	260	DS2 "great power for a short time": all attack x1.2 for 30 s (strength and duration estimated).
+ds3	1381	buff.ds2.brightbug	Brightbug	ds2	60239000	260	DS2 "great power for a short time": all attack x1.2 for 30 s (strength and duration estimated).
+dsr	1310	buff.young-white-branch	Young White Branch	ds3	454	380	No effect in DSR: DS1's disguise is the Chameleon sorcery; a goods SpEffect cannot turn the player into an object.
+dsr	1311	buff.hidden-blessing	Hidden Blessing	ds3	241	380	No effect in DSR: DS1 has no FP and spell uses refill only at a bonfire.
+dsr	1312	throw.hexing-urn	Hexing Urn	ds2	60580000	292	Firebomb's throw with 180 magic instead of fire (DS1 has no dark element; its Abyss attacks deal magic) and Soul Arrow's hit flash.
+dsr	1313	throw.corrosive-urn	Corrosive Urn	ds2	60610000	292	Firebomb's throw with 120 physical (acid splash) instead of fire; DS1 has no gear-corroding attack, so the corrosion is lost.
+ds3	1382	throw.corrosive-urn	Corrosive Urn	ds2	60610000	300	Lightning Urn's throw with 120 physical (acid splash) instead of lightning; DS3 has no gear-corroding attack, so the corrosion is lost.
+dsr	1314	throw.holy-water-urn	Holy Water Urn	ds2	60620000	292	Firebomb's throw with 150 lightning (DS1's faith element) instead of fire and Lightning Spear's hit flash; no extra damage to Hollows.
+ds3	1383	throw.holy-water-urn	Holy Water Urn	ds2	60620000	300	Lightning Urn's throw at 150 lightning (DS3's faith element); no extra damage to Hollows.
+dsr	1315	throw.duel-charm	Duel Charm	ds3	304	380	No effect in DSR: DS1 has no effect that strips weapon buffs.
+dsr	1316	tool.return-unlimited	Coiled Sword Fragment	ds3	351	330	Unlimited return to the last bonfire: DS1 Homeward Bone that is not used up.
+dsr	1317	tool.torch	Torch	ds2	60420000	380	No effect in DSR: DS1 has no torch; its light sources are Cast Light and the Sunlight Maggot.
+ds3	1384	tool.torch	Torch	ds2	60420000	380	No effect in DS3: DS3's torch is a weapon (Torch), not a usable goods item.
+dsr	1318	tool.dragon-head-stone	Dragon Head Stone	ds3	377	377	Dragon head transformation: DS1 Dragon Head Stone's effect.
+dsr	1319	tool.dragon-torso-stone	Dragon Torso Stone	ds3	378	378	Dragon torso transformation: DS1 Dragon Torso Stone's effect.
+dsr	1320	tool.twinkling-dragon-head	Twinkling Dragon Head Stone	ds3	387	377	Dragon head transformation: DS1 Dragon Head Stone's effect.
+dsr	1321	tool.twinkling-dragon-torso	Twinkling Dragon Torso Stone	ds3	388	378	Dragon torso transformation: DS1 Dragon Torso Stone's effect.
+dsr	1322	tool.seed-giant-tree	Seed of a Giant Tree	ds3	440	380	No effect in DSR: DS1 enemies have no faction that the seed could turn.
+dsr	1323	tool.flame-butterfly	Flame Butterfly	ds2	60430000	380	No effect in DSR: it only lights a DS2 torch, and DS1 has no torch.
+ds3	1385	tool.flame-butterfly	Flame Butterfly	ds2	60430000	380	No effect in DS3: it only lights a DS2 torch; DS3's Torch weapon is always lit.
+dsr	1324	tool.silver-talisman	Silver Talisman	ds2	60370000	380	No effect in DSR: DS1's disguise is the Chameleon sorcery; a goods SpEffect cannot turn the player into an object.
+dsr	1325	tool.soul-vessel	Soul Vessel	ds2	50960000	380	No effect in DSR: DS1 has no stat respec.
+ds3	1386	tool.soul-vessel	Soul Vessel	ds2	50960000	380	No effect in DS3: DS3's respec is Rosaria's service, not an item.
+dsr	1326	tool.bonfire-ascetic	Bonfire Ascetic	ds2	60527000	380	No effect in DSR: DS1 bonfires cannot be raised to the next cycle one at a time.
+ds3	1387	tool.bonfire-ascetic	Bonfire Ascetic	ds2	60527000	380	No effect in DS3: DS3 bonfires cannot be raised to the next cycle one at a time.
+dsr	1327	tool.fragrant-branch	Fragrant Branch of Yore	ds2	60537000	380	No effect in DSR: DS1 has no petrified statues to restore.
+ds3	1388	tool.fragrant-branch	Fragrant Branch of Yore	ds2	60537000	380	No effect in DS3: DS3 has no petrified statues to restore.
+dsr	1328	tool.pharros-lockstone	Pharros' Lockstone	ds2	60536000	380	No effect in DSR: DS1 has no Pharros contraptions.
+ds3	1389	tool.pharros-lockstone	Pharros' Lockstone	ds2	60536000	380	No effect in DS3: DS3 has no Pharros contraptions.
+dsr	1329	tool.smooth-silky	Smooth & Silky Stone	ds2	50880000	380	No effect in DSR: it is a DS2 crow-nest trade item; DS1's Snuggly trades only her own list.
+ds3	1390	tool.smooth-silky	Smooth & Silky Stone	ds2	50880000	380	No effect in DS3: it is a DS2 crow-nest trade item; DS3's Pickle Pee trades only her own list.
+dsr	1330	tool.small-smooth-silky	Small Smooth & Silky Stone	ds2	50885000	380	No effect in DSR: it is a DS2 crow-nest trade item; DS1's Snuggly trades only her own list.
+ds3	1391	tool.small-smooth-silky	Small Smooth & Silky Stone	ds2	50885000	380	No effect in DS3: it is a DS2 crow-nest trade item; DS3's Pickle Pee trades only her own list.
+ds3	1392	tool.silver-pendant	Silver Pendant	dsr	220	380	No effect in DS3: DS3 has no Seath crystal beams to deflect.
+dsr	1331	tool.dark-sigil	Dark Sigil	ds3	490	380	No effect in DSR: online multiplayer items stay offline in the Collection.
+dsr	1332	mp.small-white-soapstone	Small White Sign Soapstone	ds2	62040000	380	No effect in DSR: online multiplayer items stay offline in the Collection.
+ds3	1393	mp.small-white-soapstone	Small White Sign Soapstone	ds2	62040000	380	No effect in DS3: online multiplayer items stay offline in the Collection.
+dsr	1333	mp.red-eye-orb	Red Eye Orb	ds3	102	380	No effect in DSR: online multiplayer items stay offline in the Collection.
+dsr	1334	mp.blue-eye-orb	Blue Eye Orb	ds2	62050000	380	No effect in DSR: online multiplayer items stay offline in the Collection.
+ds3	1394	mp.blue-eye-orb	Blue Eye Orb	ds2	62050000	380	No effect in DS3: online multiplayer items stay offline in the Collection.
+dsr	1335	mp.way-of-white-circlet	Way of White Circlet	ds3	119	380	No effect in DSR: online multiplayer items stay offline in the Collection.
+dsr	1336	mp.forked-pale-tongue	Forked Pale Tongue	ds3	368	380	No effect in DSR: online multiplayer items stay offline in the Collection.
+dsr	1337	mp.concord-well-kept	Proof of a Concord Well Kept	ds3	369	380	No effect in DSR: online multiplayer items stay offline in the Collection.
+ds3	1395	mp.orange-soapstone	Orange Guidance Soapstone	dsr	106	380	No effect in DS3: online multiplayer items stay offline in the Collection.
+ds3	1396	mp.purple-coward	Purple Coward's Crystal	dsr	118	380	No effect in DS3: online multiplayer items stay offline in the Collection.
+dsr	1338	mp.crushed-eye-orb	Crushed Eye Orb	ds2	51000000	380	No effect in DSR: online multiplayer items stay offline in the Collection.
+ds3	1397	mp.crushed-eye-orb	Crushed Eye Orb	ds2	51000000	380	No effect in DS3: online multiplayer items stay offline in the Collection.
+dsr	1339	upgrade.fire-seed	Fire Seed	ds2	60538000	380	No effect in DSR: DS1 pyromancy flames are reinforced with souls by the pyromancy trainers.
+ds3	1398	upgrade.fire-seed	Fire Seed	ds2	60538000	380	No effect in DS3: DS3 pyromancy flames are not reinforced.
+dsr	1340	infuse.magic	Crystal Gem	ds3	1130	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Enchanted (Enchanted Ember).
+dsr	1341	infuse.lightning	Lightning Gem	ds3	1170	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Lightning (Crystal Ember path, Twinkling Titanite).
+dsr	1342	infuse.fire	Fire Gem	ds3	1150	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Fire (Large Flame Ember).
+dsr	1343	infuse.dark	Dark Gem	ds3	1190	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Occult (Dark Ember).
+dsr	1344	infuse.poison	Poison Gem	ds3	1200	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no poison infusion.
+dsr	1345	infuse.bleed	Blood Gem	ds3	1210	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no bleed infusion.
+dsr	1346	infuse.raw	Raw Gem	ds3	1220	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Raw (Large Ember).
+dsr	1347	infuse.reset	Shriving Stone	ds3	1250	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 infusions cannot be removed.
+dsr	1348	infuse.enchanted	Magic Stone	ds2	61140000	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Enchanted (Enchanted Ember).
+ds3	1399	infuse.enchanted	Magic Stone	ds2	61140000	380	No effect in DS3: DS3 infuses with its own smith materials, not this item; closest DS3 route: Crystal (Crystal Gem).
+dsr	1349	infuse.mundane	Hollow Gem	ds3	1240	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Hollow/Mundane infusion.
+dsr	1350	infuse.heavy	Heavy Gem	ds3	1100	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Heavy infusion.
+dsr	1351	infuse.sharp	Sharp Gem	ds3	1110	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Sharp infusion.
+dsr	1352	infuse.refined	Refined Gem	ds3	1120	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Refined infusion.
+dsr	1353	infuse.simple	Simple Gem	ds3	1140	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Simple infusion.
+dsr	1354	infuse.chaos	Chaos Gem	ds3	1160	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Chaos (Chaos Flame Ember).
+dsr	1355	infuse.deep	Deep Gem	ds3	1180	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Occult (Dark Ember).
+dsr	1356	infuse.blessed	Blessed Gem	ds3	1230	380	No effect in DSR: DSR infuses with its own smith materials, not this item; closest DSR route: Divine (Divine Ember).
+dsr	1357	soul.50	Fading Soul	ds3	400	400	Use for 50 souls, its DS3 value.
+dsr	1358	soul.500	Soul of a Proud Paladin	ds3	411	400	Use for 500 souls, its DS3 value.
+dsr	1359	soul.2500	Large Soul of an Intrepid Hero	ds3	414	400	Use for 2500 souls, its DS3 value.
+dsr	1360	soul.7500	Large Soul of a Seasoned Warrior	ds3	416	400	Use for 7500 souls, its DS3 value.
+dsr	1361	soul.12500	Soul of an Old Hand	ds3	417	400	Use for 12500 souls, its DS3 value.
+dsr	1362	soul.25000	Soul of a Champion	ds3	419	400	Use for 25000 souls, its DS3 value.
+dsr	1363	soul.50000	Soul of a Great Champion	ds3	420	400	Use for 50000 souls, its DS3 value.
+ds3	1400	goods.ds1.copper-coin	Copper Coin	dsr	381	380	A keepsake with no use, as in DS1 (its DS1 text: coins have little value in Lordran); carried on the Rubbish row.
+ds3	1401	goods.ds1.silver-coin	Silver Coin	dsr	382	380	A keepsake with no use, as in DS1 (its DS1 text: coins have little value in Lordran); carried on the Rubbish row.
+ds3	1402	goods.ds1.gold-coin	Gold Coin	dsr	383	380	A keepsake with no use, as in DS1 (its DS1 text: coins have little value in Lordran); carried on the Rubbish row.
+dsr	1364	goods.ds2.simpleton-s-spice	Simpleton's Spice	ds2	51010000	380	No effect in DSR: DS1 has no spell-requirement reduction.
+ds3	1403	goods.ds2.simpleton-s-spice	Simpleton's Spice	ds2	51010000	380	No effect in DS3: DS3 has no spell-requirement reduction.
+dsr	1365	goods.ds2.skeptic-s-spice	Skeptic's Spice	ds2	51020000	380	No effect in DSR: DS1 has no spell-requirement reduction.
+ds3	1404	goods.ds2.skeptic-s-spice	Skeptic's Spice	ds2	51020000	380	No effect in DS3: DS3 has no spell-requirement reduction.
 ds2	56261000	buff.budding-green-blossom	Budding Green Blossom	ds3	261	60310000	Green Blossom's stamina regen for 60 s, stronger (x1.225 vs x1.15) like DS3's budding blossom.
 ds2	56336000	buff.resin.magic	Pale Pine Resin	ds3	336	60240000	Magic on the right-hand weapon: DS2 Aromatic Ooze's buff.
 ds2	56340000	buff.bundle.fire	Charcoal Pine Bundle	ds3	340	60260000	Fire on the right-hand weapon: DS2 Charcoal Pine Resin's buff.
@@ -216,27 +333,34 @@ ds2	56744000	boss-soul.ds3.soul-of-sister-friede	Soul of Sister Friede	ds3	744	6
 ds2	56745000	boss-soul.ds3.soul-of-slave-knight-gael	Soul of Slave Knight Gael	ds3	745	64000000	Use for 20000 souls, its DS3 value.
 ds2	56746000	boss-soul.ds3.soul-of-the-demon-prince	Soul of the Demon Prince	ds3	746	64000000	Use for 20000 souls, its DS3 value.
 ds2	56747000	boss-soul.ds3.soul-of-darkeater-midir	Soul of Darkeater Midir	ds3	747	64000000	Use for 20000 souls, its DS3 value.
-dsr	1285	buff.def.magic	Blue Bug Pellet	ds3	458	260	Magic damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
-dsr	1286	buff.def.fire	Red Bug Pellet	ds3	459	260	Fire damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
-dsr	1287	buff.def.lightning	Yellow Bug Pellet	ds3	460	260	Lightning damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
-dsr	1288	buff.resin.magic	Pale Pine Resin	ds3	336	310	Magic on the right-hand weapon for 60 s: +80 magic like DS1 Magic Weapon (its state 28), on Charcoal Pine Resin's use.
-dsr	1289	cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	310	DS2's magic resin: +80 magic on the right-hand weapon for 60 s, as Pale Pine Resin.
-dsr	1290	item.discovery	Rusted Coin	ds3	455	260	Item discovery up for 60 s: DS1 Covetous Gold Serpent Ring's state 66.
-dsr	1291	item.discovery-gold	Rusted Gold Coin	ds3	457	260	Item discovery up for 60 s: DS1 Covetous Gold Serpent Ring's state 66.
-ds3	1370	tool.silver-talisman	Silver Talisman	ds2	60370000	454	DS2's disguise charm: DS3 Young White Branch's chameleon.
-ds3	1371	cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	336	DS2's magic resin: DS3 Pale Pine Resin's buff.
 ds2	56454000	buff.young-white-branch	Young White Branch	ds3	454	60370000	DS3 chameleon branch: DS2 Silver Talisman's disguise.
-dsr	1292	throw.bleed-knife	Kukri	ds3	290	290	Thrown knife that builds bleed: DS1 Throwing Knife with Bandit's Knife's bleed (SpEffect 6400) on hit.
-dsr	1293	throw.lightning-urn	Lightning Urn	ds3	300	292	Firebomb's throw with 180 lightning instead of fire and Lightning Spear's hit flash.
-dsr	1294	throw.witching-urn	Witching Urn	ds2	60550000	292	Firebomb's throw with 180 magic instead of fire and Soul Arrow's hit flash.
-ds3	1372	throw.witching-urn	Witching Urn	ds2	60550000	300	Lightning Urn's throw with 150 magic instead of lightning and Soul Arrow's hit flash.
-ds3	1373	throw.hexing-urn	Hexing Urn	ds2	60580000	300	Lightning Urn's throw with 150 dark instead of lightning and Dark Orb's hit flash.
-dsr	1295	buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	260	Cures poison and toxic (DS1 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
-dsr	1296	buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	260	Cures poison and toxic (DS1 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
-dsr	1297	buff.siegbrau	Siegbräu	ds3	456	260	Restores 20% HP + 100 at once, DS3's heal (its frost resistance has no DS1 status).
-ds3	1374	buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	260	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
-ds3	1375	buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	260	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
-ds2	56456000	buff.siegbrau	Siegbräu	ds3	456	60010000	Restores about 400 HP over 2 s (DS3: 20% HP + 100 at once); DS2 has no frost.
+ds2	56456000	buff.siegbrau	SiegbrÃ¤u	ds3	456	60010000	Restores about 400 HP over 2 s (DS3: 20% HP + 100 at once); DS2 has no frost.
+ds2	56276000	cure.frost	Rime-blue Moss Clump	ds3	276	60510000	No effect in DS2: DS2 has no frostbite to cure.
+ds2	56304000	throw.duel-charm	Duel Charm	ds3	304	60510000	No effect in DS2: DS2 has no effect that strips weapon buffs.
+ds2	56377000	tool.dragon-head-stone	Dragon Head Stone	ds3	377	60405000	Dragon head transformation: DS2 Dragon Head Stone's effect.
+ds2	56378000	tool.dragon-torso-stone	Dragon Torso Stone	ds3	378	60406000	Dragon torso transformation: DS2 Dragon Torso Stone's effect.
+ds2	56387000	tool.twinkling-dragon-head	Twinkling Dragon Head Stone	ds3	387	60405000	Dragon head transformation: DS2 Dragon Head Stone's effect.
+ds2	56388000	tool.twinkling-dragon-torso	Twinkling Dragon Torso Stone	ds3	388	60406000	Dragon torso transformation: DS2 Dragon Torso Stone's effect.
+ds2	56490000	tool.dark-sigil	Dark Sigil	ds3	490	60510000	No effect in DS2: online multiplayer items stay offline in the Collection.
+ds2	56102000	mp.red-eye-orb	Red Eye Orb	ds3	102	60510000	No effect in DS2: online multiplayer items stay offline in the Collection.
+ds2	56119000	mp.way-of-white-circlet	Way of White Circlet	ds3	119	60510000	No effect in DS2: online multiplayer items stay offline in the Collection.
+ds2	56368000	mp.forked-pale-tongue	Forked Pale Tongue	ds3	368	60510000	No effect in DS2: online multiplayer items stay offline in the Collection.
+ds2	56369000	mp.concord-well-kept	Proof of a Concord Well Kept	ds3	369	60510000	No effect in DS2: online multiplayer items stay offline in the Collection.
+ds2	52106000	mp.orange-soapstone	Orange Guidance Soapstone	dsr	106	60510000	No effect in DS2: online multiplayer items stay offline in the Collection.
+ds2	52118000	mp.purple-coward	Purple Coward's Crystal	dsr	118	60510000	No effect in DS2: online multiplayer items stay offline in the Collection.
+ds2	57100000	infuse.heavy	Heavy Gem	ds3	1100	60510000	No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Heavy infusion.
+ds2	57110000	infuse.sharp	Sharp Gem	ds3	1110	60510000	No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Sharp infusion.
+ds2	57120000	infuse.refined	Refined Gem	ds3	1120	60510000	No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Refined infusion.
+ds2	57140000	infuse.simple	Simple Gem	ds3	1140	60510000	No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Simple infusion.
+ds2	57160000	infuse.chaos	Chaos Gem	ds3	1160	60510000	No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Fire (Firedrake Stone).
+ds2	57180000	infuse.deep	Deep Gem	ds3	1180	60510000	No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Dark (Darknight Stone).
+ds2	57230000	infuse.blessed	Blessed Gem	ds3	1230	60510000	No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Lightning (Boltstone).
+ds2	56411000	soul.500	Soul of a Proud Paladin	ds3	411	60625000	Use for 500 souls, its DS3 value.
+ds2	56414000	soul.2500	Large Soul of an Intrepid Hero	ds3	414	60625000	Use for 2500 souls, its DS3 value.
+ds2	56416000	soul.7500	Large Soul of a Seasoned Warrior	ds3	416	60625000	Use for 7500 souls, its DS3 value.
+ds2	56417000	soul.12500	Soul of an Old Hand	ds3	417	60625000	Use for 12500 souls, its DS3 value.
+ds2	56419000	soul.25000	Soul of a Champion	ds3	419	60625000	Use for 25000 souls, its DS3 value.
+ds2	56420000	soul.50000	Soul of a Great Champion	ds3	420	60625000	Use for 50000 souls, its DS3 value.
 dsr	2020000	ammo.arrow.lightning	Lightning Arrow	ds2	60790000	2000000	DS1 Fire Arrow's split (35 + 50) in lightning.
 dsr	2021000	ammo.arrow.bleed	Lacerating Arrow	ds2	60830000	2000000	Standard Arrow with Bandit's Knife's bleed (SpEffect 6400).
 dsr	2022000	ammo.greatarrow.fire	Fire Greatarrow	ds2	60880000	2007000	Dragonslayer Arrow split 50 + 75 fire.

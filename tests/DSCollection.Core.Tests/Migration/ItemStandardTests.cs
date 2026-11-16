@@ -133,45 +133,22 @@ public class ItemStandardTests
     }
 
     [Fact]
-    public void SoulItemsWithoutASameValueItemAreConvertedByValueAndComeHomeAsThemselves()
+    public void SoulItemsCarryAsThemselvesIntoEveryGame()
     {
-        // DS3 Soul of a Proud Paladin (500) x3 + Fading Soul (50) x1 -> DSR has neither value: 1550 souls ->
-        // Large Soul of a Nameless Soldier (1000) x1 + Large Soul of a Lost Undead (400) x1 + 150 souls.
+        // 2026-11-16: GearPort ports every soul item into every game (data/items/goods-ports.tsv), so DS3 Soul of a Proud
+        // Paladin (500) x3 and Fading Soul (50) x1 go to DSR as its goods 1358 / 1357, and Soul of a Deserted Corpse (200) x2
+        // keeps its same-value DSR item (Soul of a Lost Undead, 400). Nothing is converted by value and no souls are added.
+        // (Before, DSR had neither value: 1550 souls were converted to soul items, AUsedSoulConversionIsSettled settled them.)
         var ds3 = Character(Game.Ds3, 0, "Knight", [new(ItemCategory.Goods, 411, 3), new(ItemCategory.Goods, 400, 1), new(ItemCategory.Goods, 401, 2)], souls: 1000);
         var (r, p, back, _, _) = RoundTrip(ds3, "Knight", Game.Dsr, Character(Game.Dsr, 1, "Warrior", []), "Warrior");
-        Assert.Equal(150, r.SoulsAdded);
-        Assert.Equal(1150, p.Souls);
-        Assert.Contains(p.Items!, i => i.Id == 403 && i.Quantity == 1);
-        // DS3 Soul of a Deserted Corpse (200) x2 has a same-value DSR item (Soul of a Lost Undead 400): 1:1. The converted
-        // 400-soul item is another id (401).
+        Assert.Equal(0, r.SoulsAdded);
+        Assert.Equal(1000, p.Souls);
+        Assert.Contains(p.Items!, i => i.Id == 1358 && i.Quantity == 3);
+        Assert.Contains(p.Items!, i => i.Id == 1357 && i.Quantity == 1);
         Assert.Contains(p.Items!, i => i.Id == 400 && i.Quantity == 2);
-        Assert.Contains(p.Items!, i => i.Id == 401 && i.Quantity == 1);
-        Assert.Equal(2, r.Converted.Count);
-        Assert.Equal(1000, back.Souls);   // the 150 added souls are taken out again on read-back
+        Assert.Empty(r.Converted);
+        Assert.Equal(1000, back.Souls);
     }
-
-    [Fact]
-    public void AUsedSoulConversionIsSettled()
-    {
-        var ds3 = Character(Game.Ds3, 0, "Knight", [new(ItemCategory.Goods, 411, 3), new(ItemCategory.Goods, 400, 1)], souls: 1000);
-        var ch = M.Import(ds3, Game.Ds3, "Knight");
-        var dsr = Character(Game.Dsr, 1, "Warrior", []);
-        var (p, r) = M.Plan(ch, Game.Dsr, 1, dsr, To("Warrior"));
-        Assert.Equal(1150, p.Souls);
-        // Play: the 1000-soul item is used (+1000 souls).
-        var played = AfterWrite(p, dsr);
-        played = played with { Inventory = played.Inventory.Where(i => i.Id != 403).ToList(), Souls = 2150 };
-        var rb = M.ReadBackDetailed(r.Committed!, Game.Dsr, played);
-        Assert.Empty(rb.Problems);
-        var m = rb.Character;
-        // The originals were spent as DSR items: they leave the master; the 400-soul item left is the master's (DSR), souls as held.
-        Assert.DoesNotContain(m.Inventory, i => i.Key is "soul.500" or "soul.50");
-        Assert.Contains(m.Inventory, i => i.Key == "soul.400" && i.Native.Game == Game.Dsr && i.Quantity == 1);
-        Assert.Equal(2150, m.Souls);
-        Assert.Null(m.Links[Game.Dsr].Conversion);
-        // Value is kept: 2150 + 400 = 1000 + 1550 + 1000 (the used item).
-    }
-
     [Fact]
     public void WorldItemsNeverLeaveTheirGameAndOwnedEstusIsKeptAndCounted()
     {
@@ -191,11 +168,12 @@ public class ItemStandardTests
     [Fact]
     public void NativeItemsWaitInTheStashAndProgressionRingsStayGameBound()
     {
-        // DS2 Amber Herb (native to DS2: DS3 has no spell-use refill) -> DS3: vaulted with the standard's reason, back home
-        // exactly. (The Lifegem used to be the example; since 2026-11-10 it is a GearPort goods port in DS3.)
+        // DS2 Amber Herb -> DS3: since 2026-11-16 a GearPort goods port there (DS3 goods 1376, FP over time), carried x4,
+        // not vaulted. (The Lifegem and then the Amber Herb were this test's vaulted examples before they were ported.)
         var ds2 = Character(Game.Ds2, 1, "Warrior", [new(ItemCategory.Goods, 60040000, 4)]);
-        var (r, _, _, _, _) = RoundTrip(ds2, "Warrior", Game.Ds3, Character(Game.Ds3, 0, "Knight", []), "Knight");
-        Assert.Contains(r.Vaulted, v => v.Key == "heal.amber-herb" && v.Reason.Contains("stash"));
+        var (r, p, _, _, _) = RoundTrip(ds2, "Warrior", Game.Ds3, Character(Game.Ds3, 0, "Knight", []), "Knight");
+        Assert.DoesNotContain(r.Vaulted, v => v.Key == "heal.amber-herb");
+        Assert.Contains(p.Items!, i => i.Category == ItemCategory.Goods && i.Id == 1376 && i.Quantity == 4);
         // King's Ring and Covenant of Artorias are rule world in the standard since 2026-10-30 (standard-overrides.tsv kept them
         // game-bound before; the overrides are gone, ItemStandardUpdateTests).
         Assert.Equal(ItemScope.GameBound, C["world.ds2.king-s-ring"]!.Scope);
@@ -250,8 +228,10 @@ public class ItemStandardTests
         var dsr = Character(Game.Dsr, 1, "Warrior", [new(ItemCategory.Goods, 1000, 3)]);
         var ds3 = Character(Game.Ds3, 0, "Knight", [new(ItemCategory.Goods, 119, 1), new(ItemCategory.Weapon, 2010000, 1)]);
         var (r, p, back, _, _) = RoundTrip(dsr, "Warrior", Game.Ds3, ds3, "Knight");
-        Assert.Contains(p.Items!, i => i.Id == 119);
-        Assert.Contains(r.Kept, k => k.Id == 119);
+        // 2026-11-16: the Circlet is carried into every game now (a tagged inert port in DSR and DS2), so like the slot's other
+        // shared gear it is displaced into the DS3 vault, not kept in the slot; it is still never the master's.
+        Assert.DoesNotContain(p.Items!, i => i.Id == 119);
+        Assert.Contains(r.Committed!.Vault(Game.Ds3).Displaced, d => d.Id == 119);
         Assert.Contains(r.Committed!.Vault(Game.Ds3).Displaced, d => d.Id == 2010000);   // its other shared gear is displaced
         Assert.DoesNotContain(back.Inventory, i => i.Key == "mp.way-of-white-circlet");
     }

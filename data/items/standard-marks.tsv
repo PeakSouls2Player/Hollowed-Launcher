@@ -80,89 +80,73 @@ ring.ds2.white-ring	ds3	no effect: It disguises you only in DS2 online play.
 ring.ds2.yorgh-s-ring	ds1	no effect: Deflecting spells is DS2 engine behaviour.
 ring.ds2.yorgh-s-ring	ds3	no effect: Deflecting spells is DS2 engine behaviour.
 # Goods (2026-11-10): infusion gems and online items
-infuse.bleed	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.blessed	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.blessed	ds2	DS2 has no infusion of this kind.
-infuse.chaos	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.chaos	ds2	DS2 has no infusion of this kind.
-infuse.dark	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.deep	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.deep	ds2	DS2 has no infusion of this kind.
-infuse.enchanted	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.enchanted	ds3	DS3's magic infusion is the Crystal Gem.
-infuse.fire	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.heavy	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.heavy	ds2	DS2 has no infusion of this kind.
-infuse.lightning	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.magic	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.mundane	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.poison	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.raw	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.refined	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.refined	ds2	DS2 has no infusion of this kind.
-infuse.reset	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.sharp	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.sharp	ds2	DS2 has no infusion of this kind.
-infuse.simple	ds1	DS1 has no infusion gems: its blacksmiths infuse with embers.
-infuse.simple	ds2	DS2 has no infusion of this kind.
-mp.blue-eye-orb	ds1	An online item: the Collection plays offline and each game's online system is its own.
-mp.blue-eye-orb	ds3	An online item: the Collection plays offline and each game's online system is its own.
-mp.concord-well-kept	ds1	An online item: the Collection plays offline and each game's online system is its own.
-mp.concord-well-kept	ds2	An online item: the Collection plays offline and each game's online system is its own.
-mp.forked-pale-tongue	ds1	An online item: the Collection plays offline and each game's online system is its own.
-mp.forked-pale-tongue	ds2	An online item: the Collection plays offline and each game's online system is its own.
-mp.orange-soapstone	ds2	An online item: the Collection plays offline and each game's online system is its own.
-mp.orange-soapstone	ds3	An online item: the Collection plays offline and each game's online system is its own.
-mp.purple-coward	ds2	An online item: the Collection plays offline and each game's online system is its own.
-mp.purple-coward	ds3	An online item: the Collection plays offline and each game's online system is its own.
-mp.red-eye-orb	ds1	An online item: the Collection plays offline and each game's online system is its own.
-mp.red-eye-orb	ds2	An online item: the Collection plays offline and each game's online system is its own.
-mp.small-white-soapstone	ds1	An online item: the Collection plays offline and each game's online system is its own.
-mp.small-white-soapstone	ds3	An online item: the Collection plays offline and each game's online system is its own.
-mp.way-of-white-circlet	ds1	An online item: the Collection plays offline and each game's online system is its own.
-mp.way-of-white-circlet	ds2	An online item: the Collection plays offline and each game's online system is its own.
+infuse.bleed	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no bleed infusion.
+infuse.blessed	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Divine (Divine Ember).
+infuse.blessed	ds2	no effect: DS2 infuses with its own smith materials, not this item; closest DS2 route: Lightning (Boltstone).
+infuse.chaos	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Chaos (Chaos Flame Ember).
+infuse.chaos	ds2	no effect: DS2 infuses with its own smith materials, not this item; closest DS2 route: Fire (Firedrake Stone).
+infuse.dark	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Occult (Dark Ember).
+infuse.deep	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Occult (Dark Ember).
+infuse.deep	ds2	no effect: DS2 infuses with its own smith materials, not this item; closest DS2 route: Dark (Darknight Stone).
+infuse.enchanted	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Enchanted (Enchanted Ember).
+infuse.enchanted	ds3	no effect: DS3 infuses with its own smith materials, not this item; closest DS3 route: Crystal (Crystal Gem).
+infuse.fire	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Fire (Large Flame Ember).
+infuse.heavy	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Heavy infusion.
+infuse.heavy	ds2	no effect: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Heavy infusion.
+infuse.lightning	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Lightning (Crystal Ember path, Twinkling Titanite).
+infuse.magic	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Enchanted (Enchanted Ember).
+infuse.mundane	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Hollow/Mundane infusion.
+infuse.poison	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no poison infusion.
+infuse.raw	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: Raw (Large Ember).
+infuse.refined	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Refined infusion.
+infuse.refined	ds2	no effect: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Refined infusion.
+infuse.reset	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 infusions cannot be removed.
+infuse.sharp	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Sharp infusion.
+infuse.sharp	ds2	no effect: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Sharp infusion.
+infuse.simple	ds1	no effect: DSR infuses with its own smith materials, not this item; closest DSR route: none, DS1 has no Simple infusion.
+infuse.simple	ds2	no effect: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Simple infusion.
+mp.blue-eye-orb	ds1	no effect: online multiplayer items stay offline in the Collection.
+mp.blue-eye-orb	ds3	no effect: online multiplayer items stay offline in the Collection.
+mp.concord-well-kept	ds1	no effect: online multiplayer items stay offline in the Collection.
+mp.concord-well-kept	ds2	no effect: online multiplayer items stay offline in the Collection.
+mp.forked-pale-tongue	ds1	no effect: online multiplayer items stay offline in the Collection.
+mp.forked-pale-tongue	ds2	no effect: online multiplayer items stay offline in the Collection.
+mp.orange-soapstone	ds2	no effect: online multiplayer items stay offline in the Collection.
+mp.orange-soapstone	ds3	no effect: online multiplayer items stay offline in the Collection.
+mp.purple-coward	ds2	no effect: online multiplayer items stay offline in the Collection.
+mp.purple-coward	ds3	no effect: online multiplayer items stay offline in the Collection.
+mp.red-eye-orb	ds1	no effect: online multiplayer items stay offline in the Collection.
+mp.red-eye-orb	ds2	no effect: online multiplayer items stay offline in the Collection.
+mp.small-white-soapstone	ds1	no effect: online multiplayer items stay offline in the Collection.
+mp.small-white-soapstone	ds3	no effect: online multiplayer items stay offline in the Collection.
+mp.way-of-white-circlet	ds1	no effect: online multiplayer items stay offline in the Collection.
+mp.way-of-white-circlet	ds2	no effect: online multiplayer items stay offline in the Collection.
 # Goods (2026-11-10): consumables and tools whose use is one game's
-heal.amber-herb	ds1	Spell uses can't be refilled by an item outside DS2 (DS3 spells cost FP).
-heal.amber-herb	ds3	Spell uses can't be refilled by an item outside DS2 (DS3 spells cost FP).
-heal.twilight-herb	ds1	Spell uses can't be refilled by an item outside DS2 (DS3 spells cost FP).
-heal.twilight-herb	ds3	Spell uses can't be refilled by an item outside DS2 (DS3 spells cost FP).
-heal.wilted-dusk-herb	ds1	Spell uses can't be refilled by an item outside DS2 (DS3 spells cost FP).
-heal.wilted-dusk-herb	ds3	Spell uses can't be refilled by an item outside DS2 (DS3 spells cost FP).
-buff.ds2.old-growth-balm	ds1	DS1 items can't raise stats.
-buff.ds2.vine-balm	ds1	DS1 items can't raise stats.
-buff.ds2.blackweed-balm	ds1	DS1 items can't raise stats.
-buff.ds2.goldenfruit-balm	ds1	DS1 items can't raise stats.
-cure.frost	ds1	There is no frostbite outside DS3.
-cure.frost	ds2	There is no frostbite outside DS3.
-buff.transient-curse	ds3	DS3 has no ghosts that need it.
-cure.egg	ds3	DS3 has no egg parasite.
-goods.ds2.simpleton-s-spice	ds1	It only changes DS2's NPC encounters.
-goods.ds2.simpleton-s-spice	ds3	It only changes DS2's NPC encounters.
-goods.ds2.skeptic-s-spice	ds1	It only changes DS2's NPC encounters.
-goods.ds2.skeptic-s-spice	ds3	It only changes DS2's NPC encounters.
-tool.pharros-lockstone	ds1	It opens DS2's Pharros contraptions.
-tool.pharros-lockstone	ds3	It opens DS2's Pharros contraptions.
-tool.fragrant-branch	ds1	It frees DS2's petrified statues.
-tool.fragrant-branch	ds3	It frees DS2's petrified statues.
-tool.bonfire-ascetic	ds1	It raises a DS2 bonfire's area to the next cycle.
-tool.bonfire-ascetic	ds3	It raises a DS2 bonfire's area to the next cycle.
-tool.smooth-silky	ds1	It is traded with DS2's gift crow.
-tool.smooth-silky	ds3	It is traded with DS2's gift crow.
-tool.small-smooth-silky	ds1	It is traded with DS2's gift crow.
-tool.small-smooth-silky	ds3	It is traded with DS2's gift crow.
+heal.amber-herb	ds1	no effect: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+heal.twilight-herb	ds1	no effect: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+heal.wilted-dusk-herb	ds1	no effect: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+cure.frost	ds1	no effect: DS1 has no frostbite to cure.
+cure.frost	ds2	no effect: DS2 has no frostbite to cure.
+buff.transient-curse	ds3	no effect: DS3 has no ghosts to strike.
+cure.egg	ds3	no effect: DS3 has no egg parasite to cure.
+goods.ds2.simpleton-s-spice	ds1	no effect: DS1 has no spell-requirement reduction.
+goods.ds2.simpleton-s-spice	ds3	no effect: DS3 has no spell-requirement reduction.
+goods.ds2.skeptic-s-spice	ds1	no effect: DS1 has no spell-requirement reduction.
+goods.ds2.skeptic-s-spice	ds3	no effect: DS3 has no spell-requirement reduction.
+tool.pharros-lockstone	ds1	no effect: DS1 has no Pharros contraptions.
+tool.pharros-lockstone	ds3	no effect: DS3 has no Pharros contraptions.
+tool.fragrant-branch	ds1	no effect: DS1 has no petrified statues to restore.
+tool.fragrant-branch	ds3	no effect: DS3 has no petrified statues to restore.
+tool.bonfire-ascetic	ds1	no effect: DS1 bonfires cannot be raised to the next cycle one at a time.
+tool.bonfire-ascetic	ds3	no effect: DS3 bonfires cannot be raised to the next cycle one at a time.
+tool.smooth-silky	ds1	no effect: it is a DS2 crow-nest trade item; DS1's Snuggly trades only her own list.
+tool.smooth-silky	ds3	no effect: it is a DS2 crow-nest trade item; DS3's Pickle Pee trades only her own list.
+tool.small-smooth-silky	ds1	no effect: it is a DS2 crow-nest trade item; DS1's Snuggly trades only her own list.
+tool.small-smooth-silky	ds3	no effect: it is a DS2 crow-nest trade item; DS3's Pickle Pee trades only her own list.
 covenant.ds1.dragon-head-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
 covenant.ds1.dragon-torso-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
-tool.twinkling-dragon-head	ds1	DS1 has its own Dragon Head Stone (a Path of the Dragon item).
-tool.twinkling-dragon-head	ds2	DS2's dragon stones are its own Dragon covenant items.
-tool.twinkling-dragon-torso	ds1	DS1 has its own Dragon Torso Stone (a Path of the Dragon item).
-tool.twinkling-dragon-torso	ds2	DS2's dragon stones are its own Dragon covenant items.
-throw.duel-charm	ds1	Removing enemy buffs is DS3 engine behaviour.
-throw.duel-charm	ds2	Removing enemy buffs is DS3 engine behaviour.
-tool.return-unlimited	ds1	DS1's bonfires don't take it.
-tool.dragon-head-stone	ds1	DS1's dragon stones are its own Path of the Dragon items.
-tool.dragon-head-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
-tool.dragon-torso-stone	ds1	DS1's dragon stones are its own Path of the Dragon items.
-tool.dragon-torso-stone	ds2	DS2's dragon stones are its own Dragon covenant items.
+throw.duel-charm	ds1	no effect: DS1 has no effect that strips weapon buffs.
+throw.duel-charm	ds2	no effect: DS2 has no effect that strips weapon buffs.
 cure.curse	ds2	no effect: DS2's curse petrifies when it fills; there is no curse state left to purge.
 cure.egg	ds2	no effect: DS2 has no egg parasite.
 buff.transient-curse	ds2	no effect: DS2 has no ghosts that need it.
@@ -172,29 +156,18 @@ tool.pendant	ds2	no effect: it does nothing in DS1 either.
 mp.carving.help	ds2	no effect: DS2 carvings only show their own message (Very Good!).
 boss-soul.ds2.loyce-soul	ds1	Loyce Soul has no soul value; it only frees Alsanna in DS2's Frozen Eleum Loyce.
 boss-soul.ds2.loyce-soul	ds3	Loyce Soul has no soul value; it only frees Alsanna in DS2's Frozen Eleum Loyce.
-buff.def.dark	ds1	DS1 has no dark damage.
-buff.resin.dark	ds1	DS1 has no dark damage.
-buff.resin.bleed	ds1	DS1 weapon coatings are fire, lightning and magic only; nothing adds bleed.
-buff.hidden-blessing	ds1	DS1 has no FP, and only a bonfire refills spell uses.
-buff.young-white-branch	ds1	DS1's disguise is the Chameleon sorcery; no item can cast it.
-tool.silver-talisman	ds1	DS1's disguise is the Chameleon sorcery; no item can cast it.
-upgrade.fire-seed	ds1	It only strengthens DS2's pyromancy flame.
-upgrade.fire-seed	ds3	It only strengthens DS2's pyromancy flame.
+buff.hidden-blessing	ds1	no effect: DS1 has no FP and spell uses refill only at a bonfire.
+buff.young-white-branch	ds1	no effect: DS1's disguise is the Chameleon sorcery; a goods SpEffect cannot turn the player into an object.
+tool.silver-talisman	ds1	no effect: DS1's disguise is the Chameleon sorcery; a goods SpEffect cannot turn the player into an object.
+upgrade.fire-seed	ds1	no effect: DS1 pyromancy flames are reinforced with souls by the pyromancy trainers.
+upgrade.fire-seed	ds3	no effect: DS3 pyromancy flames are not reinforced.
 token.bone-of-order	ds1	A DS2 online item: it lifts DS2's penalty for disconnecting.
 token.bone-of-order	ds3	A DS2 online item: it lifts DS2's penalty for disconnecting.
-tool.seed-giant-tree	ds1	DS1 enemies cannot be turned against invaders.
-tool.silver-pendant	ds3	It deflects Manus's dark magic in DS1; DS3 has no such attack.
-tool.torch	ds1	DS2's torch is lit at sconces; DS1 has no torch.
-tool.torch	ds3	DS2's torch is lit at sconces; DS3's torch is a weapon.
-goods.ds1.copper-coin	ds3	DS1 left this coin unused; it does nothing.
-goods.ds1.silver-coin	ds3	DS1 left this coin unused; it does nothing.
-goods.ds1.gold-coin	ds3	DS1 left this coin unused; it does nothing.
-throw.hexing-urn	ds1	DS1 has no dark damage.
-throw.corrosive-urn	ds1	Its acid wears down equipment, a DS2 mechanic DS1 enemies don't have.
-throw.corrosive-urn	ds3	Its acid wears down equipment, a DS2 mechanic DS3 enemies don't have.
-throw.holy-water-urn	ds1	DS1 has no damage that only hurts Undead and Hollows.
-throw.holy-water-urn	ds3	DS3 has no damage that only hurts Undead and Hollows.
-tool.flame-butterfly	ds1	It only lights DS2's torch.
-tool.flame-butterfly	ds3	It only lights DS2's torch.
+tool.seed-giant-tree	ds1	no effect: DS1 enemies have no faction that the seed could turn.
+tool.silver-pendant	ds3	no effect: DS3 has no Seath crystal beams to deflect.
+tool.torch	ds1	no effect: DS1 has no torch; its light sources are Cast Light and the Sunlight Maggot.
+tool.torch	ds3	no effect: DS3's torch is a weapon (Torch), not a usable goods item.
+tool.flame-butterfly	ds1	no effect: it only lights a DS2 torch, and DS1 has no torch.
+tool.flame-butterfly	ds3	no effect: it only lights a DS2 torch; DS3's Torch weapon is always lit.
 ammo.arrow.dark	ds1	DS1 has no dark damage.
 ammo.bolt.dark	ds1	DS1 has no dark damage.

@@ -386,8 +386,6 @@ dsr	ds2	vow-of-silence	spell	Vow of Silence	5810
 dsr	ds2	darkmoon-blade	spell	Darkmoon Blade	5910	
 dsr	ds2	ammo.greatarrow.onislayer	ammo	Onislayer Greatarrow	2024000	standard same: waits in the stash
 dsr	ds2	ammo.bolt.splintering	ammo	Splintering Bolt	2122000	standard same: waits in the stash
-dsr	ds2	mp.orange-soapstone	goods	Orange Guidance Soapstone	106	standard native: waits in the stash
-dsr	ds2	mp.purple-coward	goods	Purple Coward's Crystal	118	standard native: waits in the stash
 dsr	ds3	ghost-blade	weapon	Ghost Blade	102000	
 dsr	ds3	priscillas-dagger	weapon	Priscilla's Dagger	104000	
 dsr	ds3	balder-side-sword	weapon	Balder Side Sword	204000	
@@ -735,14 +733,6 @@ dsr	ds3	escape-death	spell	Escape Death	5200
 dsr	ds3	karmic-justice	spell	Karmic Justice	5700	
 dsr	ds3	tranquil-walk-of-peace	spell	Tranquil Walk of Peace	5800	
 dsr	ds3	sunlight-blade	spell	Sunlight Blade	5900	
-dsr	ds3	cure.egg	goods	Egg Vermifuge	275	standard same: waits in the stash
-dsr	ds3	buff.transient-curse	goods	Transient Curse	312	standard same: waits in the stash
-dsr	ds3	tool.silver-pendant	goods	Silver Pendant	220	standard same: waits in the stash
-dsr	ds3	mp.orange-soapstone	goods	Orange Guidance Soapstone	106	standard native: waits in the stash
-dsr	ds3	mp.purple-coward	goods	Purple Coward's Crystal	118	standard native: waits in the stash
-dsr	ds3	goods.ds1.copper-coin	goods	Copper Coin	381	standard same: waits in the stash
-dsr	ds3	goods.ds1.silver-coin	goods	Silver Coin	382	standard same: waits in the stash
-dsr	ds3	goods.ds1.gold-coin	goods	Gold Coin	383	standard same: waits in the stash
 ds2	dsr	mythas-bent-blade	weapon	Mytha's Bent Blade	1040000	
 ds2	dsr	shadow-dagger	weapon	Shadow Dagger	1050000	
 ds2	dsr	thief-dagger	weapon	Thief Dagger	1060000	
@@ -1482,46 +1472,7 @@ ds2	dsr	promised-walk-of-peace	spell	Promised Walk of Peace	35300000
 ds2	dsr	dark-dance	spell	Dark Dance	35310000	
 ds2	dsr	ammo.arrow.dark	ammo	Dark Arrow	60810000	standard same: waits in the stash
 ds2	dsr	ammo.bolt.dark	ammo	Dark Bolt	60960000	standard same: waits in the stash
-ds2	dsr	heal.amber-herb	goods	Amber Herb	60040000	standard native: waits in the stash
-ds2	dsr	heal.twilight-herb	goods	Twilight Herb	60050000	standard native: waits in the stash
-ds2	dsr	heal.wilted-dusk-herb	goods	Wilted Dusk Herb	60060000	standard native: waits in the stash
-ds2	dsr	buff.resin.dark	goods	Human Pine Resin	60270000	standard merge: waits in the stash
-ds2	dsr	buff.resin.bleed	goods	Carthus Rouge	60290000	standard merge: waits in the stash
-ds2	dsr	buff.def.dark	goods	Black Bug Pellet	60190000	standard merge: waits in the stash
-ds2	dsr	buff.ds2.old-growth-balm	goods	Old Growth Balm	60235000	standard same: waits in the stash
-ds2	dsr	buff.ds2.vine-balm	goods	Vine Balm	60236000	standard same: waits in the stash
-ds2	dsr	buff.ds2.blackweed-balm	goods	Blackweed Balm	60237000	standard same: waits in the stash
-ds2	dsr	buff.ds2.goldenfruit-balm	goods	Goldenfruit Balm	60238000	standard same: waits in the stash
-ds2	dsr	buff.ds2.brightbug	goods	Brightbug	60239000	standard native: waits in the stash
-ds2	dsr	throw.hexing-urn	goods	Hexing Urn	60580000	standard same: waits in the stash
-ds2	dsr	throw.corrosive-urn	goods	Corrosive Urn	60610000	standard native: waits in the stash
-ds2	dsr	throw.holy-water-urn	goods	Holy Water Urn	60620000	standard native: waits in the stash
-ds2	dsr	tool.return-unlimited	goods	Coiled Sword Fragment	60355000	standard merge: waits in the stash
-ds2	dsr	tool.torch	goods	Torch	60420000	standard native: waits in the stash
-ds2	dsr	tool.seed-giant-tree	goods	Seed of a Giant Tree	62170000	standard merge: waits in the stash
-ds2	dsr	tool.flame-butterfly	goods	Flame Butterfly	60430000	standard native: waits in the stash
-ds2	dsr	tool.silver-talisman	goods	Silver Talisman	60370000	standard same: waits in the stash
-ds2	dsr	tool.bonfire-ascetic	goods	Bonfire Ascetic	60527000	standard native: waits in the stash
-ds2	dsr	tool.fragrant-branch	goods	Fragrant Branch of Yore	60537000	standard native: waits in the stash
-ds2	dsr	tool.pharros-lockstone	goods	Pharros' Lockstone	60536000	standard native: waits in the stash
-ds2	dsr	tool.smooth-silky	goods	Smooth & Silky Stone	50880000	standard native: waits in the stash
-ds2	dsr	tool.small-smooth-silky	goods	Small Smooth & Silky Stone	50885000	standard native: waits in the stash
-ds2	dsr	mp.small-white-soapstone	goods	Small White Sign Soapstone	62040000	standard native: waits in the stash
-ds2	dsr	mp.blue-eye-orb	goods	Blue Eye Orb	62050000	standard merge: waits in the stash
 ds2	dsr	token.bone-of-order	goods	Bone of Order	62020000	standard native: waits in the stash
-ds2	dsr	upgrade.fire-seed	goods	Fire Seed	60538000	standard native: waits in the stash
-ds2	dsr	infuse.magic	goods	Crystal Gem	61060000	standard merge: waits in the stash
-ds2	dsr	infuse.lightning	goods	Lightning Gem	61070000	standard merge: waits in the stash
-ds2	dsr	infuse.fire	goods	Fire Gem	61080000	standard merge: waits in the stash
-ds2	dsr	infuse.dark	goods	Dark Gem	61090000	standard merge: waits in the stash
-ds2	dsr	infuse.poison	goods	Poison Gem	61100000	standard merge: waits in the stash
-ds2	dsr	infuse.bleed	goods	Blood Gem	61110000	standard merge: waits in the stash
-ds2	dsr	infuse.raw	goods	Raw Gem	61130000	standard merge: waits in the stash
-ds2	dsr	infuse.reset	goods	Shriving Stone	61160000	standard merge: waits in the stash
-ds2	dsr	infuse.enchanted	goods	Magic Stone	61140000	standard native: waits in the stash
-ds2	dsr	infuse.mundane	goods	Hollow Gem	61150000	standard merge: waits in the stash
-ds2	dsr	goods.ds2.simpleton-s-spice	goods	Simpleton's Spice	51010000	standard native: waits in the stash
-ds2	dsr	goods.ds2.skeptic-s-spice	goods	Skeptic's Spice	51020000	standard native: waits in the stash
 ds2	dsr	boss-soul.ds2.loyce-soul	goods	Loyce Soul	64600000	standard native: waits in the stash
 ds2	ds3	strong-magic-shield	spell	Strong Magic Shield	31210000	
 ds2	ds3	hush	spell	Hush	31230000	
@@ -1582,26 +1533,7 @@ ds2	ds3	lifedrain-patch	spell	Lifedrain Patch	35080000
 ds2	ds3	profound-still	spell	Profound Still	35090000	
 ds2	ds3	promised-walk-of-peace	spell	Promised Walk of Peace	35300000	
 ds2	ds3	dark-dance	spell	Dark Dance	35310000	
-ds2	ds3	heal.amber-herb	goods	Amber Herb	60040000	standard native: waits in the stash
-ds2	ds3	heal.twilight-herb	goods	Twilight Herb	60050000	standard native: waits in the stash
-ds2	ds3	heal.wilted-dusk-herb	goods	Wilted Dusk Herb	60060000	standard native: waits in the stash
-ds2	ds3	buff.ds2.brightbug	goods	Brightbug	60239000	standard native: waits in the stash
-ds2	ds3	throw.corrosive-urn	goods	Corrosive Urn	60610000	standard native: waits in the stash
-ds2	ds3	throw.holy-water-urn	goods	Holy Water Urn	60620000	standard native: waits in the stash
-ds2	ds3	tool.torch	goods	Torch	60420000	standard native: waits in the stash
-ds2	ds3	tool.flame-butterfly	goods	Flame Butterfly	60430000	standard native: waits in the stash
-ds2	ds3	tool.bonfire-ascetic	goods	Bonfire Ascetic	60527000	standard native: waits in the stash
-ds2	ds3	tool.fragrant-branch	goods	Fragrant Branch of Yore	60537000	standard native: waits in the stash
-ds2	ds3	tool.pharros-lockstone	goods	Pharros' Lockstone	60536000	standard native: waits in the stash
-ds2	ds3	tool.smooth-silky	goods	Smooth & Silky Stone	50880000	standard native: waits in the stash
-ds2	ds3	tool.small-smooth-silky	goods	Small Smooth & Silky Stone	50885000	standard native: waits in the stash
-ds2	ds3	mp.small-white-soapstone	goods	Small White Sign Soapstone	62040000	standard native: waits in the stash
-ds2	ds3	mp.blue-eye-orb	goods	Blue Eye Orb	62050000	standard merge: waits in the stash
 ds2	ds3	token.bone-of-order	goods	Bone of Order	62020000	standard native: waits in the stash
-ds2	ds3	upgrade.fire-seed	goods	Fire Seed	60538000	standard native: waits in the stash
-ds2	ds3	infuse.enchanted	goods	Magic Stone	61140000	standard native: waits in the stash
-ds2	ds3	goods.ds2.simpleton-s-spice	goods	Simpleton's Spice	51010000	standard native: waits in the stash
-ds2	ds3	goods.ds2.skeptic-s-spice	goods	Skeptic's Spice	51020000	standard native: waits in the stash
 ds2	ds3	boss-soul.ds2.loyce-soul	goods	Loyce Soul	64600000	standard native: waits in the stash
 ds3	dsr	darkdrift	weapon	Darkdrift	5050000	
 ds3	dsr	drakeblood-greatsword	weapon	Drakeblood Greatsword	6330000	
@@ -2210,39 +2142,6 @@ ds3	dsr	blessed-weapon	spell	Blessed Weapon	3760000
 ds3	dsr	deep-protection	spell	Deep Protection	3770000	
 ds3	dsr	atonement	spell	Atonement	3780000	
 ds3	dsr	ammo.arrow.dark	ammo	Dark Arrow	400700	standard same: waits in the stash
-ds3	dsr	cure.frost	goods	Rime-blue Moss Clump	276	standard native: waits in the stash
-ds3	dsr	buff.resin.dark	goods	Human Pine Resin	334	standard merge: waits in the stash
-ds3	dsr	buff.resin.bleed	goods	Carthus Rouge	335	standard merge: waits in the stash
-ds3	dsr	buff.def.dark	goods	Black Bug Pellet	461	standard merge: waits in the stash
-ds3	dsr	buff.young-white-branch	goods	Young White Branch	454	standard same: waits in the stash
-ds3	dsr	buff.hidden-blessing	goods	Hidden Blessing	241	standard owned: waits in the stash
-ds3	dsr	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
-ds3	dsr	tool.return-unlimited	goods	Coiled Sword Fragment	351	standard merge: waits in the stash
-ds3	dsr	tool.dragon-head-stone	goods	Dragon Head Stone	377	standard same: waits in the stash
-ds3	dsr	tool.dragon-torso-stone	goods	Dragon Torso Stone	378	standard same: waits in the stash
-ds3	dsr	tool.twinkling-dragon-head	goods	Twinkling Dragon Head Stone	387	standard native: waits in the stash
-ds3	dsr	tool.twinkling-dragon-torso	goods	Twinkling Dragon Torso Stone	388	standard native: waits in the stash
-ds3	dsr	tool.seed-giant-tree	goods	Seed of a Giant Tree	440	standard merge: waits in the stash
-ds3	dsr	mp.red-eye-orb	goods	Red Eye Orb	102	standard same: waits in the stash
-ds3	dsr	mp.way-of-white-circlet	goods	Way of White Circlet	119	standard native: waits in the stash
-ds3	dsr	mp.forked-pale-tongue	goods	Forked Pale Tongue	368	standard native: waits in the stash
-ds3	dsr	mp.concord-well-kept	goods	Proof of a Concord Well Kept	369	standard native: waits in the stash
-ds3	dsr	infuse.magic	goods	Crystal Gem	1130	standard merge: waits in the stash
-ds3	dsr	infuse.lightning	goods	Lightning Gem	1170	standard merge: waits in the stash
-ds3	dsr	infuse.fire	goods	Fire Gem	1150	standard merge: waits in the stash
-ds3	dsr	infuse.dark	goods	Dark Gem	1190	standard merge: waits in the stash
-ds3	dsr	infuse.poison	goods	Poison Gem	1200	standard merge: waits in the stash
-ds3	dsr	infuse.bleed	goods	Blood Gem	1210	standard merge: waits in the stash
-ds3	dsr	infuse.raw	goods	Raw Gem	1220	standard merge: waits in the stash
-ds3	dsr	infuse.reset	goods	Shriving Stone	1250	standard merge: waits in the stash
-ds3	dsr	infuse.mundane	goods	Hollow Gem	1240	standard merge: waits in the stash
-ds3	dsr	infuse.heavy	goods	Heavy Gem	1100	standard native: waits in the stash
-ds3	dsr	infuse.sharp	goods	Sharp Gem	1110	standard native: waits in the stash
-ds3	dsr	infuse.refined	goods	Refined Gem	1120	standard native: waits in the stash
-ds3	dsr	infuse.simple	goods	Simple Gem	1140	standard native: waits in the stash
-ds3	dsr	infuse.chaos	goods	Chaos Gem	1160	standard native: waits in the stash
-ds3	dsr	infuse.deep	goods	Deep Gem	1180	standard native: waits in the stash
-ds3	dsr	infuse.blessed	goods	Blessed Gem	1230	standard native: waits in the stash
 ds3	ds2	sunlight-straight-sword	weapon	Sunlight Straight Sword	2110000	inferred Echoes id only
 ds3	ds2	barbed-straight-sword	weapon	Barbed Straight Sword	2210000	inferred Echoes id only
 ds3	ds2	astora-straight-sword	weapon	Astora Straight Sword	2200000	inferred Echoes id only
@@ -2871,20 +2770,3 @@ ds3	ds2	deep-protection	spell	Deep Protection	3770000
 ds3	ds2	atonement	spell	Atonement	3780000	
 ds3	ds2	ammo.greatarrow.onislayer	ammo	Onislayer Greatarrow	402300	standard same: waits in the stash
 ds3	ds2	ammo.bolt.splintering	ammo	Splintering Bolt	404500	standard same: waits in the stash
-ds3	ds2	cure.frost	goods	Rime-blue Moss Clump	276	standard native: waits in the stash
-ds3	ds2	throw.duel-charm	goods	Duel Charm	304	standard native: waits in the stash
-ds3	ds2	tool.dragon-head-stone	goods	Dragon Head Stone	377	standard same: waits in the stash
-ds3	ds2	tool.dragon-torso-stone	goods	Dragon Torso Stone	378	standard same: waits in the stash
-ds3	ds2	tool.twinkling-dragon-head	goods	Twinkling Dragon Head Stone	387	standard native: waits in the stash
-ds3	ds2	tool.twinkling-dragon-torso	goods	Twinkling Dragon Torso Stone	388	standard native: waits in the stash
-ds3	ds2	mp.red-eye-orb	goods	Red Eye Orb	102	standard same: waits in the stash
-ds3	ds2	mp.way-of-white-circlet	goods	Way of White Circlet	119	standard native: waits in the stash
-ds3	ds2	mp.forked-pale-tongue	goods	Forked Pale Tongue	368	standard native: waits in the stash
-ds3	ds2	mp.concord-well-kept	goods	Proof of a Concord Well Kept	369	standard native: waits in the stash
-ds3	ds2	infuse.heavy	goods	Heavy Gem	1100	standard native: waits in the stash
-ds3	ds2	infuse.sharp	goods	Sharp Gem	1110	standard native: waits in the stash
-ds3	ds2	infuse.refined	goods	Refined Gem	1120	standard native: waits in the stash
-ds3	ds2	infuse.simple	goods	Simple Gem	1140	standard native: waits in the stash
-ds3	ds2	infuse.chaos	goods	Chaos Gem	1160	standard native: waits in the stash
-ds3	ds2	infuse.deep	goods	Deep Gem	1180	standard native: waits in the stash
-ds3	ds2	infuse.blessed	goods	Blessed Gem	1230	standard native: waits in the stash
