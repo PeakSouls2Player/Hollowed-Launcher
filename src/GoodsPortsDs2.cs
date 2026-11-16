@@ -78,6 +78,8 @@ public static class GoodsPortsDs2
                 string name = l.From == "dsr" ? dsrText.Get(10, l.FromId) : ds3Text.GetDs3(10, l.FromId);
                 names[l.ToId] = name.Length > 0 ? name : l.Name;
                 string desc = l.From == "dsr" ? dsrText.Get(24, l.FromId) : ds3Text.GetDs3(24, l.FromId);
+                // an inert carry says why in its description (2026-11-16, as ring ports do)
+                if (l.Why.StartsWith("No effect in", StringComparison.OrdinalIgnoreCase)) desc = (desc.TrimEnd() + "\n\n" + l.Why.Split(". ")[0].TrimEnd('.') + ".").TrimStart('\n');
                 if (desc.Length > 0) descriptions[l.ToId] = desc;
                 string iconNote = l.From == "ds3" ? Icon(ds3["EquipParamGoods"][l.FromId] is { } g ? I(g, "iconId") : 0, I(tItem, "iconId"), l.ToId, knowledge, pack, iconDir) : "DS1 icon not ported: template's";
                 Set(item, "iconId", iconNote.StartsWith("icon:") ? l.ToId : I(tItem, "iconId"));

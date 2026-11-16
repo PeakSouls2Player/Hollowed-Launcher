@@ -60,3 +60,29 @@ boss-soul.ds3.soul-of-the-demon-prince	Soul of the Demon Prince	ds3	746	56746000
 boss-soul.ds3.soul-of-darkeater-midir	Soul of Darkeater Midir	ds3	747	56747000	64000000	souls:20000	Use for 20000 souls, its DS3 value.
 buff.young-white-branch	Young White Branch	ds3	454	56454000	60370000	copy	DS3 chameleon branch: DS2 Silver Talisman's disguise.
 buff.siegbrau	Siegbräu	ds3	456	56456000	60010000	100050:0:0100000052030000900100000000004001000000	Restores about 400 HP over 2 s (DS3: 20% HP + 100 at once); DS2 has no frost.
+cure.frost	Rime-blue Moss Clump	ds3	276	56276000	60510000		No effect in DS2: DS2 has no frostbite to cure.
+throw.duel-charm	Duel Charm	ds3	304	56304000	60510000		No effect in DS2: DS2 has no effect that strips weapon buffs.
+tool.dragon-head-stone	Dragon Head Stone	ds3	377	56377000	60405000	copy	Dragon head transformation: DS2 Dragon Head Stone's effect.
+tool.dragon-torso-stone	Dragon Torso Stone	ds3	378	56378000	60406000	copy	Dragon torso transformation: DS2 Dragon Torso Stone's effect.
+tool.twinkling-dragon-head	Twinkling Dragon Head Stone	ds3	387	56387000	60405000	copy	Dragon head transformation: DS2 Dragon Head Stone's effect.
+tool.twinkling-dragon-torso	Twinkling Dragon Torso Stone	ds3	388	56388000	60406000	copy	Dragon torso transformation: DS2 Dragon Torso Stone's effect.
+tool.dark-sigil	Dark Sigil	ds3	490	56490000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
+mp.red-eye-orb	Red Eye Orb	ds3	102	56102000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
+mp.way-of-white-circlet	Way of White Circlet	ds3	119	56119000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
+mp.forked-pale-tongue	Forked Pale Tongue	ds3	368	56368000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
+mp.concord-well-kept	Proof of a Concord Well Kept	ds3	369	56369000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
+mp.orange-soapstone	Orange Guidance Soapstone	dsr	106	52106000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
+mp.purple-coward	Purple Coward's Crystal	dsr	118	52118000	60510000		No effect in DS2: online multiplayer items stay offline in the Collection.
+infuse.heavy	Heavy Gem	ds3	1100	57100000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Heavy infusion.
+infuse.sharp	Sharp Gem	ds3	1110	57110000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Sharp infusion.
+infuse.refined	Refined Gem	ds3	1120	57120000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Refined infusion.
+infuse.simple	Simple Gem	ds3	1140	57140000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: none, DS2 has no Simple infusion.
+infuse.chaos	Chaos Gem	ds3	1160	57160000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Fire (Firedrake Stone).
+infuse.deep	Deep Gem	ds3	1180	57180000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Dark (Darknight Stone).
+infuse.blessed	Blessed Gem	ds3	1230	57230000	60510000		No effect in DS2: DS2 infuses with its own smith materials, not this item; closest DS2 route: Lightning (Boltstone).
+soul.500	Soul of a Proud Paladin	ds3	411	56411000	60625000	souls:500	Use for 500 souls, its DS3 value.
+soul.2500	Large Soul of an Intrepid Hero	ds3	414	56414000	60625000	souls:2500	Use for 2500 souls, its DS3 value.
+soul.7500	Large Soul of a Seasoned Warrior	ds3	416	56416000	60625000	souls:7500	Use for 7500 souls, its DS3 value.
+soul.12500	Soul of an Old Hand	ds3	417	56417000	60625000	souls:12500	Use for 12500 souls, its DS3 value.
+soul.25000	Soul of a Champion	ds3	419	56419000	60625000	souls:25000	Use for 25000 souls, its DS3 value.
+soul.50000	Soul of a Great Champion	ds3	420	56420000	60625000	souls:50000	Use for 50000 souls, its DS3 value.

@@ -162,6 +162,9 @@ public static class GoodsPorts
             {
                 string t = text(l, fmg);
                 if (fmg == 10 && t == "") t = l.Name;
+                // an inert carry (why starts "No effect in GAME: ...") says so in its long description, as ring ports do (2026-11-16)
+                if (fmg == Fmgs[2] && l.Why.StartsWith("No effect in", StringComparison.OrdinalIgnoreCase))
+                    t = (t.TrimEnd() + "\n\n" + l.Why.Split(". ")[0].TrimEnd('.') + ".").TrimStart('\n');
                 if (t != "") setText(fmg, l.ToId, t);
                 else notes.Add($"no source text in FMG {fmg}");
             }

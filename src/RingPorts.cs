@@ -69,7 +69,9 @@ public static class RingPorts
         string Text(Line l, int fmg) => l.From switch
         {
             "dsr" => dsrText.Get(fmg, l.FromId),
-            "ds2" => Ds2Fmg(fmg)?.Entries.FirstOrDefault(e => e.ID == l.FromId)?.Text?.Trim() ?? "",
+            // a DS2 +N ring (Dispelling Ring+1, 40140001) has no text of its own: its base ring's (40140000), 2026-11-16
+            "ds2" => (Ds2Fmg(fmg)?.Entries.FirstOrDefault(e => e.ID == l.FromId)?.Text?.Trim() is { Length: > 0 } t0 ? t0
+                      : Ds2Fmg(fmg)?.Entries.FirstOrDefault(e => e.ID == l.FromId - l.FromId % 10)?.Text?.Trim()) ?? "",
             _ => ds3Text.GetDs3(fmg, l.FromId),
         };
         var log = new List<string> { "std_id\tname\tfrom\tfromId\tto\ttoId\tspEffect\tresult\tnotes" };
