@@ -130,6 +130,9 @@ public sealed class Ds2FaceGen
                 Materials = plain.Materials.Select(m => m with { Albedo = BackAlbedo }).ToList(),
             });
         }
+        // The face and the rest of the head are two meshes meeting in front of the ear: their border vertices share places but
+        // not normals, which drew a seam line from temple to jaw. Their normals are averaged where they meet.
+        if (parts.Count == 2) WeldNormals(parts[0], parts[1]);
         if (Part("fg_3001_a") is { } eyes) parts.Add(eyes);
         if (Part($"fg_{4001 + Math.Clamp(look.Brow, 0, 98):D4}_m") is { } brow) parts.Add(brow);
         if (look.Beard is >= 0 and < 0xFF && !look.Female && Part($"fg_{5001 + look.Beard:D4}_m") is { } beard) parts.Add(beard);
@@ -139,6 +142,28 @@ public sealed class Ds2FaceGen
 
     const string BackAlbedo = "fg_2001_gen_d";
     static readonly byte[] Flat = Dds(4, 4, Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 128, 128, 128, 255 }).ToArray());
+
+    /// <summary>Averages the normals of vertices of <paramref name="a"/> and <paramref name="b"/> that lie within a millimetre.</summary>
+    static void WeldNormals(PartModel a, PartModel b)
+    {
+        var grid = new Dictionary<(int, int, int), List<(float[] N, int I)>>();
+        static (int, int, int) Key(float[] p, int v) => ((int)MathF.Round(p[v * 3] * 1000), (int)MathF.Round(p[v * 3 + 1] * 1000), (int)MathF.Round(p[v * 3 + 2] * 1000));
+        foreach (var m in a.Meshes.Concat(b.Meshes))
+            for (int v = 0; v < m.VertexCount; v++)
+            {
+                var k = Key(m.Positions, v);
+                if (!grid.TryGetValue(k, out var l)) grid[k] = l = [];
+                l.Add((m.Normals, v));
+            }
+        foreach (var l in grid.Values.Where(l => l.Count > 1))
+        {
+            var sum = Vector3.Zero;
+            foreach (var (n, i) in l) sum += new Vector3(n[i * 3], n[i * 3 + 1], n[i * 3 + 2]);
+            if (sum.LengthSquared() < 1e-12f) continue;
+            sum = Vector3.Normalize(sum);
+            foreach (var (n, i) in l) { n[i * 3] = sum.X; n[i * 3 + 1] = sum.Y; n[i * 3 + 2] = sum.Z; }
+        }
+    }
 
     /// <summary>The face's colour as a DDS (BGRA8, rows top-down): FaceGen's mean face times the coefficients' change.</summary>
     static byte[]? Colour(FaceGenSkin? skin, byte[]? bmp, float[]? tex)
