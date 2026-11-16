@@ -59,30 +59,63 @@ public static class Textures
         return four is "DXT5" or "DXT4" ? BC3_UNORM_SRGB : four is "DXT3" or "DXT2" ? 75 : BC1_UNORM_SRGB;
     }
 
-    /// <summary>A DS1 normal map (BC5 / any decodable) as a DS3 one: BC7, X/Y kept, B 128, A 255, full mip chain.</summary>
-    public static byte[] Normal(byte[] dds)
+    // DS3's part shaders read SHININESS FROM THE NORMAL MAP'S BLUE CHANNEL: P_WP[ARSN].mtd (and the P_* part MTDs) bind
+    // g_ShininessTexture and g_BumpmapTexture to the same shader slot (shaderData 2), and no vanilla part ships an _s
+    // texture (wp/hd/bd/am/lg TPFs hold only _a/_r/_n). Vanilla shield normals average B 80 (62-94), weapons and armour
+    // similar; a B of 128 everywhere made the ported DS2 shields read glossy/icy (2026-11-16, Rampart Golem, Red Rust).
+    // DS2 packs its _s maps as R = specular intensity, G = gloss, B ~124 constant (avg R 37, G 67 over the shields), so
+    // its G is the gloss to put in B and its R drives the reflectance (Ds2Reflectance).
+
+    /// <summary>Vanilla DS3 equipment gloss (normal-map B mean), for a ported part whose source has no gloss map.</summary>
+    public const byte EquipGloss = 80;
+
+    /// <summary>A DS1 normal map (BC5 / any decodable) as a DS3 one: BC7, X/Y kept, B = gloss (128 unless given; from
+    /// <paramref name="ds2Spec"/>'s G per pixel when given), A 255, full mip chain.</summary>
+    public static byte[] Normal(byte[] dds, byte[] ds2Spec = null, byte gloss = 128)
     {
         var img = Dds.Read(dds).DecodeTop();
-        for (int i = 0; i < img.Pixels.Length; i++) { img.Pixels[i].B = 128; img.Pixels[i].A = 255; }
+        var g = GlossFrom(ds2Spec, img.Width, img.Height);
+        for (int i = 0; i < img.Pixels.Length; i++) { img.Pixels[i].B = g?.Pixels[i].G ?? gloss; img.Pixels[i].A = 255; }
         var mips = img.MipChain().Select(Bc7.Encode).ToList();
         return WriteDx10(img.Width, img.Height, mips, BC7_UNORM);
     }
 
     /// <summary>A DS2 normal map (DXT5nm, TPF format 23: X in alpha, Y in green, R = B = 255) as a DS3 one (BC7, X/Y in
-    /// R/G, B 128, A 255).</summary>
-    public static byte[] NormalDxt5nm(byte[] dds)
+    /// R/G, B = gloss: 128 unless given, or DS2's _s G per pixel when <paramref name="ds2Spec"/> is given; A 255).</summary>
+    public static byte[] NormalDxt5nm(byte[] dds, byte[] ds2Spec = null, byte gloss = 128)
     {
         var img = Dds.Read(dds).DecodeTop();
-        for (int i = 0; i < img.Pixels.Length; i++) { var p = img.Pixels[i]; img.Pixels[i] = new Rgba(p.A, p.G, 128, 255); }
+        var g = GlossFrom(ds2Spec, img.Width, img.Height);
+        for (int i = 0; i < img.Pixels.Length; i++) { var p = img.Pixels[i]; img.Pixels[i] = new Rgba(p.A, p.G, g?.Pixels[i].G ?? gloss, 255); }
         var mips = img.MipChain().Select(Bc7.Encode).ToList();
         return WriteDx10(img.Width, img.Height, mips, BC7_UNORM);
     }
 
-    /// <summary>A flat 4x4 DS3 normal map (BC7, X = Y = 128, B 128, A 255).</summary>
-    public static byte[] FlatNormal()
+    static Image GlossFrom(byte[] ds2Spec, int w, int h)
+    {
+        if (ds2Spec == null) return null;
+        var s = Dds.Read(ds2Spec).DecodeTop();
+        return s.Width == w && s.Height == h ? s : s.Resize(w, h);
+    }
+
+    /// <summary>A DS2 _s map (R specular intensity) as a DS3 reflectance map: grey 40 + R * 160 / 255 (sRGB; DS2's
+    /// shield average R 37 -> 63, vanilla DS3 shields average 64; a matte R 9 -> 46, dielectric). BC1 sRGB, full mips.
+    /// DS2's B (~124 everywhere) is not colour: used as reflectance it gave the blue/purple sheen.</summary>
+    public static byte[] Ds2Reflectance(byte[] ds2Spec)
+    {
+        var img = Dds.Read(ds2Spec).DecodeTop();
+        for (int i = 0; i < img.Pixels.Length; i++) { byte v = (byte)(40 + img.Pixels[i].R * 160 / 255); img.Pixels[i] = new Rgba(v, v, v, 255); }
+        var mips = img.MipChain().Select(m => Bcn.Encode(BcFormat.BC1, m)).ToList();
+        return WriteDx10(img.Width, img.Height, mips, BC1_UNORM_SRGB);
+    }
+
+    /// <summary>A flat 4x4 DS3 normal map (BC7, X = Y = 128, B = gloss, A 255).</summary>
+    public static byte[] FlatNormal() => FlatNormal(128);
+
+    public static byte[] FlatNormal(byte gloss)
     {
         var img = new Image(4, 4);
-        for (int i = 0; i < 16; i++) img.Pixels[i] = new Rgba(128, 128, 128, 255);
+        for (int i = 0; i < 16; i++) img.Pixels[i] = new Rgba(128, 128, gloss, 255);
         return WriteDx10(4, 4, new List<byte[]> { Bc7.Encode(img) }, BC7_UNORM);
     }
 

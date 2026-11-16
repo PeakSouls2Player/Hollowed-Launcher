@@ -110,6 +110,8 @@ public static class Program
                 return Ds2Armor.RunRestyle(args);
             case "ds2-weapon-params":
                 return Ds2WeaponParams.Run(args);
+            case "ds2-equip-gloss":   // 2026-11-16: DS2 gloss/reflectance into built weapon/shield/armour parts (normal B)
+                return Ds2EquipGloss.Run(args);
             case "ds2-weapons":
                 return Ds2Weapons.Run(args);
             case "ds2-chr-tae":

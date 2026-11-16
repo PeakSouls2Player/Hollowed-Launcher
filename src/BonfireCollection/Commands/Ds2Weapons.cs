@@ -73,10 +73,11 @@ public static class Ds2Weapons
         var cached = new Dictionary<string, byte[]>(StringComparer.OrdinalIgnoreCase);
         string prev = Path.Combine(outDir, $"{name.ToLowerInvariant()}.partsbnd.dcx");
         if (File.Exists(prev)) foreach (var t in TPF.Read(BND4.Read(prev).Files.First(f => f.ID == 100).Bytes).Textures) cached[t.Name] = t.Bytes;
-        void Add(string n, Func<byte[]> make) { if (!added.Add(n)) return; var b = cached.TryGetValue(n, out var c) ? c : make(); tpf.Textures.Add(new TPF.Texture { Name = n, Format = Textures.TpfFormat(b), Type = TPF.TexType.Texture, Bytes = b }); }
+        // fresh: always re-encoded (normals carry DS2 gloss in B and reflectance comes from DS2 _s since 2026-11-16; older cached copies had B 128)
+        void Add(string n, Func<byte[]> make, bool fresh = false) { if (!added.Add(n)) return; var b = !fresh && cached.TryGetValue(n, out var c) ? c : make(); tpf.Textures.Add(new TPF.Texture { Name = n, Format = Textures.TpfFormat(b), Type = TPF.TexType.Texture, Bytes = b }); }
         Add(name + "_s", () => Textures.Solid(64, 64, 64));
         Add(name + "_r", () => Textures.Solid(56, 56, 56));
-        Add(name + "_flat_n", Textures.FlatNormal);
+        Add(name + "_flat_n", () => Textures.FlatNormal(Textures.EquipGloss), true);
 
         var fl = new FLVER2
         {
@@ -94,13 +95,23 @@ public static class Ds2Weapons
                 var t = m.Textures.FirstOrDefault(x => x.ParamName == param);
                 string n = t == null || string.IsNullOrEmpty(t.Path) ? "" : Path.GetFileNameWithoutExtension(t.Path);
                 if (n == "" || !tex.TryGetValue(n, out var dt)) return "";
-                Add(n, () => normal ? (dt.Format == 23 ? Textures.NormalDxt5nm(dt.Bytes) : Textures.Normal(dt.Bytes)) : Textures.Relabel(dt.Bytes, dt.Format == 5 ? Textures.BC3_UNORM_SRGB : Textures.BC1_UNORM_SRGB));
+                var spec = Spec(); byte[] sb = spec == "" ? null : tex[spec].Bytes;
+                Add(n, () => normal ? (dt.Format == 23 ? Textures.NormalDxt5nm(dt.Bytes, sb, Textures.EquipGloss) : Textures.Normal(dt.Bytes, sb, Textures.EquipGloss)) : Textures.Relabel(dt.Bytes, dt.Format == 5 ? Textures.BC3_UNORM_SRGB : Textures.BC1_UNORM_SRGB), normal);
                 return n + ".tga";
+            }
+            // DS2's own specular map (R intensity, G gloss) for this material, if its binder holds it
+            string Spec()
+            {
+                var s = m.Textures.FirstOrDefault(x => x.ParamName == "g_SpecularTexture");
+                string sn = s == null || string.IsNullOrEmpty(s.Path) ? "" : Path.GetFileNameWithoutExtension(s.Path);
+                return sn != "" && tex.ContainsKey(sn) ? sn : "";
             }
             string diffuse = T("g_DiffuseTexture", false), bump = T("g_BumpmapTexture", true);
             var nm = new FLVER2.Material { Name = m.Name, MTD = @"N:\FDP\data\Material\mtd\parts\P_WP[ARSN].mtd", GXIndex = 0, Textures = new() };
             void P(string p, string v) => nm.Textures.Add(new FLVER2.Texture { ParamName = p, Path = v, TilingScale = new Vector2(1, 1) });
-            P("g_DiffuseTexture", diffuse); P("g_SpecularTexture", name + "_r.tga"); P("g_ShininessTexture", name + "_s.tga");
+            P("g_DiffuseTexture", diffuse); string specSrc = Spec(), refl = specSrc == "" ? name + "_r" : specSrc + "_refl";
+            if (specSrc != "") Add(refl, () => Textures.Ds2Reflectance(tex[specSrc].Bytes), true);
+            P("g_SpecularTexture", refl + ".tga"); P("g_ShininessTexture", name + "_s.tga");
             P("g_BumpmapTexture", bump == "" ? name + "_flat_n.tga" : bump);
             P("g_DamagedNormalTexture", "SYSTEX_DummyDamagedNormal.tif"); P("g_BloodMaskTexture", "dummy128.tga");
             fl.Materials.Add(nm);
