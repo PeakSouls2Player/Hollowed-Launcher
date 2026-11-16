@@ -3,7 +3,7 @@
 namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
-/// Home's music switch, top right: a lyre that turns the music on or off (struck through when off), and the volume
+/// Home's music switch, top right: a speaker that turns the music on or off (struck through when off), and the volume
 /// slider beside it, shown only while the pointer is over the switch or it has focus (a pad).
 /// The same <see cref="UiSettings.MusicOn"/> and <see cref="UiSettings.MusicVolume"/> as Settings, Sound.
 /// </summary>
@@ -75,7 +75,7 @@ public partial class MusicToggle : HBoxContainer
         _volume.CreateTween().TweenProperty(_volume, "modulate:a", show ? (_ui.MusicOn ? 1f : 0.4f) : 0f, 0.2f).SetTrans(Tween.TransitionType.Sine);
     }
 
-    /// <summary>The switch itself: a lyre, drawn; struck through when the music is off.</summary>
+    /// <summary>The switch itself: a speaker, drawn; struck through when the music is off.</summary>
     partial class LyreButton : Button
     {
         bool _off;
@@ -84,7 +84,7 @@ public partial class MusicToggle : HBoxContainer
         public LyreButton()
         {
             Flat = true;
-            CustomMinimumSize = new Vector2(52, 52);
+            CustomMinimumSize = new Vector2(44, 44);
             FocusMode = FocusModeEnum.All;
         }
 
@@ -100,26 +100,21 @@ public partial class MusicToggle : HBoxContainer
                 DrawLine(c + new Vector2(-14, 15), c + new Vector2(14, -15), new Color(LauncherTheme.Bone, lit ? 0.8f : 0.6f), 1.3f, true);
         }
 
-        /// <summary>A lyre in thin line: two arms curling out at the top, a crossbar, a bowl at the foot and four strings.</summary>
+        /// <summary>
+        /// A speaker with two sound waves, in thin line. It was a lyre: with its arms out, a diamond on the crossbar and
+        /// strings down the middle it read as a small figure in a T-pose (Michael, 2026-11-15: "broken player showing
+        /// T pose"), so the switch is now the sign everyone knows for sound. The waves go when the music is off.
+        /// </summary>
         void DrawLyre(Vector2 c, Color color)
         {
-            const float w = 1.3f;
-            for (int side = -1; side <= 1; side += 2)
-            {
-                var arm = Bezier(c + new Vector2(side * 5, 14), c + new Vector2(side * 17, 8), c + new Vector2(side * 6, -10), c + new Vector2(side * 13, -16));
-                DrawPolyline(arm, color, w, true);
-                // The arm's tip turns back in, like a horn.
-                DrawPolyline(Bezier(c + new Vector2(side * 13, -16), c + new Vector2(side * 15, -18), c + new Vector2(side * 16, -14), c + new Vector2(side * 14, -13)), color, w, true);
-            }
-            DrawPolyline(Bezier(c + new Vector2(-5, 14), c + new Vector2(-4, 18), c + new Vector2(4, 18), c + new Vector2(5, 14)), color, w, true);
-            DrawLine(c + new Vector2(-10.5f, -9), c + new Vector2(10.5f, -9), color, w, true);
-            for (int s = 0; s < 4; s++)
-            {
-                float x = -4.5f + s * 3f;
-                DrawLine(c + new Vector2(x, -9), c + new Vector2(x, 14.5f), new Color(color, color.A * 0.8f), 1f, true);
-            }
-            // The shell's diamond marker crowns the crossbar.
-            DrawColoredPolygon([c + new Vector2(0, -15), c + new Vector2(2.6f, -12), c + new Vector2(0, -9), c + new Vector2(-2.6f, -12)], color);
+            const float w = 1.4f;
+            // The speaker: a small box and its cone, one closed outline.
+            DrawPolyline([
+                c + new Vector2(-13, -4), c + new Vector2(-8, -4), c + new Vector2(-1, -10), c + new Vector2(-1, 10),
+                c + new Vector2(-8, 4), c + new Vector2(-13, 4), c + new Vector2(-13, -4)], color, w, true);
+            if (_off) return;
+            DrawArc(c + new Vector2(0, 0), 6, -0.75f, 0.75f, 12, color, w, true);
+            DrawArc(c + new Vector2(0, 0), 11.5f, -0.8f, 0.8f, 18, new Color(color, color.A * 0.8f), w, true);
         }
 
         static Vector2[] Bezier(Vector2 a, Vector2 b, Vector2 c, Vector2 d, int n = 16)

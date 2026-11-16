@@ -427,6 +427,7 @@ public partial class LauncherRoot : Control
         AddChild(_quitPrompt);
         _quitPrompt.Confirmed += () => _ = QuitWhenIdleAsync();
         _nav.ExitPressed += () => _quitPrompt.Open();
+        SetUpProfile();
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_QUIT") is { Length: > 0 })
             Callable.From(() => _quitPrompt.Open()).CallDeferred();
 
@@ -710,20 +711,9 @@ public partial class LauncherRoot : Control
 
     void UpdateCharacterChip()
     {
-        // One character across the Collection: the home game's. (The roster outlives the window's nodes.)
+        // (The roster outlives the window's nodes.)
         if (!IsInstanceValid(this) || !IsInstanceValid(_nav)) return;
-        // Classic Mode: the chosen world's own character, named with its game.
-        if (_settings.PlayMode == PlayMode.Classic)
-        {
-            var own = _roster.Of(_world);
-            string game = ModeStyle.Short(_world);
-            if (own == null) _nav.SetCharacter("", _roster.Loaded ? $"no {game} character" : "");
-            else _nav.SetCharacter(own.Character.Name, $"{game}  ·  Soul level {own.Character.SoulLevel}");
-            return;
-        }
-        var c = _roster.Home;
-        if (c == null) _nav.SetCharacter("", _roster.Loaded ? "no character found" : "");
-        else _nav.SetCharacter(c.Character.Name, $"Soul level {c.Character.SoulLevel}");
+        UpdateProfile();
     }
 
     /// <summary>After every read of the saves: what changed since the last read goes into the journey (off the main thread).</summary>
