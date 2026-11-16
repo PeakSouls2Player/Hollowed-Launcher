@@ -432,7 +432,7 @@ public static class Ds2Armor
                     _ => [role],
                 };
                 string Find(string role) => Aliases(role).Select(a => sm.Textures.FirstOrDefault(x => (x.ParamName.Equals(a, StringComparison.OrdinalIgnoreCase) || x.ParamName.Contains(a, StringComparison.OrdinalIgnoreCase))
-                    && !string.IsNullOrEmpty(x.Path) && !x.Path.Contains("SYSTEX", StringComparison.OrdinalIgnoreCase))).FirstOrDefault(x => x != null) is { } x ? Path.GetFileNameWithoutExtension(x.Path.Replace('\\', '/')) : "";
+                    && !string.IsNullOrEmpty(x.Path) && !Path.GetFileName(x.Path.Replace('\\', '/')).StartsWith("SYSTEX", StringComparison.OrdinalIgnoreCase))).FirstOrDefault(x => x != null) is { } x ? Path.GetFileNameWithoutExtension(x.Path.Replace('\\', '/')) : "";
                 var dm = new FLVER2.Material($"{part}_{dstF.Materials.Count}", Mtd(m.Kind), 0) { GXIndex = 0, Index = 0 };
                 foreach (var (ds2Slot, role, suffix) in new[] { ("g_DiffuseTexture", "AlbedoMap_0", "_d"), ("g_SpecularTexture", "ReflectanceMap_0", "_s"), ("g_BumpmapTexture", "NormalMap_0", "_n") })
                 {
