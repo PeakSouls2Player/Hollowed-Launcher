@@ -15,12 +15,26 @@ public sealed partial class PartMeshes
 {
     static readonly Dictionary<(bool Cut, bool Skin), Shader> LitShaders = new();
 
-    // Light that went in near the terminator comes out a little past it, reddened. Kept faint: at full strength it drew a
-    // red-orange band down every cheek turned from the light.
+    // Skin's light scattered under it (the stage's transparent viewport has no screen-space SSS): each channel wraps past the
+    // terminator by how far that colour travels in skin, red furthest, so shadow edges and mid-tones go soft and rosy instead
+    // of grey (DS3's skin read as beige clay: cheek r/g 1.39 against 1.49-1.68 in the games' own frames). Plus the old faint
+    // band of reddened light just past the terminator. A Hollow's dried skin scatters less.
     const string SkinScatter = """
+                vec3 wr = sss_wrap.rgb * (1.0 - 0.7 * hollow);
+                diffuse = clamp((vec3(ndl) + wr) / (1.0 + wr), 0.0, 1.0);
                 float w = clamp((ndl + wrap) / (1.0 + wrap), 0.0, 1.0);
                 float s = max(w - d, 0.0);
-                diffuse += scatter.rgb * s * (1.0 - s) * 1.2 * (1.0 - 0.7 * hollow);
+                diffuse += scatter.rgb * s * (1.0 - s) * 0.6 * (1.0 - 0.7 * hollow);
+        """;
+
+    // Skin's second, tighter specular lobe (the oily top layer): a soft sheen on cheeks, forehead and shoulders, low and narrow.
+    const string SkinSheen = """
+                    float rs = 0.09;
+                    float dens = ndh * ndh * (rs - 1.0) + 1.0;
+                    float Ds = rs / (PI * dens * dens);
+                    float ks = 0.15;
+                    float viss = 0.25 / ((ndv * (1.0 - ks) + ks) * (d * (1.0 - ks) + ks));
+                    SPECULAR_LIGHT += vec3(0.028 + 0.972 * pow(1.0 - vdh, 5.0)) * skin_sheen * (1.0 - hollow) * (Ds * viss * d) * ATTENUATION * LIGHT_COLOR;
         """;
 
     /// <summary>The shared lit shader for opaque or cut-out parts, with or without skin scattering.</summary>
@@ -55,6 +69,9 @@ public sealed partial class PartMeshes
             // Skin: the colour light picks up under the skin, and how far it wraps past the terminator.
             uniform vec4 scatter : source_color = vec4(0.80, 0.42, 0.32, 1.0);
             uniform float wrap = 0.35;
+            // How far each colour of light wraps past the terminator in skin (red travels furthest), and the sheen lobe's strength.
+            uniform vec3 sss_wrap = vec3(0.42, 0.16, 0.10);
+            uniform float skin_sheen = 0.35;
             // A Hollow's skin (0 living .. 1 fully hollow) and its dried tone.
             uniform float hollow = 0.0;
             uniform vec4 hollow_tone : source_color = vec4(0.42, 0.37, 0.32, 1.0);
@@ -117,6 +134,7 @@ public sealed partial class PartMeshes
                     // otherwise caught a white streak of rim light down the cheek and temple.
                     vec3 F = f0 + (max(vec3(1.0 - ROUGHNESS), f0) - f0) * pow(1.0 - vdh, 5.0);
                     SPECULAR_LIGHT += F * (D * vis * d) * ATTENUATION * LIGHT_COLOR;
+                    {{(skin ? SkinSheen : "")}}
                 }
             }
             """;
