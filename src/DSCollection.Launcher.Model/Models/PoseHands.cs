@@ -53,7 +53,13 @@ public static class PoseHands
             var arm = Below(skeleton, upper);
             foreach (var helper in new[] { side + "_UpArmTwist", side + "_UpArmTwist1", side + "UpArmTwist", side + "_Shoulder" })
                 if (skeleton.World.ContainsKey(helper) && !arm.Contains(helper) && skeleton.Parent.GetValueOrDefault(helper) != upper) arm.UnionWith(Below(skeleton, helper));
+            // The shoulder and elbow helpers (DS2's L_Shoulder, L_Elbow; DS3's too) skin the deltoid and the elbow between two
+            // bones: they take half the turn. Left out of the arm's turn, the deltoid stayed out while the arm came in (a boxy,
+            // square shoulder on DS2's body); turned fully, the shoulder would fold.
+            var shoulderHelper = skeleton.World.ContainsKey(side + "_Shoulder") ? side + "_Shoulder" : null;
+            var elbowHelper = skeleton.World.ContainsKey(side + "_Elbow") ? side + "_Elbow" : null;
             arm.Remove(side + "_Shoulder");
+            if (elbowHelper != null) arm.Remove(elbowHelper);
             var lower = Below(skeleton, fore);
             foreach (var helper in new[] { side + "_ForeTwist", side + "_ForeArmTwist", side + "_ForeArmTwist1" })
                 if (skeleton.World.ContainsKey(helper)) lower.UnionWith(Below(skeleton, helper));
@@ -63,12 +69,21 @@ public static class PoseHands
             var dir = At(hand) - shoulder;
             var axis = Vector3.Cross(dir, down);
             if (axis.LengthSquared() > 1e-10f && Lower != 0)
-                Turn(deltas, arm, shoulder, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), MathF.Min(Lower * MathF.PI / 180f, Angle(dir, down))));
+            {
+                float angle = MathF.Min(Lower * MathF.PI / 180f, Angle(dir, down));
+                var turn = Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), angle);
+                Turn(deltas, arm, shoulder, turn);
+                if (shoulderHelper != null) Turn(deltas, [shoulderHelper], shoulder, Quaternion.CreateFromAxisAngle(Vector3.Normalize(axis), angle / 2));
+                if (elbowHelper != null) Turn(deltas, [elbowHelper], shoulder, turn);
+            }
             var elbow = At(fore);
             var forearm = At(hand) - elbow;
             var bendAxis = Vector3.Cross(forearm, forward);
             if (bendAxis.LengthSquared() > 1e-10f && Bend != 0)
+            {
                 Turn(deltas, lower, elbow, Quaternion.CreateFromAxisAngle(Vector3.Normalize(bendAxis), Bend * MathF.PI / 180f));
+                if (elbowHelper != null) Turn(deltas, [elbowHelper], elbow, Quaternion.CreateFromAxisAngle(Vector3.Normalize(bendAxis), Bend * MathF.PI / 360f));
+            }
         }
     }
 

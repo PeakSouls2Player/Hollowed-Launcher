@@ -43,6 +43,9 @@ public sealed partial class PartMeshes
             uniform sampler2D gloss_tex : hint_default_white, filter_linear_mipmap_anisotropic;
             uniform bool has_gloss = false;
             uniform float gloss_default = 0.35;
+            // Which channel of the gloss map is gloss: 0 red (DS3's _s), 1 green (DS2's _s: specular in red, gloss in green).
+            uniform int gloss_channel = 0;
+            uniform float gloss_scale = 1.0;
             uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic;
             uniform bool has_normal = false;
             // A second normal map on UV2, taking over by the vertex alpha (DSR's FaceGen head: FaceGen's on the face, the atlas's beyond).
@@ -80,7 +83,8 @@ public sealed partial class PartMeshes
                 vec3 rs = has_refl ? texture(refl_tex, UV).rgb : vec3(0.0);
                 if (refl_channel == 1) { rs = vec3(dot(rs, vec3(0.2126, 0.7152, 0.0722))); } else if (refl_channel == 2) { rs = vec3(rs.r); }
                 f0 = has_refl ? rs * refl_gain : f0_default;
-                float g = has_gloss ? texture(gloss_tex, UV).r : gloss_default;
+                vec4 gs = texture(gloss_tex, UV);
+                float g = has_gloss ? (gloss_channel == 1 ? gs.g : gs.r) * gloss_scale : gloss_default;
                 if (hollow > 0.0) { g *= 1.0 - 0.6 * hollow; f0 *= 1.0 - 0.5 * hollow; }
                 ROUGHNESS = clamp(1.0 - g, 0.08, 1.0);
                 // Godot's ambient light reads these: a plain dielectric of the same strength (F0 = 0.16 * SPECULAR^2).

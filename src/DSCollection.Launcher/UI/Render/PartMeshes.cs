@@ -139,6 +139,14 @@ public sealed partial class PartMeshes
                && !name.Contains("Fire", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>DS2's own gear materials (P[Ibl][DSB], P[Cloth][Ibl]_Alp_1bit, W[Ibl][DSB]): not DS3's [ARSN] ports, not skin, hair or eyes.</summary>
+    static bool IsDs2Gear(string mtd)
+    {
+        string name = mtd[(mtd.LastIndexOfAny(['\\', '/']) + 1)..];
+        return (name.StartsWith("P[", StringComparison.OrdinalIgnoreCase) || name.StartsWith("W[", StringComparison.OrdinalIgnoreCase))
+               && !name.Contains("ARSN", StringComparison.OrdinalIgnoreCase) && !name.Contains("Fire", StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>How glossy a DS1 gear material is where its map gives no gloss: metal polished, leather a soft sheen, cloth matte.</summary>
     static float Ds1Gloss(string mtd) =>
         mtd.Contains("Metal", StringComparison.OrdinalIgnoreCase) ? 0.55f
@@ -313,7 +321,9 @@ public sealed partial class PartMeshes
             : hair && ownColor is { } hc ? Calibrated(DarkHairNeutral(hc), Grey(HairGrey)) : eye && ownColor is { } oc ? Tint(oc) : Colors.White;
         // DS3's eyes (ChrCustom_Eye): the albedo's alpha is the iris mask (about 5% of the texture), not a cut-out.
         // Cut at 0.5 it removed nearly the whole eyeball, so characters showed empty sockets.
-        if (eye && (custom || mtd.Contains("Ps_Eye[", StringComparison.OrdinalIgnoreCase)) && info?.Albedo is string eyeAlbedo
+        // DS2's own eyes (fg_3001: Human[Eye]) keep the iris in the albedo's alpha too; drawn half-tinted they read dark grey.
+        if (eye && (custom || mtd.Contains("Ps_Eye[", StringComparison.OrdinalIgnoreCase) || model.Name.StartsWith("FG_3", StringComparison.OrdinalIgnoreCase))
+            && info?.Albedo is string eyeAlbedo
             && Texture(model, eyeAlbedo, normalMap: false, keepAlpha: true) is { } eyeTex)
             return Tagged(EyeMaterial(eyeTex, custom ? tint : Tint(ownColor ?? eyeColor ?? new Rgb(70, 70, 70))), "eye");
         var albedo = info?.Albedo is string a ? Texture(model, a, normalMap: false, keepAlpha: cutout || veil) : null;
@@ -403,6 +413,21 @@ public sealed partial class PartMeshes
         // DS1's own gear (DSR's P_DullLeather[DSB], P_Leather[DSB], P_Metal[DSB]...): its _s map is a specular level with
         // no gloss in it, and how glossy a surface is comes from its material family. As a metallic map (metallic 0.85,
         // roughness 0.45) Plato's cloth Thief Mask shone like wet polished leather, white streaks down the folds.
+        // DS2's own gear (P[Ibl][DSB], P[Cloth][Ibl], W[Ibl][DSB]): its _s map keeps the specular level in red and gloss in
+        // green. Taken as a metallic map, MIKE's DS2 robe and hat shone like satin and chrome.
+        if (!skin && !hair && !eye && !veil && albedo != null && info?.Emissive == null && IsDs2Gear(mtd))
+        {
+            var spec2 = info?.Reflectance is string s2 ? Texture(model, s2, normalMap: false) : null;
+            var lit2 = LitMaterial(mat, spec2, spec2, skin: false, ds2Specular: true, glossDefault: Ds1Gloss(mtd));
+            if (spec2 != null)
+            {
+                lit2.SetShaderParameter("refl_channel", 2);
+                lit2.SetShaderParameter("gloss_channel", 1);
+                // Cloth rougher than its map says (the game's cloth shader scatters its sheen); leather and metal as mapped.
+                lit2.SetShaderParameter("gloss_scale", mtd.Contains("Cloth", StringComparison.OrdinalIgnoreCase) ? 0.5f : 0.8f);
+            }
+            return lit2;
+        }
         if (!skin && !hair && !eye && !veil && albedo != null && info?.Emissive == null && IsDs1Gear(mtd))
         {
             var spec = info?.Reflectance is string s1 ? Texture(model, s1, normalMap: false) : null;

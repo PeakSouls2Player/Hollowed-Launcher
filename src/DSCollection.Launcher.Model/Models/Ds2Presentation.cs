@@ -173,12 +173,13 @@ public sealed class Ds2CharacterAssembler
             Add(slot.ToString(), part, Matrix4x4.Identity);
         }
 
-        // A player's own head (DS2's FaceGen face, hair, brows, eyes, beard), drawn as the stock face is under a helmet.
+        // A player's own head (DS2's FaceGen face, hair, brows, eyes, beard). Under a helmet DS2 keeps the head's skin and hides
+        // the hair: hiding whole skin meshes the helmet mostly covers took the back of the head with it (a hole at MIKE's nape
+        // under his hat, the hairline stubble hanging in the air).
         if (playerHead != null && FaceGen?.For(playerHead) is { Count: > 0 } own)
         {
-            var cover = helm != null ? new HelmCover(helm) : null;
             foreach (var p in own)
-                Add("Face", p, Matrix4x4.Identity, m => cover == null || !IsHair(p, m) && !cover.Covers(HelmCover.Sample(m).ToList()));
+                Add("Face", p, Matrix4x4.Identity, m => helm == null || !IsHair(p, m));
         }
         // An NPC's own face, else the stock one (a woman's for a woman).
         else if (((faceId is int npc ? Gendered("face", "fc", npc) : null)
