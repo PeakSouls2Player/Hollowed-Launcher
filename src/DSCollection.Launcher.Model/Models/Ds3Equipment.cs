@@ -353,11 +353,14 @@ public sealed class Ds3CharacterAssembler
     {
         if (_skeleton.Value is not { } skeleton) return new Dictionary<string, Matrix4x4>();
         var solved = pose.ForHands(rightHolds, leftHolds).Solve(skeleton);
-        if (pose.Name != Pose.Ds3Idle.Name || pose.HidesWeapons) return solved;
+        if (!IsStandingIdle(pose)) return solved;
         var relaxed = new Dictionary<string, Matrix4x4>(solved);
         PoseHands.Relax(relaxed, skeleton, !rightHolds, !leftHolds);
         return relaxed;
     }
+
+    /// <summary>DS3's standing idle, on DS3's skeleton or carried over to DS2's or DSR's (Ds3IdleOnDs2 ...): the pose an empty arm relaxes in.</summary>
+    public static bool IsStandingIdle(Pose pose) => pose.Name.StartsWith(Pose.Ds3Idle.Name, StringComparison.Ordinal) && !pose.HidesWeapons;
 
     /// <summary>Whether a weapon row will be drawn in a hand (it has a model and its part file is there).</summary>
     public bool Holds(int? weapon) => weapon is int w && _table.WeaponModel(w) is int model && LoadPart($"WP_A_{model:D4}") != null;

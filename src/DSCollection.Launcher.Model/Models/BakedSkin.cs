@@ -18,6 +18,8 @@ public static class BakedSkin
     /// inside its armour count too. On DSR's own body they stay as they are, matching that body.</param>
     public static bool IsAlbedo(string albedo, bool onDs3Body = false) =>
         onDs3Body && DsrBody.Contains(albedo)
+        // DS2's FaceGen face colour (Ds2FaceGen): drawn in the same skin as DS2's body.
+        || albedo.StartsWith("fg_", StringComparison.OrdinalIgnoreCase) && albedo.EndsWith("_gen_d", StringComparison.OrdinalIgnoreCase)
         || albedo.StartsWith("bd_1001_", StringComparison.OrdinalIgnoreCase)
         || albedo.EndsWith("_bd_m_body_a", StringComparison.OrdinalIgnoreCase) || albedo.EndsWith("_bd_m_body_m_a", StringComparison.OrdinalIgnoreCase)
         || albedo.EndsWith("_bd_f_body_a", StringComparison.OrdinalIgnoreCase) || albedo.EndsWith("_bd_f_body_f_a", StringComparison.OrdinalIgnoreCase);
