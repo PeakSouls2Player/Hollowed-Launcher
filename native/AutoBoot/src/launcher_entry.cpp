@@ -413,7 +413,7 @@ const Config& Settings(GameId game) {
     c.latch = IniString((key + L"_latch").c_str(), ds2 ? "1" : "0") == "1";
     c.travelSlots = IniString((key + L"_travel_slots").c_str(), "");
     c.travelLatch = IniString((key + L"_travel_latch").c_str(), "0") == "1";
-    c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "120").c_str(), nullptr, 10));
+    c.holdMs = static_cast<DWORD>(strtoul(IniString(L"hold_ms", "250").c_str(), nullptr, 10));
     if (c.holdMs < 50) c.holdMs = 250;
     // Where the plate goes: each game's own place next to its menu (entry_plate.h) unless x / y say otherwise.
     c.x = static_cast<float>(atof(IniString(L"x", "-1").c_str()));

@@ -2557,6 +2557,10 @@ static DWORD WINAPI TravelTabsSelfTest(LPVOID) {
     const char* own = g_game == GameId::Dsr ? "dsr" : g_game == GameId::Ds2 ? "ds2" : "ds3";
     bool opened = false;
     if (g_game == GameId::Ds3) {
+        // A box the save left up at arrival (travel1, 2026-11-16: an item's text over the world) would cover the menu:
+        // B on the fake pad closes it (in the world, B only rolls).
+        GamePadPress(0x2000, 250);
+        Sleep(900);
         g_pendingTravelMenu = true;
         opened = WaitUntil([] { return entry::TravelMenuOpen(); }, 6000);
     } else if (g_game == GameId::Dsr) {
