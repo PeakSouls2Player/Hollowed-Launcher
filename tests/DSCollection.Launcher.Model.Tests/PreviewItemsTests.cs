@@ -251,4 +251,21 @@ public class PreviewItemsRealFilesTests
         var down = Vector3.TransformNormal(-Vector3.UnitY, staff.Transform);
         Assert.True(down.Y < -0.3f, $"staff tip direction {down}");
     }
+
+    [Fact]
+    public void The_black_witch_hat_has_no_ds2_veil()
+    {
+        if (Files() is not var (data, reg)) return;
+        var assembler = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg));
+        var model = assembler.LoadPart("HD_M_8250");
+        Assert.NotNull(model);
+        // Its DS2 leftovers: materials with DS2's shaders (N:\FRPG2\...), which DS3's allmaterialbnd does not have.
+        string[] ds2Mtds = ["P[Cloth][Ibl]_Alp_1bit.mtd", "P[Ibl][DSB].mtd"];
+        var ds2 = Enumerable.Range(0, model.Meshes.Count)
+            .Where(i => ds2Mtds.Contains(model.Materials[model.Meshes[i].Material].MtdFile, StringComparer.OrdinalIgnoreCase)).ToList();
+        Assert.NotEmpty(ds2);
+        Assert.True(ds2.Count < model.Meshes.Count, "the hat itself stays");
+        var hat = assembler.Assemble(82500000, null, null, null, null, null).Parts.Single(p => p.Role == "Head");
+        Assert.Equal(Enumerable.Range(0, model.Meshes.Count).Except(ds2), hat.VisibleMeshes);
+    }
 }
