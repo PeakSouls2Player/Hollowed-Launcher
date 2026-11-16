@@ -21,6 +21,15 @@ public sealed record Appearance(int Face, int Hair, int EyeL, int EyeR, int Brow
         new Rgb(0x91, 0x82, 0x78), new Rgb(0x32, 0x32, 0x32), new Rgb(0x46, 0x46, 0x46), new Rgb(0x46, 0x46, 0x46),
         new Rgb(0x32, 0x32, 0x32), new Rgb(0x32, 0x32, 0x32));
 
+    /// <summary>
+    /// DS2's own skin on DS3's skin scale: the colour a DS2 face's FaceGen skin coefficients turn (<see cref="FaceGenSkin.Skin"/>).
+    /// DS2's bare-body albedo (bd_1001_m_1_d, as Bonfire's DS2 ports carry it) averages (0.427, 0.203, 0.121) in linear
+    /// light, a warm tan; DS3 draws its grey skin at the save's colour times 0.85 in linear light (PartMeshes.Calibrated),
+    /// so this is the save colour that draws DS2's skin. With DS3's default (<see cref="Default"/>'s 145, 130, 120) as the
+    /// neutral, DS2 characters came out a pale grey (MIKE and ACHILLES: 143, 135, 131), nothing like the game.
+    /// </summary>
+    public static Rgb Ds2Skin { get; } = new(187, 134, 105);
+
     /// <summary>A woman: the female bare body (FC_F_0000) and her armor's _F_ parts, and no beard.</summary>
     public bool Female { get; init; }
 

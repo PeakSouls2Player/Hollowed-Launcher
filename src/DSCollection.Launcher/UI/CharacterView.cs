@@ -401,6 +401,12 @@ public partial class CharacterView : SubViewportContainer
         // DSC_BARE_HEAD=1 (screenshot runs checking faces): the helmet off here too, as on the Inventory page.
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_BARE_HEAD") == "1")
             draft.Unequip(new DSCollection.Launcher.Model.Inventory.EquipSlot(DSCollection.Launcher.Model.Inventory.SlotKind.Head, 0));
+        // DSC_BARE_ALL=1 (screenshot runs checking skin, arms and hands): nothing worn or held.
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_BARE_ALL") == "1")
+            foreach (var kind in new[] { DSCollection.Launcher.Model.Inventory.SlotKind.Head, DSCollection.Launcher.Model.Inventory.SlotKind.Chest,
+                         DSCollection.Launcher.Model.Inventory.SlotKind.Hands, DSCollection.Launcher.Model.Inventory.SlotKind.Legs,
+                         DSCollection.Launcher.Model.Inventory.SlotKind.RightHand, DSCollection.Launcher.Model.Inventory.SlotKind.LeftHand })
+                for (int i = 0; i < 3; i++) draft.Unequip(new DSCollection.Launcher.Model.Inventory.EquipSlot(kind, i));
         ShowLoadout(draft);
     }
 
@@ -784,6 +790,19 @@ public partial class CharacterView : SubViewportContainer
         _lookY = _bonfire != null ? _bonfire.Framing.Look : 1.0f;
         if (_targetDistance < 2f) _targetDistance = DefaultDistance;
         if (_bonfire == null) { _homeDistance = DefaultDistance; _homeHeight = 1.05f; _homeLook = 1.0f; }
+        // DSC_DUMP_PARTS=1 (screenshot runs checking the body): every part, its meshes' materials and textures, on stdout.
+        if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_DUMP_PARTS") == "1")
+        {
+            GD.Print($"[parts] {Name}: {character.Parts.Count} parts; skin {character.Look?.Skin}; face map {character.Look?.FaceMap?.Length ?? 0}; notes: {string.Join(" | ", character.Notes)}");
+            foreach (var part in character.Parts)
+                foreach (int i in part.VisibleMeshes)
+                {
+                    var pm = part.Model.Meshes[i];
+                    var mat = pm.Material < part.Model.Materials.Count ? part.Model.Materials[pm.Material] : null;
+                    GD.Print($"[parts]   {part.Role} {part.Model.Name} mesh {i} group {pm.MaskGroup} mat '{mat?.Name}' mtd '{mat?.Mtd}' albedo '{mat?.Albedo}' "
+                        + $"(found {(mat?.Albedo is { } a && part.Model.Textures.ContainsKey(a))}) normal '{mat?.Normal}'");
+                }
+        }
         foreach (var part in character.Parts)
         {
             if (Meshes.Build(part.Model, part.Meshes, character.Look) is not { } mesh) continue;
@@ -802,6 +821,9 @@ public partial class CharacterView : SubViewportContainer
                 _distance = _targetDistance = d;
             if (float.TryParse(System.Environment.GetEnvironmentVariable("DSC_STAGE_YAW"), System.Globalization.NumberStyles.Float, inv, out float yaw))
                 FaceYaw(Mathf.DegToRad(yaw));
+            // DSC_STAGE_LOOKY (metres): look at that height instead of the head (1.0 is about the hands at rest).
+            if (float.TryParse(System.Environment.GetEnvironmentVariable("DSC_STAGE_LOOKY"), System.Globalization.NumberStyles.Float, inv, out float lookY) && lookY > 0)
+                _lookY = _height = lookY;
         }
         FadeIn();
         // A showcase stage has its own hint at the top; the caption under the model would say it twice.

@@ -92,6 +92,22 @@ public class Ds3AssemblyTests
     }
 
     [Fact]
+    public void Empty_hands_keep_the_clips_own_hand()
+    {
+        if (Files() is not var (data, reg)) return;
+        var skeleton = new Ds3CharacterAssembler([data], new Ds3ModelTable(reg)).Skeleton!;
+        var idle = Pose.Ds3Idle;
+        var empty = idle.ForHands(rightHolds: false, leftHolds: false).Solve(skeleton);
+        var held = idle.Solve(skeleton);
+        static float Diff(System.Numerics.Matrix4x4 a, System.Numerics.Matrix4x4 b) =>
+            new[] { a.M11 - b.M11, a.M12 - b.M12, a.M13 - b.M13, a.M21 - b.M21, a.M22 - b.M22, a.M23 - b.M23, a.M31 - b.M31, a.M32 - b.M32, a.M33 - b.M33 }.Max(MathF.Abs);
+        // An empty hand is where the clip put it; a hand that holds something is turned to its grip, as before.
+        Assert.True(Diff(empty["R_Hand"], idle.Placed["R_Hand"]) < 1e-4f, "empty right hand turned");
+        Assert.True(Diff(held["R_Hand"], idle.Placed["R_Hand"]) > 0.05f, "held right hand not turned to the grip");
+        Assert.True(Diff(idle.ForHands(true, false).Solve(skeleton)["R_Hand"], held["R_Hand"]) < 1e-4f, "held hand changed");
+    }
+
+    [Fact]
     public void Weapons_are_held_blade_down_and_forward()
     {
         if (Files() is not var (data, reg)) return;
@@ -131,6 +147,21 @@ public class Ds3AssemblyTests
         var posed = System.Numerics.Vector3.Transform(hand, idle.Placed["R_Hand"]);
         Assert.InRange(posed.Y, 0.8f, 0.95f);
         Assert.InRange(posed.X, 0.25f, 0.45f);
+    }
+
+    [Fact]
+    public void Only_empty_hands_lose_their_grip()
+    {
+        var idle = Pose.Ds3Idle;
+        Assert.Same(idle, idle.ForHands(true, true));
+        var right = idle.ForHands(rightHolds: false, leftHolds: true);
+        Assert.False(right.Grips.ContainsKey("R_Weapon"));
+        Assert.Equal(idle.Grips["L_Weapon"], right.Grips["L_Weapon"]);
+        Assert.Same(idle.Placed, right.Placed);
+        // Weapons put down (the bonfire sit): both hands are empty whatever is equipped.
+        Assert.Empty(Pose.BonfireSit.ForHands(true, true).Grips);
+        // A pose that does not turn hands to grips (the hand-made rest) is left as it is.
+        Assert.Same(Pose.Rest, Pose.Rest.ForHands(false, false));
     }
 
     [Fact]

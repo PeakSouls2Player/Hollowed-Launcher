@@ -107,9 +107,9 @@ public sealed class FittedCharacterAssembler
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose pose,
         Appearance? look = null)
     {
-        // The hands closed around what they hold (a staff in the left hand is not gripped like a shield).
+        // The hands closed around what they hold (a staff in the left hand is not gripped like a shield); an empty hand keeps the idle hand.
         pose = _home.Holding(pose, rightWeapon, leftWeapon);
-        var deltas = pose.Solve(_skeleton);
+        var deltas = pose.ForHands(_home.Holds(rightWeapon), _home.Holds(leftWeapon)).Solve(_skeleton);
         var ds3 = _home.Skeleton;
         if (ds3 == null) return new AssembledCharacter([], ["DS3 skeleton (chr\\c0000.chrbnd.dcx) not found"], look);
         var fit = BodyFit.Deltas(ds3, _skeleton, deltas);
