@@ -47,6 +47,19 @@ public partial class PromptBar : PanelContainer
         Refresh();
     }
 
+    ColorRect? _dim;
+
+    /// <summary>A modal covers the page above the strip: the strip dims with it (the scene shows through the strip on Home).</summary>
+    public void Dim(bool on)
+    {
+        if (_dim == null)
+        {
+            _dim = new ColorRect { Color = new Color(0.02f, 0.016f, 0.012f, 0), MouseFilter = MouseFilterEnum.Ignore };
+            AddChild(_dim);
+        }
+        CreateTween().TweenProperty(_dim, "color:a", on ? 0.86f : 0f, Accessibility.Seconds(0.18f));
+    }
+
     public void Refresh()
     {
         if (_row == null) return;
