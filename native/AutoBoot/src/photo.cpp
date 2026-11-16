@@ -3,6 +3,7 @@
 #include <d3dcompiler.h>
 #include <objbase.h>
 #include <shlobj.h>
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -20,6 +21,7 @@
 #include "imgui_impl_dx11.h"
 #include "input.h"
 #include "log.h"
+#include "memory.h"
 #include "minimap.h"
 #include "selftest.h"
 
@@ -34,6 +36,10 @@ struct Settings {
     bool selfTest = false;  // [photo] self_test=1: once in the world, photo mode by itself, a shot per filter, no input sent
     int selfTestDelayMs = 8000;  // [photo] self_test_delay_ms: from the world to the first shot (the area name fades by ~12 s)
     std::wstring poses;          // [photo] self_test_poses: "" = the filter test; "bonfire" or a list = free camera poses
+    bool hidePlayer = false;     // [photo] hide_player: DS2 self-test poses without the character (see FindLifts)
+    bool hideProbe = false;      // [photo] hide_player_probe
+    std::wstring hideChain;      // [photo] hide_player_chain
+    float hideLift = 25.0f;       // [photo] hide_player_lift, metres
     bool hideHud = true;    // [photo] hide_hud: the game's own HUD fades out while photo mode is on (gamehud.h)
     UINT hotkey = VK_F9;
     std::wstring dir;  // the gallery root; one folder per game under it
@@ -77,6 +83,10 @@ void LoadSettings(GameId game) {
     g_settings.hideHud = GetPrivateProfileIntW(L"photo", L"hide_hud", 1, ini.c_str()) != 0;
     g_settings.selfTestDelayMs = GetPrivateProfileIntW(L"photo", L"self_test_delay_ms", 8000, ini.c_str());
     g_settings.poses = IniW(L"self_test_poses", L"");
+    g_settings.hidePlayer = GetPrivateProfileIntW(L"photo", L"hide_player", 0, ini.c_str()) != 0;
+    g_settings.hideProbe = GetPrivateProfileIntW(L"photo", L"hide_player_probe", 0, ini.c_str()) != 0;
+    g_settings.hideLift = static_cast<float>(_wtof(IniW(L"hide_player_lift", L"25").c_str()));
+    g_settings.hideChain = IniW(L"hide_player_chain", L"0xF8,0xF0,0x20; 0xF8,0xF0,0x40");
     if (g_settings.dir.empty()) g_settings.dir = DefaultDir();
     std::string dir(g_settings.dir.begin(), g_settings.dir.end());
     Log("photo: %s, hotkey vk 0x%X, gallery %s", g_settings.enabled ? "on" : "off", g_settings.hotkey, dir.c_str());
@@ -294,6 +304,169 @@ static bool g_posesAbs = false;
 static float g_origin[3] = {}, g_fwd[3] = {}, g_right[3] = {};
 static int g_poseStep = -1;  // -1 not started, 99 done
 
+// ---------------------------------------------------------------------------------------------
+// The character out of the picture ([photo] hide_player = 1, DS2 self-test only). For each free camera pose's shot the
+// character's physics position is held hide_player_lift m (25) straight up (written every frame) and put back after it;
+// the "Rest at bonfire" prompt goes with it. The poses are placed from the position read before, so they still frame
+// the bonfire's place. hide_player_chain lists what is written ("0xF8,0xF0,0x20; 0x90": [[player+0xF8]+0xF0]+0x20,
+// player+0x90); a float3 that does not hold the position now is skipped. The game rewrites PlayerCtrl+0x90 every frame
+// from the physics pair, so only that pair moves the model (docs/research/photo-freecam.md F23). The drops can kill the
+// character (Far Fire), so this is for runs on copied saves. hide_player_probe = 1 logs every float3 in, one and two
+// pointers away from the player object that matches its position and shoots pose 1 with nothing lifted, poses 2..4
+// with the matches 0, 1 and 2 pointers away, the rest with all of them, logging which ones the game wrote back.
+static std::atomic<uintptr_t> g_player{0};
+struct Lift { uintptr_t at; float pos[3]; int level; std::string where; };
+static std::vector<Lift> g_lifts;
+static int g_liftGroup = -1;  // -1 nothing held; 0..2 pointers away from the player object; 9 all
+// 8 m still showed the character in the front pose; 25 m is out of every pose's frame.
+
+void SetPlayer(uintptr_t player) { g_player = player; }
+
+static bool HideOn() { return g_settings.hidePlayer && g_game == GameId::Ds2; }
+
+static bool WriteF3(uintptr_t at, const float v[3]) {
+    SIZE_T n = 0;
+    return WriteProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(at), v, 12, &n) && n == 12;
+}
+
+static bool Close3(const float a[3], const float b[3]) {
+    return std::fabs(a[0] - b[0]) < 0.05f && std::fabs(a[1] - b[1]) < 0.05f && std::fabs(a[2] - b[2]) < 0.05f;
+}
+
+static void ScanForPos(uintptr_t base, size_t size, const float p[3], int level, const std::string& where) {
+    std::vector<uint8_t> buf(size);
+    if (!SafeRead(reinterpret_cast<void*>(base), buf.data(), size)) return;
+    for (size_t off = 0; off + 12 <= size; off += 4) {
+        float v[3];
+        std::memcpy(v, buf.data() + off, 12);
+        if (!Close3(v, p)) continue;
+        bool seen = false;
+        for (const auto& l : g_lifts) seen = seen || l.at == base + off;
+        if (seen) continue;
+        char name[96];
+        snprintf(name, sizeof(name), "%s+0x%zX", where.c_str(), off);
+        g_lifts.push_back({base + off, {v[0], v[1], v[2]}, level, name});
+    }
+}
+
+// "0xF8,0xF0,0x20; 0x90" -> {{0xF8,0xF0,0x20},{0x90}}: [[player+0xF8]+0xF0]+0x20, player+0x90.
+static std::vector<std::vector<intptr_t>> ParseChains(const std::wstring& text) {
+    std::vector<std::vector<intptr_t>> out;
+    std::string s(text.begin(), text.end());
+    size_t at = 0;
+    while (at <= s.size()) {
+        size_t end = s.find(';', at);
+        std::string one = s.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        std::vector<intptr_t> chain;
+        size_t p = 0;
+        while (p < one.size()) {
+            size_t comma = one.find(',', p);
+            std::string part = one.substr(p, comma == std::string::npos ? std::string::npos : comma - p);
+            unsigned long long v = 0;
+            if (sscanf_s(part.c_str(), " %llx", &v) == 1) chain.push_back(static_cast<intptr_t>(v));
+            if (comma == std::string::npos) break;
+            p = comma + 1;
+        }
+        if (!chain.empty()) out.push_back(chain);
+        if (end == std::string::npos) break;
+        at = end + 1;
+    }
+    return out;
+}
+// Before the poses: what to lift. Returns false when nothing was found (the poses are shot with the character).
+static bool FindLifts() {
+    g_lifts.clear();
+    uintptr_t player = g_player.load();
+    float p[3];
+    if (!player || !SafeRead(reinterpret_cast<void*>(player + 0x90), p, 12)) {
+        Log("photo: hide player: no player object (0x%llx)", static_cast<unsigned long long>(player));
+        return false;
+    }
+    if (g_settings.hideProbe) {
+        ScanForPos(player, 0x1000, p, 0, "player");
+        for (size_t off = 0; off < 0x800; off += 8) {
+            uintptr_t q = 0;
+            if (!ReadPtr(player + off, q) || q < 0x10000 || q > 0x7FFFFFFFFFFFull || (q & 7) || q == player) continue;
+            char where[48];
+            snprintf(where, sizeof(where), "[player+0x%zX]", off);
+            ScanForPos(q, 0x600, p, 1, where);
+            // Two pointers away (the physics and model objects hang off the ones above).
+            for (size_t off2 = 0; off2 < 0x200; off2 += 8) {
+                uintptr_t r = 0;
+                if (!ReadPtr(q + off2, r) || r < 0x10000 || r > 0x7FFFFFFFFFFFull || (r & 7) || r == player || r == q) continue;
+                char where2[80];
+                snprintf(where2, sizeof(where2), "[[player+0x%zX]+0x%zX]", off, off2);
+                ScanForPos(r, 0x400, p, 2, where2);
+            }
+        }
+    } else {
+        for (const auto& chain : ParseChains(g_settings.hideChain)) {
+            uintptr_t at = player;
+            std::string where = "player";
+            bool ok = true;
+            for (size_t i = 0; i < chain.size() && ok; ++i) {
+                char hop[24];
+                snprintf(hop, sizeof(hop), "+0x%llX", static_cast<unsigned long long>(chain[i]));
+                if (i + 1 < chain.size()) {
+                    uintptr_t q = 0;
+                    ok = ReadPtr(at + chain[i], q) && q;
+                    at = q;
+                    where = "[" + where + hop + "]";
+                } else {
+                    at += chain[i];
+                    where += hop;
+                }
+            }
+            float v[3];
+            // Only a float3 that holds the character's position now is lifted (a stale chain writes nothing).
+            if (!ok || !SafeRead(reinterpret_cast<void*>(at), v, 12) || !Close3(v, p)) {
+                Log("photo: hide player: %s does not hold the position; skipped", where.c_str());
+                continue;
+            }
+            g_lifts.push_back({at, {v[0], v[1], v[2]}, static_cast<int>(chain.size()) - 1, where});
+        }
+    }    std::string list;
+    for (const auto& l : g_lifts) list += " " + l.where;
+    Log("photo: hide player: position %.2f %.2f %.2f, %d float3 to lift:%s", p[0], p[1], p[2],
+        static_cast<int>(g_lifts.size()), list.c_str());
+    return !g_lifts.empty();
+}
+
+// Groups: -1 nothing, 0..2 the matches at that many pointers from the player object, 9 all of them.
+static bool InGroup(const Lift& l, int group) { return group == 9 || l.level == group; }
+static std::vector<std::string> g_overwritten;
+
+static void HoldLift() {
+    if (g_liftGroup < 0) return;
+    for (const auto& l : g_lifts) {
+        if (!InGroup(l, g_liftGroup)) continue;
+        float up[3] = {l.pos[0], l.pos[1] + g_settings.hideLift, l.pos[2]};
+        float now[3];
+        // Probe: which lifted values the game itself put back since the last frame (it computes them from elsewhere).
+        if (g_settings.hideProbe && SafeRead(reinterpret_cast<void*>(l.at), now, 12) && std::fabs(now[1] - up[1]) > 0.1f &&
+            std::find(g_overwritten.begin(), g_overwritten.end(), l.where) == g_overwritten.end())
+            g_overwritten.push_back(l.where);
+        WriteF3(l.at, up);
+    }
+}
+
+static void SetLift(int group) {
+    if (group == g_liftGroup) return;
+    if (g_liftGroup >= 0) {
+        if (g_settings.hideProbe) {
+            std::string list;
+            for (const auto& w : g_overwritten) list += " " + w;
+            Log("photo: hide player: the game wrote back %d of them:%s", static_cast<int>(g_overwritten.size()), list.c_str());
+        }
+        for (const auto& l : g_lifts) WriteF3(l.at, l.pos);
+    }
+    g_overwritten.clear();
+    g_liftGroup = group;
+    HoldLift();
+    if (group >= 0) Log("photo: hide player: lifted %.1f m (group %d)", g_settings.hideLift, group);
+    else Log("photo: hide player: put back");
+}
+
 static void ParsePoses() {
     g_poses.clear();
     std::string text(g_settings.poses.begin(), g_settings.poses.end());
@@ -359,9 +532,14 @@ static void ToWorld(const float local[3], float out[3]) {
     out[1] += local[1];
 }
 
+static bool g_hideFound = false;
+// Lifted only around each shot: held up for 13 s DS2 counts a fall and the character dies (pilot, Far Fire).
+static ULONGLONG g_putBackAt = 0;
+
 static void PoseTest(bool inWorld) {
     ULONGLONG now = GetTickCount64();
-    if (!inWorld) { g_worldSince = 0; return; }
+    if (!inWorld) { g_worldSince = 0; g_liftGroup = -1; return; }
+    HoldLift();
     if (!g_worldSince) g_worldSince = now;
     if (g_poseStep == 99) return;
     if (g_active) g_testFrames++;
@@ -377,6 +555,10 @@ static void PoseTest(bool inWorld) {
         g_poseStep = 0;
         g_testAt = now + 1000;
         return;
+    }
+    if (g_putBackAt && now >= g_putBackAt) {
+        SetLift(-1);
+        g_putBackAt = 0;
     }
     if (now < g_testAt) return;
     if (g_poseStep == 0) {
@@ -395,6 +577,7 @@ static void PoseTest(bool inWorld) {
             return;
         }
         freecam::SetOn(true);
+        g_hideFound = HideOn() && FindLifts();
         g_poseStep = 2;
         g_testAt = now + 700;
         return;
@@ -410,6 +593,7 @@ static void PoseTest(bool inWorld) {
                 ToWorld(g_poses[k].eye, eye);
                 ToWorld(g_poses[k].target, target);
             }
+            if (g_hideFound) SetLift(g_settings.hideProbe ? (k == 0 ? -1 : k == 1 ? 0 : k == 2 ? 1 : k == 3 ? 2 : 9) : 9);
             freecam::LookAt(eye, target);
             Log("photo: self-test: pose %d (%s): eye %.2f %.2f %.2f, target %.2f %.2f %.2f", k + 1,
                 g_poses[k].name.c_str(), eye[0], eye[1], eye[2], target[0], target[1], target[2]);
@@ -421,11 +605,14 @@ static void PoseTest(bool inWorld) {
         freecam::Position(pos);
         Log("photo: self-test: shot %d (pose %d, free camera at %.2f %.2f %.2f)", k + 2, k + 1, pos[0], pos[1], pos[2]);
         g_shotCountdown = 40;  // DS3 shows the moved camera a few frames late (photo-freecam.md F22)
+        if (g_hideFound) g_putBackAt = now + 1100;  // the shot is saved ~0.7 s after this
         g_poseStep++;
-        g_testAt = now + 1500;
+        // On the ground 1.5 s before the next lift: with 0.4 s DS2 kept counting a fall and killed the character (Far Fire).
+        g_testAt = now + (g_hideFound ? 2600 : 1500);
         return;
     }
     if (g_poseStep == 2 + 2 * n) {
+        SetLift(-1);
         freecam::SetOn(false);
         g_poseStep++;
         g_testAt = now + 1200;
