@@ -260,8 +260,11 @@ public static class MenuStyle
         // Top bar tabs and Home's worlds: the glow under the one in focus (the pressed tab keeps its gold text).
         foreach (var type in new[] { "NavButton", "WorldButton" })
         {
-            t.SetStylebox("focus", type, Glow(0.85f, 4));
-            t.SetStylebox("hover", type, Glow(0.55f, 4));
+            // These buttons rest on an empty stylebox (no padding), so the glow must not bring padding of its own: with
+            // Glow's content margins a hovered tab had 20 px less room for its text and lost letters ("JOURNE",
+            // "SETTIN"). The glow reaches past the button instead, the same amount.
+            t.SetStylebox("focus", type, Spread(Glow(0.85f, 4)));
+            t.SetStylebox("hover", type, Spread(Glow(0.55f, 4)));
         }
 
         // The call to action: a framed plate that lights from within.
@@ -277,6 +280,15 @@ public static class MenuStyle
         t.SetFont("font", "SectionTitle", LauncherTheme.DisplayWide);
         t.SetFontSize("font_size", "SectionTitle", 13);
         t.SetColor("font_color", "SectionTitle", LauncherTheme.Accent.Lightened(0.1f));
+    }
+
+    /// <summary>The stylebox without padding: its side padding becomes overhang past the control, so it takes no room from the text.</summary>
+    static StyleBoxTexture Spread(StyleBoxTexture sb)
+    {
+        sb.ExpandMarginLeft = sb.ContentMarginLeft;
+        sb.ExpandMarginRight = sb.ContentMarginRight;
+        sb.SetContentMarginAll(0);
+        return sb;
     }
 
     static StyleBox Margins(StyleBox sb, float h, float v)
