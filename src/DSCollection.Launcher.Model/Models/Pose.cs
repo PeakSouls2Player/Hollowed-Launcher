@@ -183,14 +183,40 @@ public sealed class Pose
     /// Bonfire's ports of DS2's shields (wp_a_5600 to wp_a_5699) and DS2's own shields are modelled with the forearm along
     /// -Y, where DS3's and DS1's run along +X (their kite shields stand tall on Y; asymmetric ones reach further to -Y,
     /// DS3's to +X). This model-space turn (a quarter round about Z: -Y onto +X) puts them in DS3's frame before the grip.
-    /// Greatshields are left alone: DS2's, like everyone's, stand along X.
+    /// Greatshields have a frame of their own (<see cref="Ds2GreatshieldToDs3"/>).
     /// </summary>
     public static Matrix4x4 Ds2ShieldToDs3 { get; } = new(0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1);
 
-    /// <summary>Whether a held part is one of DS2's shields in DS2's own frame (<see cref="Ds2ShieldToDs3"/>), by its file name.</summary>
-    public static bool IsDs2FrameShield(string partName, HeldKind kind) =>
-        kind != HeldKind.Greatshield && (partName.StartsWith("sd_", StringComparison.OrdinalIgnoreCase)
-            || partName.Length >= 9 && partName.StartsWith("wp_a_56", StringComparison.OrdinalIgnoreCase) && char.IsDigit(partName[7]) && char.IsDigit(partName[8]));
+    /// <summary>
+    /// DS2's greatshields (Bonfire's ports wp_a_5650 on) stand along X like DS3's, but face along -Y where every other shield
+    /// faces -Z, and lie turned about 24 degrees in the model: their principal axes, measured on Tower, Orma's, Reeve's,
+    /// King's Mirror, Mastodon and Old Knight (within 3 degrees of each other), are long (0.91 0.41 -0.06) and face normal
+    /// (-0.41 0.87 -0.28), the front toward -Y (their middle sits on that side of the grip). Held with DS3's grip they faced
+    /// forward and back and showed edge on, lying across the arm. This turn takes the long axis onto +X and the front onto
+    /// -Z, DS3's frame (where DS3's own greatshields lean about 20 degrees too, as the game draws them).
+    /// </summary>
+    public static Matrix4x4 Ds2GreatshieldToDs3 { get; } = FrameOnto(new Vector3(0.91f, 0.41f, -0.06f), new Vector3(-0.41f, 0.87f, -0.28f));
+
+    /// <summary>The model-space turn taking <paramref name="along"/> onto +X and <paramref name="back"/> (the side away from the face) onto +Z.</summary>
+    static Matrix4x4 FrameOnto(Vector3 along, Vector3 back)
+    {
+        var x = Vector3.Normalize(along);
+        var z = Vector3.Normalize(back - Vector3.Dot(back, x) * x);
+        var y = Vector3.Cross(z, x);
+        // Row vectors: p' = (p.x, p.y, p.z) with p'.X = p . x and so on, so the columns are x, y and z.
+        return new Matrix4x4(x.X, y.X, z.X, 0, x.Y, y.Y, z.Y, 0, x.Z, y.Z, z.Z, 0, 0, 0, 0, 1);
+    }
+
+    /// <summary>
+    /// The model-space turn into DS3's frame for a held part that is one of DS2's shields (by its file name: DS2's own sd_*,
+    /// Bonfire's ports wp_a_56NN), or null: <see cref="Ds2ShieldToDs3"/>, or <see cref="Ds2GreatshieldToDs3"/> for a greatshield.
+    /// </summary>
+    public static Matrix4x4? Ds2ShieldTurn(string partName, HeldKind kind)
+    {
+        bool ds2 = partName.StartsWith("sd_", StringComparison.OrdinalIgnoreCase)
+                   || partName.Length >= 9 && partName.StartsWith("wp_a_56", StringComparison.OrdinalIgnoreCase) && char.IsDigit(partName[7]) && char.IsDigit(partName[8]);
+        return !ds2 ? null : kind == HeldKind.Greatshield ? Ds2GreatshieldToDs3 : Ds2ShieldToDs3;
+    }
 
     /// <summary>
     /// <paramref name="source"/> (posed on skeleton <paramref name="from"/>) carried over to another game's skeleton,

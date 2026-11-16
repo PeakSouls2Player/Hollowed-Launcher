@@ -73,20 +73,25 @@ public class PreviewItemsTests
     }
 
     [Fact]
-    public void Only_ds2_framed_shields_are_turned_a_quarter_into_ds3s_frame()
+    public void Only_ds2s_shields_are_turned_into_ds3s_frame()
     {
-        Assert.True(Pose.IsDs2FrameShield("wp_a_5639", HeldKind.Shield));
-        Assert.True(Pose.IsDs2FrameShield("sd_1590_m", HeldKind.Unknown));
-        Assert.False(Pose.IsDs2FrameShield("wp_a_5651", HeldKind.Greatshield));
-        Assert.False(Pose.IsDs2FrameShield("wp_a_2011", HeldKind.Shield));
-        Assert.False(Pose.IsDs2FrameShield("wp_a_5600_l", HeldKind.Shield) && false);
+        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("wp_a_5639", HeldKind.Shield));
+        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("sd_1590_m", HeldKind.Unknown));
+        Assert.Equal(Pose.Ds2GreatshieldToDs3, Pose.Ds2ShieldTurn("wp_a_5653", HeldKind.Greatshield));
+        Assert.Null(Pose.Ds2ShieldTurn("wp_a_2011", HeldKind.Shield));
+        Assert.Null(Pose.Ds2ShieldTurn("wp_a_2201", HeldKind.Greatshield));
         // DS2's -Y (where its shields reach toward the elbow) lands on DS3's +X; the face (-Z) stays.
         var t = Pose.Ds2ShieldToDs3;
-        var y = Vector3.Transform(-Vector3.UnitY, t);
-        Assert.True(Vector3.Distance(y, Vector3.UnitX) < 1e-5f);
+        Assert.True(Vector3.Distance(Vector3.Transform(-Vector3.UnitY, t), Vector3.UnitX) < 1e-5f);
         Assert.True(Vector3.Distance(Vector3.Transform(Vector3.UnitZ, t), Vector3.UnitZ) < 1e-5f);
         Assert.Equal(1f, t.GetDeterminant(), 5);
+        // A DS2 greatshield: its long axis onto +X, its front (-Y side of the measured face normal) onto -Z. Still a rotation.
+        var g = Pose.Ds2GreatshieldToDs3;
+        Assert.True(Vector3.Dot(Vector3.Normalize(Vector3.Transform(new Vector3(0.91f, 0.41f, -0.06f), g)), Vector3.UnitX) > 0.999f);
+        Assert.True(Vector3.Transform(new Vector3(0.41f, -0.87f, 0.28f), g).Z < -0.95f);
+        Assert.Equal(1f, g.GetDeterminant(), 4);
     }
+
     static PartModel Stick(float length) => new()
     {
         Name = "stick", Materials = [], Textures = new Dictionary<string, byte[]>(),
@@ -281,6 +286,48 @@ public class PreviewItemsRealFilesTests
         var staff = c.Parts.Single(p => p.Role == "LeftWeapon");
         var tip = Vector3.TransformNormal(-Vector3.UnitY, staff.Transform);
         Assert.True(tip.Z < -0.8f && MathF.Abs(tip.X) < 0.3f, $"staff tip direction {tip}");
+    }
+
+    [Fact]
+    public void Ds2_port_greatshields_stand_on_the_forearm_with_the_face_out()
+    {
+        if (Files() is not var (data, reg)) return;
+        // Bonfire's ports live in the build folder beside the extracted data.
+        string build = Path.Combine(Path.GetDirectoryName(data)!, "ds3-build");
+        if (!Directory.Exists(Path.Combine(build, "parts"))) return;
+        var assembler = new Ds3CharacterAssembler([build, data], new Ds3ModelTable(reg));
+        // Tower Shield, Orma's, Reeve's (ports): placed, each one's thinnest axis (its face normal) points out to the
+        // character's left, as a DS3 shield's does (Ds3IdleLeftGrip's -Z), and its longest axis runs up the forearm.
+        var faceOut = -Vector3.Normalize(Axis(Pose.Ds3IdleLeftGrip, 2));
+        var up = Vector3.Normalize(Axis(Pose.Ds3IdleLeftGrip, 0));
+        foreach (int row in new[] { 56500000, 56510000, 56520000 })
+        {
+            var part = assembler.Assemble(null, null, null, null, null, row).Parts.Single(p => p.Role == "LeftWeapon");
+            var (normal, along) = PrincipalAxes(part);
+            Assert.True(MathF.Abs(Vector3.Dot(normal, faceOut)) > 0.85f, $"{row} face normal {normal}");
+            Assert.True(MathF.Abs(Vector3.Dot(along, up)) > 0.85f, $"{row} long axis {along}");
+        }
+    }
+
+    /// <summary>A placed part's thinnest and longest directions (character space), from its vertices' spread.</summary>
+    static (Vector3 Thin, Vector3 Long) PrincipalAxes(PlacedPart part)
+    {
+        var pts = new List<Vector3>();
+        foreach (var m in part.Meshes)
+            for (int v = 0; v < m.VertexCount; v++)
+                pts.Add(Vector3.Transform(new Vector3(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]), part.Transform));
+        var c = pts.Aggregate(Vector3.Zero, (a, b) => a + b) / pts.Count;
+        double xx = 0, xy = 0, xz = 0, yy = 0, yz = 0, zz = 0;
+        foreach (var q in pts) { var p = q - c; xx += p.X * p.X; xy += p.X * p.Y; xz += p.X * p.Z; yy += p.Y * p.Y; yz += p.Y * p.Z; zz += p.Z * p.Z; }
+        double t = xx + yy + zz;
+        Vector3 Power(double[,] m)
+        {
+            var v = new Vector3(0.3f, 0.5f, 0.8f);
+            for (int i = 0; i < 300; i++)
+                v = Vector3.Normalize(new Vector3((float)(m[0, 0] * v.X + m[0, 1] * v.Y + m[0, 2] * v.Z), (float)(m[1, 0] * v.X + m[1, 1] * v.Y + m[1, 2] * v.Z), (float)(m[2, 0] * v.X + m[2, 1] * v.Y + m[2, 2] * v.Z)));
+            return v;
+        }
+        return (Power(new[,] { { t - xx, -xy, -xz }, { -xy, t - yy, -yz }, { -xz, -yz, t - zz } }), Power(new[,] { { xx, xy, xz }, { xy, yy, yz }, { xz, yz, zz } }));
     }
 
     [Fact]
