@@ -104,6 +104,10 @@ public static class Program
                 return Ds2Travel.Run(args);
             case "ds2-armor":
                 return Ds2Armor.Run(args);
+            case "ds2-face-hide":   // run 22: which DS2 helms hide the face in DS2 (EquipInterfereParam), for the DS3 port's masks
+                return Ds2FaceHide.Run(args);
+            case "ds2-armor-restyle":   // run 22: DS2 armour parts on DS3's shipping layout (they drew nothing on the set-1000 one)
+                return Ds2Armor.RunRestyle(args);
             case "ds2-weapon-params":
                 return Ds2WeaponParams.Run(args);
             case "ds2-weapons":

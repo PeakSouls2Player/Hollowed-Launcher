@@ -196,6 +196,8 @@ public static class Ds2Armor
         if (unweighted > 0) problems.Add($"{name}: {unweighted} unweighted vertices bound to their first bone");
         fl.Header.BoundingBoxMin = min; fl.Header.BoundingBoxMax = max;
         foreach (var n in fl.Nodes) { n.BoundingBoxMin = min; n.BoundingBoxMax = max; }
+        // run 22: the shipping layout (see ShippingTemplate); the set-1000 layout above drew nothing in game
+        Restyle(fl, name, Shipping(name[..2]));
 
         var outBnd = new BND4 { Format = template.Format, BigEndian = false, Unicode = true, Extended = template.Extended, Unk04 = template.Unk04, Unk05 = template.Unk05, Version = template.Version, BitBigEndian = template.BitBigEndian, Files = new() };
         string tName = Path.GetFileNameWithoutExtension(template.Files.First(f => f.ID == 200).Name);
@@ -230,6 +232,122 @@ public static class Ds2Armor
             Console.WriteLine($"  {fl.Nodes[b].Name,-16} {e.N,6} vertices, centre {c:0.000} bone {w3[b].Translation:0.000} distance {Vector3.Distance(c, w3[b].Translation):0.000}");
         }
         return bad > 0 ? 2 : 0;
+    }
+
+    /// <summary>
+    /// Shipping DS3 armour parts per slot (the ones GearPort's DS1 → DS3 port takes its layout and materials from).
+    /// Run 22, 2026-11-16 (Michael: "Some of the Armor inside Ds3 is invisible"): the parts above were laid out like the
+    /// set-1000 parts (hd_m_1000 ...), pre-release leftovers (o9940 test textures, a 190-node skeleton, P[ARSN] shaders with
+    /// no GX list) that no shipping piece uses, and DS3 drew nothing of them: a DS2 hood worn in game showed the bare head.
+    /// <see cref="Restyle"/> puts a part on the shipping layout: the slot shader with its GX list, SAT_Equip texture slots, the
+    /// skinned buffer layout, a model node, per-bone boxes in each bone's frame (as GearPort's Ds3From1Armor.BuildPart).
+    /// </summary>
+    public static readonly Dictionary<string, string> ShippingTemplate = new(StringComparer.OrdinalIgnoreCase) { ["HD"] = "hd_m_2200", ["BD"] = "bd_m_6100", ["AM"] = "am_m_2000", ["LG"] = "lg_m_2200" };
+    static readonly System.Collections.Concurrent.ConcurrentDictionary<string, FLVER2> ShippingCache = new(StringComparer.OrdinalIgnoreCase);
+    static FLVER2 Shipping(string slot) => ShippingCache.GetOrAdd(slot, s => FLVER2.Read(BND4.Read(Path.Combine(Program.DataDir, "parts", ShippingTemplate[s] + ".partsbnd.dcx")).Files.First(f => f.ID == 200).Bytes));
+
+    /// <summary>The part's FLVER on the shipping layout of <paramref name="t"/>; geometry, skinning and textures unchanged.
+    /// <paramref name="name"/> = the part name (HD_M_1303). Rerunnable: a part already on it is rewritten the same way.</summary>
+    public static void Restyle(FLVER2 fl, string name, FLVER2 t)
+    {
+        var layout = t.BufferLayouts.First(l => l.Any(m => m.Semantic == FLVER.LayoutSemantic.BoneWeights));
+        var tMat = t.Materials[0];
+        string texDir = $@"N:\FDP\data\Model\parts\FullBody\FB_{name[3]}_{name[5..]}\{name}\tex\";
+        string Stem(FLVER2.Material m, params string[] ps)
+        {
+            var x = m.Textures.FirstOrDefault(q => ps.Any(p => q.ParamName.Contains(p, StringComparison.OrdinalIgnoreCase)) && !string.IsNullOrEmpty(q.Path));
+            return x == null ? "" : Path.GetFileNameWithoutExtension(x.Path.Replace('\\', '/'));
+        }
+        var mats = new List<FLVER2.Material>();
+        foreach (var m in fl.Materials)
+        {
+            string mtd = Path.GetFileNameWithoutExtension(m.MTD.Replace('\\', '/'));
+            bool alpha = mtd.Contains("_al", StringComparison.OrdinalIgnoreCase) || mtd.EndsWith("_e", StringComparison.OrdinalIgnoreCase);
+            string a = Stem(m, "g_Diffuse", "AlbedoMap"), r = Stem(m, "g_Specular", "ReflectanceMap"), n = Stem(m, "g_Bumpmap", "NormalMap");
+            var nm = new FLVER2.Material { Name = m.Name, MTD = alpha ? tMat.MTD.Replace("[ARSN].mtd", "[ARSN]_e.mtd") : tMat.MTD, GXIndex = tMat.GXIndex, Index = 0, Textures = new() };
+            foreach (var tt in tMat.Textures)
+            {
+                string v = tt.ParamName.Contains("AlbedoMap") && a != "" ? texDir + a + ".tif" : tt.ParamName.Contains("NormalMap") && n != "" ? texDir + n + ".tif"
+                    : tt.ParamName.Contains("ReflectanceMap") && r != "" ? texDir + r + ".tif" : tt.Path;
+                nm.Textures.Add(new FLVER2.Texture { ParamName = tt.ParamName, Path = v, TilingScale = tt.TilingScale });
+            }
+            mats.Add(nm);
+        }
+        fl.Materials = mats;
+        fl.GXLists = t.GXLists;
+        fl.BufferLayouts = [layout];
+        fl.Header.Version = t.Header.Version; fl.Header.Unicode = t.Header.Unicode; fl.Header.Unk4A = t.Header.Unk4A; fl.Header.Unk4C = t.Header.Unk4C;
+        fl.Header.Unk5C = t.Header.Unk5C; fl.Header.Unk5D = t.Header.Unk5D; fl.Header.Unk68 = t.Header.Unk68;
+
+        // the bones (DS3's c0000 nodes) plus one model node the meshes hang off, as shipping parts do
+        int bones = fl.Nodes.FindIndex(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (bones >= 0) fl.Nodes.RemoveRange(bones, fl.Nodes.Count - bones);
+        var world = ChrCompare.World(fl);
+        var inv = world.Select(w => { Matrix4x4.Invert(w, out var i); return i; }).ToArray();
+        foreach (var nd in fl.Nodes) { nd.BoundingBoxMin = new Vector3(float.MaxValue); nd.BoundingBoxMax = new Vector3(float.MinValue); }
+        int modelNode = fl.Nodes.Count;
+        fl.Nodes.Add(new FLVER.Node { Name = name, ParentIndex = -1, FirstChildIndex = -1, NextSiblingIndex = -1, PreviousSiblingIndex = -1, Scale = Vector3.One,
+            BoundingBoxMin = new Vector3(float.MaxValue), BoundingBoxMax = new Vector3(float.MinValue) });
+        foreach (var mesh in fl.Meshes)
+        {
+            mesh.NodeIndex = modelNode;
+            mesh.Dynamic = 1;
+            mesh.BoneIndices = new();
+            mesh.VertexBuffers = [new FLVER2.VertexBuffer(0)];
+            foreach (var v in mesh.Vertices)
+            {
+                var uv0 = v.UVs.Count > 0 ? v.UVs[0] : Vector3.Zero;
+                v.UVs = [uv0, uv0, new Vector3(0.8f, 0.8f, 0), new Vector3(0.8f, 0, 0)];
+                v.Colors = new();
+                v.Bitangent = Vector4.Zero;
+                for (int k = 0; k < 4; k++)
+                {
+                    if (v.BoneWeights[k] <= 0) continue;
+                    int b = v.BoneIndices[k];
+                    if (b < 0 || b >= modelNode) continue;
+                    var lp = Vector3.Transform(v.Position, inv[b]);
+                    var nd = fl.Nodes[b];
+                    nd.BoundingBoxMin = Vector3.Min(nd.BoundingBoxMin, lp); nd.BoundingBoxMax = Vector3.Max(nd.BoundingBoxMax, lp);
+                }
+            }
+        }
+        var all = fl.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position).ToList();
+        if (all.Count > 0) { fl.Header.BoundingBoxMin = all.Aggregate(Vector3.Min); fl.Header.BoundingBoxMax = all.Aggregate(Vector3.Max); }
+    }
+
+    /// <summary>ds2-armor-restyle [--only NNNN ...]: <see cref="Restyle"/> on the DS2 armour parts already in the build (ids
+    /// 1300-1599, both genders and the _l twins), rewritten in place. No texture is re-encoded.</summary>
+    public static int RunRestyle(string[] args)
+    {
+        var only = new HashSet<string>();
+        for (int i = 1; i < args.Length; i++) if (args[i] == "--only") while (i + 1 < args.Length && !args[i + 1].StartsWith("--")) only.Add(args[++i]);
+        string dir = Path.Combine(Program.BuildDir, "parts");
+        var templates = ShippingTemplate.ToDictionary(kv => kv.Key, kv => FLVER2.Read(BND4.Read(Path.Combine(Program.DataDir, "parts", kv.Value + ".partsbnd.dcx")).Files.First(f => f.ID == 200).Bytes), StringComparer.OrdinalIgnoreCase);
+        var parts = Directory.GetFiles(dir, "??_?_1???.partsbnd.dcx")
+            .Where(p => { var s = Path.GetFileName(p); int id = int.Parse(s[5..9]); return id is >= 1300 and < 1600 && "hd bd am lg".Contains(s[..2]) && (only.Count == 0 || only.Contains(s[5..9])); }).ToList();
+        int ok = 0, failed = 0;
+        var problems = new System.Collections.Concurrent.ConcurrentBag<string>();
+        Parallel.ForEach(parts, p =>
+        {
+            try
+            {
+                string name = Path.GetFileName(p)[..9].ToUpperInvariant();
+                var bnd = BND4.Read(p);
+                var file = bnd.Files.First(f => f.ID == 200);
+                var fl = FLVER2.Read(file.Bytes);
+                Restyle(fl, name, templates[name[..2]]);
+                file.Bytes = fl.Write();
+                string root = $@"N:\FDP\data\INTERROOT_win64\parts\FullBody\{name}";
+                foreach (var f in bnd.Files) f.Name = $@"{root}\{name}{(f.ID == 100 ? ".tpf" : ".flver")}";
+                bnd.Write(p, Dcx);
+                bnd.Write(p.Replace(".partsbnd.dcx", "_l.partsbnd.dcx"), Dcx);
+                Interlocked.Increment(ref ok);
+            }
+            catch (Exception e) { problems.Add($"{Path.GetFileName(p)}: {e.GetType().Name} {e.Message}"); Interlocked.Increment(ref failed); }
+        });
+        Console.WriteLine($"DS2 armour parts restyled: {ok} ok, {failed} failed -> {dir}");
+        foreach (var x in problems.Take(20)) Console.WriteLine("  " + x);
+        return failed > 0 ? 2 : 0;
     }
 
     static readonly DCX.DcxDfltCompressionInfo Dcx = new(DCX.DfltCompressionPreset.DCX_DFLT_10000_44_9);
