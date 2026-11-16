@@ -106,6 +106,12 @@ public sealed class Pose
     /// that no point of it goes below <paramref name="floor"/>: a halberd, scythe or long spear held forward and down rests its
     /// tip on the ground in front instead of running through the floor. Items that already clear it are left as they are.
     /// </summary>
+    /// <summary>
+    /// Whether a held item of this kind rests on the floor (<see cref="RestOnFloor"/>). Shields and greatshields do not: a thick
+    /// greatshield gripped mid-depth (Bonfire's DS2 ports) dipped a few centimetres under the floor at one corner and was
+    /// tilted up to 80 degrees about the hand, lying across the arm; a shield's edge touching the ground is how it is carried.
+    /// </summary>
+    public static bool RestsOnFloor(HeldKind kind) => kind is not (HeldKind.Shield or HeldKind.Greatshield);
     public static Matrix4x4 RestOnFloor(Matrix4x4 at, PartModel model, float floor = 0.01f)
     {
         var points = new List<Vector3>();

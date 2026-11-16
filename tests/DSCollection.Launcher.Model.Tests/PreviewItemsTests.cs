@@ -73,6 +73,16 @@ public class PreviewItemsTests
     }
 
     [Fact]
+    public void Shields_never_rest_on_the_floor_and_weapons_do()
+    {
+        Assert.False(Pose.RestsOnFloor(HeldKind.Shield));
+        Assert.False(Pose.RestsOnFloor(HeldKind.Greatshield));
+        Assert.True(Pose.RestsOnFloor(HeldKind.Weapon));
+        Assert.True(Pose.RestsOnFloor(HeldKind.Catalyst));
+        Assert.True(Pose.RestsOnFloor(HeldKind.Unknown));
+    }
+
+    [Fact]
     public void Only_ds2_framed_shields_are_turned_a_quarter_into_ds3s_frame()
     {
         Assert.True(Pose.IsDs2FrameShield("wp_a_5639", HeldKind.Shield));
@@ -281,6 +291,20 @@ public class PreviewItemsRealFilesTests
         var staff = c.Parts.Single(p => p.Role == "LeftWeapon");
         var tip = Vector3.TransformNormal(-Vector3.UnitY, staff.Transform);
         Assert.True(tip.Z < -0.8f && MathF.Abs(tip.X) < 0.3f, $"staff tip direction {tip}");
+    }
+
+    [Fact]
+    public void A_ds2_port_greatshield_stands_on_the_forearm_and_is_not_tilted_to_the_floor()
+    {
+        if (Files() is not var (data, reg)) return;
+        // Bonfire's ports live in the build folder beside the extracted data.
+        string build = Path.Combine(Path.GetDirectoryName(data)!, "ds3-build");
+        if (!Directory.Exists(Path.Combine(build, "parts"))) return;
+        var assembler = new Ds3CharacterAssembler([build, data], new Ds3ModelTable(reg));
+        // Reeve's Greatshield (port): thick, gripped mid-depth; one corner reaches a few cm under the floor.
+        var shield = assembler.Assemble(null, null, null, null, null, 56520000).Parts.Single(p => p.Role == "LeftWeapon");
+        var x = Vector3.Normalize(Axis(shield.Transform, 0));
+        Assert.True(Vector3.Dot(x, Vector3.Normalize(Axis(Pose.Ds3IdleLeftGrip, 0))) > 0.999f, $"greatshield X {x}");
     }
 
     [Fact]
