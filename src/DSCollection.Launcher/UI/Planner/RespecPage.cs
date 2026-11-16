@@ -56,7 +56,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
         var titles = Ui.VBox(0);
         titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
-        titles.AddChild(Ui.Label("Respec", "TitleLabel"));
+        titles.AddChild(Ui.Label("Attributes", "TitleLabel"));
         _who = Wrap("", "ItalicLabel");
         titles.AddChild(_who);
         head.AddChild(titles);
@@ -161,7 +161,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
         _reset = new Button { Text = "Reset", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Put every point back where it is now" };
         _reset.Pressed += () => { _to = _from; _statusSet = false; Rebuild(); };
         row.AddChild(_reset);
-        _apply = new Button { Text = "Apply respec", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand,
+        _apply = new Button { Text = "Reallocate", ThemeTypeVariation = "PrimaryButton", MouseDefaultCursorShape = CursorShape.PointingHand,
             TooltipText = "Save these points to your character. Every world gets them on its next Travel." };
         _apply.Pressed += Apply;
         row.AddChild(_apply);
@@ -337,7 +337,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
 
     public void AddPadHints(PadHints hints, Control? focus)
     {
-        if (!_apply.Disabled) hints.Add(PadButton.X, "Apply respec");
+        if (!_apply.Disabled) hints.Add(PadButton.X, "Reallocate");
         if (!_reset.Disabled) hints.Add(PadButton.Y, "Reset");
     }
 

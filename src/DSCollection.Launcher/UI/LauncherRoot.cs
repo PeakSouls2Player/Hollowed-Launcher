@@ -144,6 +144,8 @@ public partial class LauncherRoot : Control
         Accessibility.Apply(this, _ui);
         // The games' type: mixed-case Garamond, never tracked capitals (UI/Shell/MenuType.cs).
         if (GetNodeOrNull("MenuType") == null) AddChild(new MenuType { Name = "MenuType" });
+        // Drop-downs as the games' option values, between two arrows (UI/Shell/MenuWidgets.cs).
+        if (GetNodeOrNull("OptionRows") == null) AddChild(new OptionRows { Name = "OptionRows" });
 
         _launcher = new GameLauncher(_settings);
         // Steam only proves ownership: the launcher brings its client up itself (in the background) before a Collection start.

@@ -45,7 +45,7 @@ public partial class HomePage
         mark.SetMeta("pad_skip", true);
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus", "disabled" })
             mark.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
-        var words = Ui.VBox(-6);
+        var words = Ui.VBox(-8);
         words.MouseFilter = MouseFilterEnum.Ignore;
         var dark = new Label { Text = "DARK SOULS", MouseFilter = MouseFilterEnum.Ignore };
         dark.AddThemeFontOverride("font", LauncherTheme.Wordmark);
@@ -57,9 +57,13 @@ public partial class HomePage
         dark.AddThemeConstantOverride("shadow_outline_size", 10);
         words.AddChild(dark);
         _edition = new Label { MouseFilter = MouseFilterEnum.Ignore };
-        _edition.AddThemeFontOverride("font", LauncherTheme.WordmarkWide);
-        _edition.SetMeta("keep_caps", true);
-        _edition.AddThemeFontSizeOverride("font_size", 15);
+        // Mixed-case Garamond italic in the mode's gold, like the lines under the games' own titles: the tracked small
+        // capitals read faint beside the menu.
+        _edition.AddThemeFontOverride("font", LauncherTheme.SerifItalic);
+        _edition.AddThemeFontSizeOverride("font_size", 24);
+        _edition.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.75f));
+        _edition.AddThemeConstantOverride("shadow_offset_y", 1);
+        _edition.AddThemeConstantOverride("shadow_outline_size", 6);
         words.AddChild(_edition);
         mark.AddChild(words);
         words.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -213,6 +217,7 @@ public partial class HomePage
     {
         if (_edition == null) return;
         _edition.Text = ModeStyle.Edition(_mode);
-        _edition.AddThemeColorOverride("font_color", ModeStyle.Of(_mode));
+        // As on the title screen: full gold (steel in Classic), not a faint caption.
+        _edition.AddThemeColorOverride("font_color", ModeStyle.Of(_mode).Lightened(0.12f));
     }
 }

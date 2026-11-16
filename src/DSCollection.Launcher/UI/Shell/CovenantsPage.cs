@@ -40,7 +40,7 @@ public partial class CovenantsPage : Control, Pad.IPadTabs
         AddChild(margin);
 
         col.AddChild(StatusSwitch.Build("Covenants"));
-        col.AddChild(Ui.Label("Oaths sworn in each world", "TitleLabel"));
+        col.AddChild(Ui.Label("Covenants", "TitleLabel"));
         col.AddChild(Ui.Label("Each world keeps its own covenant, read from its own save. Nothing here is carried between worlds.", "ItalicLabel"));
 
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };

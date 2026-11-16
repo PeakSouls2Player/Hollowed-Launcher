@@ -100,11 +100,18 @@ public partial class MapPage : Control
         body.SizeFlagsVertical = SizeFlags.ExpandFill;
         var mapCol = Ui.VBox(8);
         mapCol.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        mapCol.AddChild(Toolbar());
         _mapHost = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _canvas = new MapCanvas(this);
         _canvas.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _mapHost.AddChild(_canvas);
+        // The views and tools sit inside the map's own frame, along its top edge: one option row, not a third row of tabs.
+        var tools = new PanelContainer { MouseFilter = MouseFilterEnum.Pass };
+        tools.AddThemeStyleboxOverride("panel", MenuStyle.Fade(0.72f, 0f));
+        tools.AnchorRight = 1;
+        tools.AddChild(Ui.Margin(Toolbar(), 14, 6, 14, 10));
+        _mapHost.AddChild(tools);
+        // The real map is added to the frame later: the row stays in front of it.
+        _mapHost.ChildEnteredTree += _ => Callable.From(() => { if (IsInstanceValid(tools)) _mapHost.MoveChild(tools, -1); }).CallDeferred();
         mapCol.AddChild(_mapHost);
         mapCol.AddChild(Legend());
         _elsewhere = Ui.Label("", "DimLabel");
@@ -292,6 +299,7 @@ public partial class MapPage : Control
     {
         _checklist = on;
         _checklistButton.SetPressedNoSignal(on);
+        ShowViewName();
         if (on) ShowChecklist();
         else ShowDetail(_view?.Node(SelectedArea ?? ""));
     }
@@ -449,11 +457,17 @@ public partial class MapPage : Control
     Control Toolbar()
     {
         var row = Ui.HBox(18);
+        // View: Map, Routes or Checklist, one value that steps (click, or X on a pad), as an option in the games' menus.
+        _viewCycle = new Button { ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Map: the real map from your installed game. Routes: every area and the roads between them. Checklist: the lords and bonfires left in each area." };
+        _viewCycle.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        _viewCycle.Pressed += () => CycleView(1);
+        row.AddChild(_viewCycle);
         var group = new ButtonGroup();
         _realButton = new Button { Text = "Map", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, ButtonPressed = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The real map, drawn from your installed game" };
         _realButton.Pressed += () => { _schematic = false; ShowAtlas(); };
         _schematicButton = new Button { Text = "Routes", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Every area and the roads between them, by tier" };
         _schematicButton.Pressed += () => { _schematic = true; ShowAtlas(); };
+        _realButton.Visible = _schematicButton.Visible = false;
         row.AddChild(_realButton);
         row.AddChild(_schematicButton);
         _minimapButton = new Button { Text = "Minimap", ThemeTypeVariation = "NavButton", ToggleMode = true, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Close up around you, with everything above your head cut away" };
@@ -472,6 +486,7 @@ public partial class MapPage : Control
         _checklistButton = new Button { Text = "Checklist", ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonPressed = _checklist, MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "The lords and bonfires left in each area" };
         _checklistButton.Toggled += SetChecklist;
         row.AddChild(_checklistButton);
+        _checklistButton.Visible = false;
         AddPinsToolbar(row);
         _floorDown = new Button { Text = "▼", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "One level down (Page Down)" };
         _floorDown.Pressed += () => _atlasView?.StepFloor(-1);
@@ -487,13 +502,43 @@ public partial class MapPage : Control
         _buildButton = new Button { Text = "Draw the map", ThemeTypeVariation = "NavButton", MouseDefaultCursorShape = CursorShape.PointingHand, TooltipText = "Reads the level files of your installed game and draws the map from above (about a minute)" };
         _buildButton.Pressed += BuildAtlas;
         row.AddChild(_buildButton);
+        ShowViewName();
         return row;
+    }
+
+    Button _viewCycle = null!;
+
+    /// <summary>The view in the frame: 0 Map, 1 Routes, 2 Checklist.</summary>
+    int ViewIndex => _checklist ? 2 : _schematic ? 1 : 0;
+
+    /// <summary>Steps Map, Routes, Checklist (the option row's click, X on a pad).</summary>
+    void CycleView(int dir)
+    {
+        int next = ((ViewIndex + dir) % 3 + 3) % 3;
+        // No real map drawn for this world yet: the choice is Routes or Checklist.
+        if (next == 0 && _atlasView == null) next = dir > 0 ? 1 : 2;
+        if (next == 2) SetChecklist(true);
+        else
+        {
+            if (_checklist) SetChecklist(false);
+            _schematic = next == 1;
+            (_schematic ? _schematicButton : _realButton).SetPressedNoSignal(true);
+            (_schematic ? _realButton : _schematicButton).SetPressedNoSignal(false);
+            ShowAtlas();
+        }
+        ShowViewName();
+    }
+
+    void ShowViewName()
+    {
+        if (_viewCycle != null) _viewCycle.Text = $"View   ‹  {(ViewIndex switch { 2 => "Checklist", 1 => "Routes", _ => _atlasView == null ? "Routes" : "Map" })}  ›";
     }
 
     /// <summary>Shows the real map for the current world when it is built, else the schematic with a way to build it.</summary>
     void ShowAtlas()
     {
         if (_mapHost == null) return;
+        ShowViewName();
         bool can = CanDraw(_game);
         if (_atlasGame != _game)
         {
@@ -528,7 +573,7 @@ public partial class MapPage : Control
         }
         _canvas.Visible = !real;
         _atlasView?.QueueRedraw(); // the checklist counts on its labels follow the save
-        _realButton.Visible = _schematicButton.Visible = _atlasView != null;
+        // (Map and Routes are one option now, the View row: CycleView leaves Map out while there is no real map.)
         _minimapButton.Visible = real && _atlasView!.Player != null;
         _tiltButton.Visible = real;
         UpdateExploreButton();
