@@ -199,11 +199,14 @@ public static class CharacterAssets
             bool ds3HasDs2 = body == Game.Ds2 && draft.Game == Game.Ds3 && ds3Slots.Any(k => FromDs3(k) != null);
             if (body == Game.Ds2 && (draft.Game == Game.Ds2 || ds3HasDs2) && _ds2.Value is { } ds2Own)
             {
-                int? Part(SlotKind kind, bool armor) => (draft.Game == Game.Ds3 ? FromDs3(kind) : draft[new EquipSlot(kind, 0)]?.Id) is int id ? Ds2Part(id, armor) : null;
+                int? Ds2Id(SlotKind kind) => draft.Game == Game.Ds3 ? FromDs3(kind) : draft[new EquipSlot(kind, 0)]?.Id;
+                int? Part(SlotKind kind, bool armor) => Ds2Id(kind) is int id ? Ds2Part(id, armor) : null;
+                // A part number alone does not say weapon or shield (DS2 reuses numbers across the two folders).
+                bool Shield(SlotKind kind) => Ds2Id(kind) is int id && Ds2CharacterAssembler.IsShieldItem(id);
                 var own = (Head: Part(SlotKind.Head, true), Chest: Part(SlotKind.Chest, true), Hands: Part(SlotKind.Hands, true), Legs: Part(SlotKind.Legs, true),
                     Right: Part(SlotKind.RightHand, false), Left: Part(SlotKind.LeftHand, false));
                 var mine = await Task.Run(() => ds2Own.Assemble(own.Head, own.Chest, own.Hands, own.Legs, own.Right, own.Left, bodyPose, look,
-                    modelNumbers: true, playerHead: head)).ConfigureAwait(false);
+                    modelNumbers: true, playerHead: head, rightShield: Shield(SlotKind.RightHand), leftShield: Shield(SlotKind.LeftHand))).ConfigureAwait(false);
                 var gaps = MissingRoles(mine, own, bodyPose);
                 // An id that is not a DS2 part number (or a part not in the data) counts as missing too: the DS3 route draws that slot.
                 foreach (var (role, id) in new[] { ("Head", draft[new EquipSlot(SlotKind.Head, 0)]?.Id), ("Chest", draft[new EquipSlot(SlotKind.Chest, 0)]?.Id),

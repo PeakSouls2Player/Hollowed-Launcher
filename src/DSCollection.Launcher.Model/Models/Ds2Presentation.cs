@@ -116,12 +116,15 @@ public sealed class Ds2CharacterAssembler
     /// <summary>The pose used when <see cref="Assemble"/> is given none.</summary>
     public Pose RestPose { get; set; } = Pose.Ds2Rest;
 
+    /// <param name="rightShield">With <paramref name="modelNumbers"/>: the hand's number is a shield's (sd_*), not a weapon's.</param>
+    /// <param name="leftShield">As <paramref name="rightShield"/>, for the left hand.</param>
     /// <param name="modelNumbers">The ids are DS2's own part model numbers (hd_XXXX_m, wp_XXXX_m: an NPC's gear, the
     /// Bosses page's armoured humans), not DS3 items to look up in GearPort's table.</param>
     /// <param name="female">The _f parts and bare body (Rosabeth's dress is only bd_7630_f), each falling back to _m.</param>
     /// <param name="faceId">An NPC's own face part number (fc_7630_f), instead of <see cref="Face"/>.</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose? pose = null,
-        Appearance? look = null, bool modelNumbers = false, bool female = false, int? faceId = null, Ds2Head? playerHead = null)
+        Appearance? look = null, bool modelNumbers = false, bool female = false, int? faceId = null, Ds2Head? playerHead = null,
+        bool rightShield = false, bool leftShield = false)
     {
         if (playerHead != null) female = playerHead.Female;
         string sex = female ? "f" : "m";
@@ -130,6 +133,7 @@ public sealed class Ds2CharacterAssembler
         // Each hand closed around what it holds: an NPC's own model numbers tell by their folder (a weapon, else a shield).
         HeldKind KindOf(int? id) => id is not int v ? HeldKind.Unknown
             : !modelNumbers ? _map.Kind(v)
+            : (v == rightWeapon && rightShield || v == leftWeapon && leftShield) && LoadPart("shield", $"sd_{v:D4}_m") != null ? HeldKind.Shield
             : LoadPart("weapon", $"wp_{v:D4}_m") != null ? HeldKind.Weapon : LoadPart("shield", $"sd_{v:D4}_m") != null ? HeldKind.Shield : HeldKind.Unknown;
         pose = (pose ?? RestPose).Holding(KindOf(rightWeapon), KindOf(leftWeapon));
         var skeleton = _skeleton.Value;
@@ -193,7 +197,8 @@ public sealed class Ds2CharacterAssembler
         foreach (var (role, id, bone) in new[] { ("RightWeapon", rightWeapon, "R_Weapon"), ("LeftWeapon", leftWeapon, "L_Weapon") })
         {
             if (id is not int wid) continue;
-            if ((modelNumbers ? (false, [wid]) : _map.Weapon(wid)) is not { } w) { notes.Add($"{role}: no DS2 version of weapon {wid}"); continue; }
+            // A part number names a weapon or a shield; DS2 reuses numbers across the two folders (1290: a sword and Loyce's shield).
+            if ((modelNumbers ? (role == "RightWeapon" ? rightShield : leftShield, [wid]) : _map.Weapon(wid)) is not { } w) { notes.Add($"{role}: no DS2 version of weapon {wid}"); continue; }
             var model = w.Models.Select(m => w.Shield
                     ? LoadPart("shield", $"sd_{m:D4}_m") ?? LoadPart("weapon", $"wp_{m:D4}_m")
                     : LoadPart("weapon", $"wp_{m:D4}_m") ?? LoadPart("shield", $"sd_{m:D4}_m"))
@@ -236,6 +241,11 @@ public sealed class Ds2CharacterAssembler
         mesh.Material < part.Materials.Count && part.Materials[mesh.Material].Mtd.Contains("[Hair]", StringComparison.OrdinalIgnoreCase)
         && !part.Materials[mesh.Material].Mtd.Contains("[decal]", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>
+    /// Whether a DS2 item id is a shield's (DS2 numbers its shields 11,000,000 to 11,999,999). Its part number alone cannot
+    /// tell: DS2 reuses numbers across its weapon and shield folders, so Loyce Shield (11290000) drew wp_1290, a sword.
+    /// </summary>
+    public static bool IsShieldItem(int ds2ItemId) => ds2ItemId is >= 11_000_000 and < 12_000_000;
     public PartModel? LoadPart(string folder, string name) => _cache.GetOrAdd(folder + "/" + name, _ =>
     {
         if (Find(Path.Combine("parts", folder), name.ToLowerInvariant() + ".bnd") is not { } path) return null;
