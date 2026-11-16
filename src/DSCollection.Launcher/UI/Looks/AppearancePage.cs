@@ -479,10 +479,11 @@ public partial class AppearancePage : Control, IPadPage, IPadHints, IPadActions
         var face = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceGeometry, 50));
         var asym = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceAsymmetry, 30));
         var tex = DSCollection.Launcher.Model.Models.FaceGenCoefficients.FromDs2(l.Data.AsSpan(Ds2Look.FaceTexture, 50));
-        var skin = FaceSkin?.Skin(tex, Look.Default.Skin);
+        // Turned from DS2's own skin colour, not DS3's default (Appearance.Ds2Skin).
+        var skin = FaceSkin?.Skin(tex, Look.Ds2Skin);
         return Look.Default with
         {
-            Coefficients = face, AsymCoefficients = asym, TextureCoefficients = tex, Skin = skin ?? Look.Default.Skin,
+            Coefficients = face, AsymCoefficients = asym, TextureCoefficients = tex, Skin = skin ?? Look.Ds2Skin,
             Female = !l.IsMale, Hair = Ds3HairFor(i, shavedFirst: false),
             Brow = Math.Clamp(l.Brow + 1, 1, 16), Beard = !l.IsMale || l.Beard == Ds2Look.NoBeard ? 0 : 1 + l.Beard % 11,
             HairColor = ToRgb(l.HairTint), BrowColor = ToRgb(l.BrowTint), BeardColor = ToRgb(l.BeardTint),

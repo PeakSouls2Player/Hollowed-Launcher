@@ -103,7 +103,7 @@ public sealed class FittedCharacterAssembler
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose pose,
         Appearance? look = null)
     {
-        var deltas = pose.Solve(_skeleton);
+        var deltas = pose.ForHands(_home.Holds(rightWeapon), _home.Holds(leftWeapon)).Solve(_skeleton);
         var ds3 = _home.Skeleton;
         if (ds3 == null) return new AssembledCharacter([], ["DS3 skeleton (chr\\c0000.chrbnd.dcx) not found"], look);
         var fit = BodyFit.Deltas(ds3, _skeleton, deltas);

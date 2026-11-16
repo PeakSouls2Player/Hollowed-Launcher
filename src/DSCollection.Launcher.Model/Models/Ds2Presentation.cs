@@ -101,7 +101,7 @@ public sealed class Ds2CharacterAssembler
             LoadPart(folder, $"{prefix}_{model:D4}_{sex}") ?? (female ? LoadPart(folder, $"{prefix}_{model:D4}_m") : null);
         pose ??= RestPose;
         var skeleton = _skeleton.Value;
-        var deltas = skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
+        var deltas = skeleton != null ? pose.ForHands(rightWeapon != null, leftWeapon != null).Solve(skeleton) : new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
         var parts = new List<PlacedPart>();
         void Add(string role, PartModel model, Matrix4x4 transform, Func<PartMesh, bool>? keep = null, bool skin = true)

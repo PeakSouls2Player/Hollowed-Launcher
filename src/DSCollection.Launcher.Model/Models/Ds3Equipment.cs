@@ -179,7 +179,8 @@ public sealed class Ds3CharacterAssembler
         bool female = look?.Female == true;
         pose ??= RestPose;
         var skeleton = _skeleton.Value;
-        deltas ??= skeleton != null ? pose.Solve(skeleton) : new Dictionary<string, Matrix4x4>();
+        // An empty hand keeps the clip's own hand; one holding a weapon turns to its grip (PoseHands).
+        deltas ??= skeleton != null ? pose.ForHands(Holds(rightWeapon), Holds(leftWeapon)).Solve(skeleton) : new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
         var armor = new List<ArmorModel>();
         foreach (var (slot, id) in new[] { (SlotKind.Head, head), (SlotKind.Chest, chest), (SlotKind.Hands, hands), (SlotKind.Legs, legs) })
@@ -280,6 +281,9 @@ public sealed class Ds3CharacterAssembler
         if (_faceMaps.Count > 64) _faceMaps.Clear();
         return map == null ? look : look with { FaceMap = map };
     }
+
+    /// <summary>Whether a weapon row will be drawn in a hand (it has a model and its part file is there).</summary>
+    public bool Holds(int? weapon) => weapon is int w && _table.WeaponModel(w) is int model && LoadPart($"WP_A_{model:D4}") != null;
 
     PartModel? LoadHelm(ArmorModel a, bool female = false) => Gendered("HD", a.ModelId, female);
 

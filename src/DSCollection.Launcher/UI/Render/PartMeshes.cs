@@ -122,6 +122,57 @@ public sealed partial class PartMeshes
         return mean;
     }
 
+    readonly Dictionary<string, Color?> _meanColour = new();
+
+    /// <summary>A texture's mean colour in linear light (opaque texels, on a 32 x 32 grid), or null when it cannot be read.</summary>
+    Color? MeanColour(PartModel model, string name)
+    {
+        string key = model.Name + "/" + name;
+        if (_meanColour.TryGetValue(key, out var known)) return known;
+        Color? mean = null;
+        if (Texture(model, name, normalMap: false, keepAlpha: false)?.GetImage() is { } image && image.GetWidth() > 0)
+        {
+            var copy = new Image();
+            copy.CopyFrom(image);
+            while (copy.GetWidth() > 64 && copy.HasMipmaps()) copy.ShrinkX2();
+            if (copy.IsCompressed()) copy.Decompress();
+            copy.ClearMipmaps();
+            copy.Resize(32, 32, Image.Interpolation.Bilinear);
+            float r = 0, g = 0, b = 0;
+            for (int y = 0; y < 32; y++)
+                for (int x = 0; x < 32; x++)
+                {
+                    var l = copy.GetPixel(x, y).SrgbToLinear();
+                    r += l.R; g += l.G; b += l.B;
+                }
+            mean = new Color(r / 1024f, g / 1024f, b / 1024f);
+        }
+        return _meanColour[key] = mean;
+    }
+
+    /// <summary>
+    /// Bare skin baked into an armour piece: the ported DS2 gear's bd_1001_m_*_d ("BD_body_M": the neck, arms and hands
+    /// round a DS2 chest or gauntlet) and the ported DS1 gear's *_bd_m_body(_m)_a ("体"). These are the old games' own
+    /// skin textures, already coloured, so drawn as they are the neck and hands came out in DS2's pink beside the
+    /// character's face (MIKE in Bonfire's c1460 set). Drawn as skin in the character's own colour instead.
+    /// </summary>
+    static bool IsBakedSkin(string albedo) =>
+        albedo.StartsWith("bd_1001_", StringComparison.OrdinalIgnoreCase)
+        || albedo.EndsWith("_bd_m_body_a", StringComparison.OrdinalIgnoreCase) || albedo.EndsWith("_bd_m_body_m_a", StringComparison.OrdinalIgnoreCase)
+        || albedo.EndsWith("_bd_f_body_a", StringComparison.OrdinalIgnoreCase) || albedo.EndsWith("_bd_f_body_f_a", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The tint that brings a coloured skin texture of mean <paramref name="mean"/> (linear) to where DS3's grey skin comes
+    /// out under <see cref="Calibrated"/>: the save's colour, in linear light, times 0.85. Per channel, so the old game's own
+    /// hue goes and the character's comes in; the texture's shading and detail stay.
+    /// </summary>
+    static Color BakedSkinTint(Rgb skin, Color mean)
+    {
+        var target = new Color(skin.R / 255f, skin.G / 255f, skin.B / 255f).SrgbToLinear() * 0.85f;
+        static float Div(float t, float m) => Math.Clamp(t / Math.Max(m, 0.01f), 0f, 8f);
+        return new Color(Div(target.R, mean.R), Div(target.G, mean.G), Div(target.B, mean.B)).LinearToSrgb();
+    }
+
     /// <summary>What a material's MTD says it draws, and whether its albedo's alpha is used (a cut-out or a veil).</summary>
     static (bool Custom, bool Skin, bool Hair, bool Eye, bool Cutout, bool Veil) KindsOf(string mtd)
     {
@@ -251,13 +302,18 @@ public sealed partial class PartMeshes
         };
         string mtd = info?.Mtd ?? "";
         var (custom, skin, hair, eye, cutout, veil) = KindsOf(mtd);
+        // Bare skin baked into ported armour: skin, in the character's colour (IsBakedSkin).
+        Color? bakedSkin = !custom && !hair && !eye && info?.Albedo is string baked && IsBakedSkin(baked) && MeanColour(model, baked) is { } bakedMean
+            ? BakedSkinTint(skinColor, bakedMean) : null;
+        if (bakedSkin != null) skin = true;
         // Calibrated against the albedo's own mean grey where it can be measured: women's skin and many hair cards are
         // far lighter than the 90/255 the constants assume, and an 8.5x lift turned Karla's and Irina's skin chalk
         // white and Karla's near-black (0, 0, 60) hair a vivid blue.
         bool dsrHair = hair && IsDsrHair(mtd);
         float Grey(float fallback) => (custom || dsrHair) && info?.Albedo is string g ? MeanGrey(model, g, keepAlpha: custom || cutout) ?? fallback : fallback;
         // DSR's hair takes the save's hair colour as DS3's does (its albedo is grey too); without a look it stays as drawn.
-        var tint = dsrHair && ownColor is { } dh ? Calibrated(DarkHairNeutral(dh), Grey(HairGrey))
+        var tint = bakedSkin is { } bs ? bs
+            : dsrHair && ownColor is { } dh ? Calibrated(DarkHairNeutral(dh), Grey(HairGrey))
             : !custom ? Colors.White : skin ? Calibrated(skinColor, Grey(SkinGrey))
             : hair && ownColor is { } hc ? Calibrated(DarkHairNeutral(hc), Grey(HairGrey)) : eye && ownColor is { } oc ? Tint(oc) : Colors.White;
         // DS3's eyes (ChrCustom_Eye): the albedo's alpha is the iris mask (about 5% of the texture), not a cut-out.
