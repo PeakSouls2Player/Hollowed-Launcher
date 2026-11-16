@@ -836,7 +836,11 @@ public partial class CharacterView : SubViewportContainer
         FadeIn();
         // A showcase stage has its own hint at the top; the caption under the model would say it twice.
         SetStatus(Caption ?? (character.Notes.Count > 0 ? string.Join("\n", character.Notes.Take(3)) : _hint != null ? "" : "Drag to turn · scroll to zoom · double-click to reset"));
+        Shown?.Invoke();
     }
+    /// <summary>A character has been put on the stage (after <see cref="ShowLoadout"/> or <see cref="ShowCharacter(AssembledCharacter)"/> built it).</summary>
+    public event Action? Shown;
+
 
     /// <summary>A fixed caption for every character shown (the Appearance page's), in place of the stage's own notes.</summary>
     public string? Caption { get; set; }
