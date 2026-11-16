@@ -52,6 +52,8 @@ void Draw(ImFont* title, ImFont* body, float clientScaleX, float clientScaleY);
 
 // The search page is up or its choice is being carried out: other plates stay hidden. Any thread.
 bool Busy();
+// The search's guide entry is up this frame (an item list is open and the page is not).
+bool PlateShown();
 // The window thread (overlay.cpp WndProc), for every message: true when the game must not see it (the page has the
 // keyboard and mouse, or a click on the plate).
 bool OnWindowMessage(UINT msg, WPARAM wp, LPARAM lp);

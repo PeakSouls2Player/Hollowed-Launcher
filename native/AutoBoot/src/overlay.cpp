@@ -1091,6 +1091,19 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
         bool panel = g_open && !g_launcherShown;
         bool hud = (minimap::Visible() || perfhud::Visible()) && !g_open && !g_travelling && !photoOn;
         bool entryPlate = g_entryShown;
+        // In step with the game's own menu (native_ui.h PresenceAlpha): the entries leave on the menu's close input and
+        // fade in as it opens, instead of going a moment after it.
+        float entryAlpha = 0, codexAlpha = 0, searchAlpha = 0;
+        {
+            static nativeui::Presence entryP, codexP, searchP;
+            const ULONGLONG tick = GetTickCount64();
+            xinput::Pad cp = xinput::LastRealPad();
+            const bool closing = nativeui::CloseInput(tick, keyboard::GameHasFocus(), static_cast<WORD>((cp.connected ? cp.buttons : 0) | xinput::FakeButtons()));
+            const bool overPanel = g_open && !g_launcherShown;
+            entryAlpha = nativeui::PresenceAlpha(entryP, entryPlate && !overPanel, closing, tick);
+            codexAlpha = nativeui::PresenceAlpha(codexP, codexPlate && !overPanel, closing, tick);
+            searchAlpha = nativeui::PresenceAlpha(searchP, search && !overPanel && invsearch::PlateShown(), closing, tick);
+        }
         ID3D11Texture2D* photoBack = nullptr;
         if (photoOn) chain->GetBuffer(0, __uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&photoBack));
         // The death recap: over the game and its death and load screens, never over the panel, the launcher or photo mode.
@@ -1123,7 +1136,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                 if (panel || g_travelling) DrawPanel(*g_model);
                 else if (toast) DrawToast(*g_model);
             }
-            if (entryPlate && !panel) DrawEntry();
+            if (entryPlate && !panel && entryAlpha >= 0.5f) DrawEntry();  // the plate has no fade: gone at the close input
             if (travelTabs && !panel) {
                 plate::Fonts fonts;
                 fonts.body = g_plateFont ? g_plateFont : g_bodyFont;
@@ -1137,6 +1150,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     sx = rc.right / io.DisplaySize.x;
                     sy = rc.bottom / io.DisplaySize.y;
                 }
+                nativeui::SetEntryAlpha(codexAlpha);
                 codexlink::Draw(codex, g_plateFont ? g_plateFont : g_bodyFont, sx, sy);
             } else {
                 codexlink::Hidden();
@@ -1148,6 +1162,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
                     sx = rc.right / io.DisplaySize.x;
                     sy = rc.bottom / io.DisplaySize.y;
                 }
+                nativeui::SetEntryAlpha(searchAlpha);
                 invsearch::Draw(g_titleFont, g_plateFont ? g_plateFont : g_bodyFont, sx, sy);
             }
             if (photoOn) photo::Draw(photoBack);
@@ -2860,6 +2875,9 @@ DWORD WINAPI Run(LPVOID) {
             float pos[3];
             bool havePos = minimap::LastPosition(pos);
             if (!mapId.empty()) codexlink::Offer(codexlink::Kind::Area, codexlink::AreaQuery(g_game, mapId, havePos ? pos : nullptr));
+        } else {
+            // Up from the fire: the entry goes with the rest, not when its offer runs out 1.5 s later.
+            codexlink::Withdraw(codexlink::Kind::Area);
         }
         int anim = calls::CurrentAnimation();
 

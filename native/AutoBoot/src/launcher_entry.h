@@ -43,7 +43,8 @@ namespace autoboot {
 //   ds3_latch / dsr_latch / ds2_latch = 0 (DS2: 1)  1: the signal opens only after a START or Esc seen by our hooks while it was
 //                         closed (within 3 s), and closes on the next START / Esc or when the signal itself does.
 //                         A class or field that also runs in the world then cannot show the plate by itself.
-//   hold_ms = 250         the menu counts as open this long after the last call
+//   hold_ms = 120         the menu counts as open this long after the last call (its code runs every frame; 250 until
+//                         2026-11-16, which kept the entries up a quarter second after the menu)
 //   x, y                  where the entry sits, as fractions of the game's screen (default: next to each game's menu,
 //                         entry_plate.h)
 // Evidence and what is still to confirm: docs/research/launcher-entry.md.
@@ -64,7 +65,7 @@ struct Config {
     bool latch = false;     // <game>_latch = 1: open only after a START (or Esc) our hooks saw (MenuOpen)
     std::string travelSlots;   // <game>_travel_slots: only these slots of the travel classes count
     bool travelLatch = false;  // <game>_travel_latch = 1: the travel menu opens only after a confirm our hooks saw
-    DWORD holdMs = 250;
+    DWORD holdMs = 120;
     float x = -1, y = -1;  // < 0: the game's own place (plate::DefaultAnchor)
 };
 

@@ -1,14 +1,14 @@
-// Draws the native-style prompts and search page (src/native_ui.cpp) over a saved frame of a game's real item menu and
+// Draws the native-style prompts, search page and travel pages (src/native_ui.cpp, src/travel_tabs_draw.cpp) over a saved frame of a game's real menu and
 // writes the result as a PNG, with nothing on screen: D3D11 WARP renders into a texture, WIC reads and writes PNGs.
 // The drawing code is the overlay's own, so the picture is what the game shows.
 //   native_ui_render <ds3|dsr|ds2> <frame.png> <out.png> <font dir with EBGaramond.ttf> [--style <menu-style dir>]
-//                    [--mode guide|page|loose] [--pad 0|1] [--board 0|1] [--query text] [--area x0,y0,x1,y1]
+//                    [--mode guide|page|loose|travel] [--page dsr|ds2|ds3] [--pad 0|1] [--board 0|1] [--query text] [--area x0,y0,x1,y1]
 //                    [--erase x0,y0,x1,y1[;x0,y0,x1,y1...]] [--at x,y]
 // --erase covers older plates baked into the frame with the pixels just above them.
 // Build (from native/AutoBoot):
 //   x86_64-w64-mingw32-g++ -std=c++17 -O1 -static -Isrc -Ivendor/imgui -Ivendor/imgui/backends -o native_ui_render.exe
 //     test/native_ui_render.cpp src/native_ui.cpp src/game_font.cpp src/entry_plate.cpp src/menu_style.cpp
-//     src/inv_search_model.cpp vendor/imgui/imgui*.cpp vendor/imgui/backends/imgui_impl_dx11.cpp
+//     src/inv_search_model.cpp src/travel_tabs_draw.cpp src/travel_tabs_model.cpp src/overlay_model.cpp vendor/imgui/imgui*.cpp vendor/imgui/backends/imgui_impl_dx11.cpp
 //     -ld3d11 -ld3dcompiler -lwindowscodecs -lole32 -luuid
 #include <windows.h>
 #include <d3d11.h>
@@ -22,6 +22,8 @@
 #include "entry_plate.h"
 #include "menu_style.h"
 #include "native_ui.h"
+#include "overlay_model.h"
+#include "travel_tabs_draw.h"
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
 
@@ -112,7 +114,7 @@ int wmain(int argc, wchar_t** argv) {
     if (!LoadPng(argv[2], bg, w, h)) { fprintf(stderr, "cannot read the frame\n"); return 1; }
     const wchar_t *erase = nullptr, *styleDir = nullptr, *mode = L"guide", *areaArg = nullptr, *atArg = nullptr;
     bool pad = true, board = true;
-    std::string query = "mask of";
+    std::string query = "mask of", pageName = "ds3";
     for (int i = 5; i + 1 < argc; i += 2) {
         if (!wcscmp(argv[i], L"--erase")) erase = argv[i + 1];
         else if (!wcscmp(argv[i], L"--style")) styleDir = argv[i + 1];
@@ -121,6 +123,7 @@ int wmain(int argc, wchar_t** argv) {
         else if (!wcscmp(argv[i], L"--board")) board = argv[i + 1][0] == L'1';
         else if (!wcscmp(argv[i], L"--area")) areaArg = argv[i + 1];
         else if (!wcscmp(argv[i], L"--at")) atArg = argv[i + 1];
+        else if (!wcscmp(argv[i], L"--page")) { pageName.clear(); for (const wchar_t* p = argv[i + 1]; *p; p++) pageName.push_back(static_cast<char>(*p)); }
         else if (!wcscmp(argv[i], L"--query")) { query.clear(); for (const wchar_t* p = argv[i + 1]; *p; p++) query.push_back(static_cast<char>(*p)); }
     }
     for (const wchar_t* p = erase; p && *p;) {
@@ -181,6 +184,36 @@ int wmain(int argc, wchar_t** argv) {
         r = nativeui::GuideEntry(dl, pen, kCodex, D);
         ImVec4 s = nativeui::GuideEntry(dl, pen, kSearch, D);
         r.x = s.x;
+    } else if (!wcscmp(mode, L"travel")) {
+        // --page <dsr|ds2|ds3>: that game's page inside this game's travel menu (the host's own page: the picker only).
+        const char* host = game == GameId::Dsr ? "dsr" : game == GameId::Ds2 ? "ds2" : "ds3";
+        overlay::Model model(host);
+        model.Apply({"dest_begin"});
+        const char* dests[][4] = {
+            {"dsr", "1022960", "Firelink Shrine", "Firelink Shrine"}, {"dsr", "1012961", "Undead Burg", "Undead Burg"},
+            {"dsr", "1012962", "Sunlight Altar", "Undead Parish"}, {"dsr", "1502961", "Daughter of Chaos", "Blighttown"},
+            {"ds2", "4650", "The Far Fire", "Majula"}, {"ds2", "10670000", "Crestfallen's Retreat", "Forest of Fallen Giants"},
+            {"ds2", "10670001", "Cardinal Tower", "Forest of Fallen Giants"}, {"ds2", "10670002", "Soldiers' Rest", "Forest of Fallen Giants"},
+            {"ds3", "0", "Firelink Shrine", "Firelink Shrine"}, {"ds3", "2", "Cemetery of Ash", "Cemetery of Ash"},
+            {"ds3", "3", "Iudex Gundyr", "Cemetery of Ash"}, {"ds3", "5", "High Wall of Lothric", "High Wall of Lothric"},
+            {"ds3", "6", "Tower on the Wall", "High Wall of Lothric"},
+        };
+        for (auto& d : dests) model.Apply({"dest", d[0], d[1], d[2], d[3], "1"});
+        model.Apply({"dest_end"});
+        travel_tabs::Tabs tabs(host);
+        for (int i = 0; i < 3 && tabs.PageGame() != pageName; i++) tabs.Step(+1);
+        tabs.Move(+1, model);
+        tabs.Move(+1, model);
+        travel_tabs::PageView v;
+        v.host = game;
+        v.page = pageName;
+        v.native = tabs.NativePage();
+        if (!v.native) v.rows = tabs.Rows(model);
+        v.selected = tabs.Selected();
+        v.display = D;
+        v.prevKey = game == GameId::Dsr ? "[" : "Q";
+        v.nextKey = game == GameId::Dsr ? "]" : "E";
+        travel_tabs::DrawTabs(dl, v, body, scale);
     } else if (!wcscmp(mode, L"loose")) {
         float at[2] = {0.09f, 0.108f};
         if (atArg) swscanf(atArg, L"%f,%f", &at[0], &at[1]);

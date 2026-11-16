@@ -49,6 +49,7 @@ ImU32 Fade(ImU32 c, float a) {
 
 std::atomic<bool> g_pad{false};
 std::atomic<int> g_force{-1};
+float g_entryAlpha = 1.0f;  // this frame's entries (SetEntryAlpha)
 float g_rowRight = -1;  // the next guide entry's right end this frame (display pixels); < 0: not started
 std::atomic<bool> g_helpLine{false};
 
@@ -166,6 +167,10 @@ float Text(ImDrawList* dl, const Pen& pen, float size, ImVec2 at, ImU32 col, con
 
 ImU32 GuideColor(GameId game) { return Rgb(LookOf(game).text); }
 
+float DrawButton(ImDrawList* dl, const Pen& pen, const Prompt& p, bool pad, ImVec2 at, float size, float alpha, bool draw) {
+    return Button(dl, pen, p, pad, at, size, alpha, draw);
+}
+
 float PromptWidth(const Pen& pen, const Prompt& p, bool pad, float size) {
     return PromptImpl(nullptr, pen, p, pad, ImVec2(0, 0), size, 1, false);
 }
@@ -176,7 +181,11 @@ float DrawPrompt(ImDrawList* dl, const Pen& pen, const Prompt& p, bool pad, ImVe
 
 GuideLine ItemGuide(GameId game) { return {LookOf(game).guideY, LookOf(game).guideRight}; }
 
-void BeginFrame() { g_rowRight = -1; }
+void BeginFrame() {
+    g_rowRight = -1;
+    g_entryAlpha = 1.0f;
+}
+void SetEntryAlpha(float alpha) { g_entryAlpha = alpha < 0 ? 0 : alpha > 1 ? 1 : alpha; }
 void GuideOnHelpLine(bool on) { g_helpLine = on; }
 
 ImVec4 GuideEntry(ImDrawList* dl, const Pen& pen, const Prompt& p, ImVec2 display) {
@@ -187,7 +196,7 @@ ImVec4 GuideEntry(ImDrawList* dl, const Pen& pen, const Prompt& p, ImVec2 displa
     // A long guide of the game's own (DS3's equipment lists) leaves no room on its line: the help line above it then.
     const float y = display.y * (g_helpLine && pen.game == GameId::Ds3 ? 0.9005f : look.guideY);
     const float x = g_rowRight - w;
-    DrawPrompt(dl, pen, p, pad, ImVec2(x, y));
+    DrawPrompt(dl, pen, p, pad, ImVec2(x, y), 1.0f, g_entryAlpha);
     g_rowRight = x - lh * look.gap;
     return ImVec4(x, y - lh * 0.5f, x + w, y + lh * 0.5f);
 }
@@ -198,12 +207,12 @@ ImVec4 LooseEntry(ImDrawList* dl, const Pen& pen, const Prompt& p, ImVec2 displa
     const float x = display.x * pos.x, y = display.y * pos.y;
     // A shade that fades out at both ends, as the games put under text that sits over the world.
     const float m = lh * 0.9f;
-    const ImU32 dark = IM_COL32(0, 0, 0, 150), clear = IM_COL32(0, 0, 0, 0);
+    const ImU32 dark = IM_COL32(0, 0, 0, static_cast<int>(150 * g_entryAlpha)), clear = IM_COL32(0, 0, 0, 0);
     ImVec2 a(x - m, y - lh * 0.62f), b(x + w + m, y + lh * 0.62f);
     dl->AddRectFilledMultiColor(a, ImVec2(x, b.y), clear, dark, dark, clear);
     dl->AddRectFilled(ImVec2(x, a.y), ImVec2(x + w, b.y), dark);
     dl->AddRectFilledMultiColor(ImVec2(x + w, a.y), b, dark, clear, clear, dark);
-    DrawPrompt(dl, pen, p, pad, ImVec2(x, y));
+    DrawPrompt(dl, pen, p, pad, ImVec2(x, y), 1.0f, g_entryAlpha);
     return ImVec4(x, y - lh * 0.5f, x + w, y + lh * 0.5f);
 }
 
@@ -404,6 +413,50 @@ void Play(GameId game, Sound sound) {
     }
     if (files[g][s].empty()) return;
     PlaySoundW(files[g][s].c_str(), nullptr, SND_FILENAME | SND_ASYNC | SND_NODEFAULT);
+}
+
+}  // namespace nativeui
+}  // namespace autoboot
+
+namespace autoboot {
+namespace nativeui {
+
+float PresenceAlpha(Presence& p, bool present, bool closeInput, ULONGLONG now) {
+    const ULONGLONG kIn = 90, kOut = 70, kBack = 420;
+    if (!present) {
+        p = Presence{};
+        return 0.0f;
+    }
+    if (!p.was) {
+        p.was = true;
+        p.since = now;
+        p.leaveAt = 0;
+    }
+    if (closeInput && !p.leaveAt) p.leaveAt = now;
+    if (p.leaveAt) {
+        ULONGLONG t = now - p.leaveAt;
+        if (t < kOut) return 1.0f - static_cast<float>(t) / kOut;
+        if (t < kBack) return 0.0f;
+        // Still there well after the press: it did not close the menu (it closed a box over it). Back in.
+        p.leaveAt = 0;
+        p.since = now;
+    }
+    ULONGLONG t = now - p.since;
+    return t >= kIn ? 1.0f : static_cast<float>(t) / kIn;
+}
+
+bool CloseInput(ULONGLONG now, bool gameHasFocus, WORD padButtons) {
+    // One answer per frame for every caller: the edge is taken once.
+    static ULONGLONG frame = 0;
+    static bool edge = false, lastDown = false;
+    if (frame == now && now) return edge;
+    frame = now;
+    bool down = (padButtons & 0x2010) != 0;  // B, START
+    if (gameHasFocus)
+        for (int vk : {static_cast<int>(VK_ESCAPE), static_cast<int>('Q'), static_cast<int>(VK_BACK)}) down = down || (GetAsyncKeyState(vk) & 0x8000) != 0;
+    edge = down && !lastDown;
+    lastDown = down;
+    return edge;
 }
 
 }  // namespace nativeui

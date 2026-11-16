@@ -836,6 +836,8 @@ bool Enabled() { return g_cfg.enabled && g_game != GameId::Unknown; }
 
 bool Busy() { return g_phase != Phase::Idle; }
 
+bool PlateShown() { return g_plate && g_phase == Phase::Idle; }
+
 void Cancel() {
     Phase p = g_phase;
     if (p == Phase::Open || p == Phase::Releasing) {

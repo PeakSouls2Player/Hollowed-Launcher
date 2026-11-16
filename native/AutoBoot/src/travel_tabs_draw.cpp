@@ -1,9 +1,11 @@
 #include "travel_tabs_draw.h"
 
+#include <algorithm>
 #include <cfloat>
 #include <utility>
 
 #include "menu_style.h"
+#include "native_ui.h"
 #include "overlay_model.h"
 
 namespace autoboot {
@@ -11,152 +13,191 @@ namespace travel_tabs {
 
 namespace {
 
-GameId IdOf(const std::string& game) {
-    return game == "dsr" ? GameId::Dsr : game == "ds2" ? GameId::Ds2 : GameId::Ds3;
+ImU32 Fade(ImU32 c, float a) {
+    unsigned alpha = static_cast<unsigned>(((c >> IM_COL32_A_SHIFT) & 0xFF) * a + 0.5f);
+    return (c & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
 }
 
-void Centred(ImDrawList* dl, ImFont* font, float size, float x0, float x1, float cy, ImU32 col, const char* t) {
-    ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0.0f, t);
-    dl->AddText(font, size, ImVec2((x0 + x1 - ts.x) * 0.5f, cy - ts.y * 0.5f), col, t);
+// Where the pages go inside each game's own travel menu, as fractions of the screen, read off real frames of the three
+// menus (DS3 1920x1080, DSR 2560x1440, DS2 2562x1440; scratch\launcher-open\real\final2, 2026-11-05 to 11-08). Another
+// game's bonfires are written into the host's own list: the host's frame, title line and key guide stay as they are,
+// and only what the list holds is replaced, in the host's own letters, row pitch and selection.
+struct Layout {
+    // The game picker (Dark Souls | Dark Souls II | Dark Souls III with the page buttons): its left end and line.
+    float pickX, pickY;
+    bool pickShade;  // over the world, not over the menu: a soft shade behind it
+    // What the list covers: the rectangle repainted in the menu's own ground colour.
+    float x0, y0, x1, y1;
+    unsigned ground;
+    // The rows: the text's left end, the first row's top, the pitch, how many fit, the selection band's ends.
+    float rowText, rowTop, rowPitch;
+    int rows;
+    float bandX0, bandX1;
+    float rowSize;
+    // The title line (the selected bonfire's area, DS3 / DS2; DSR's list has none): its left end and centre; < 0: none.
+    float titleX, titleY, titleSize;
+};
+
+const Layout& LayoutOf(GameId g) {
+    // DS3: "Travel" header at the top; the area's name with a rule under it, the game's own LB / RB area row, then the
+    // list of bonfire names; the picture panel to the right.
+    static const Layout ds3{0.335f, 0.0806f, false, 0.1328f, 0.1296f, 0.5323f, 0.8720f, 0x181617,
+                            0.2432f, 0.3222f, 0.0463f, 11, 0.2290f, 0.5220f, 1.0f, 0.2276f, 0.1556f, 1.0f};
+    // DSR: a framed list of names, ruled between the rows; no title line.
+    static const Layout dsr{0.0600f, 0.1230f, true, 0.1035f, 0.2430f, 0.3795f, 0.7275f, 0x070605,
+                            0.1100f, 0.2609f, 0.04232f, 11, 0.1085f, 0.3760f, 1.0f, -1, -1, 1.0f};
+    // DS2: the blue title bar (the bonfire's name), the area bar under it, then the grid, which the list replaces.
+    static const Layout ds2{0.1650f, 0.1050f, true, 0.1680f, 0.2420f, 0.7850f, 0.8170f, 0x0F0E0D,
+                            0.1850f, 0.2520f, 0.0500f, 11, 0.1720f, 0.7810f, 1.05f, 0.1850f, 0.2224f, 1.05f};
+    return g == GameId::Dsr ? dsr : g == GameId::Ds2 ? ds2 : ds3;
+}
+
+// The games by the names their own menus would use.
+const char* Caption(const std::string& game) { return game == "dsr" ? "Dark Souls" : game == "ds2" ? "Dark Souls II" : "Dark Souls III"; }
+
+ImU32 Rgb(unsigned rgb, float a = 1.0f) {
+    return IM_COL32((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF, static_cast<int>(a * 255.0f + 0.5f));
 }
 
 }  // namespace
 
 void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
-    const float base = 30.0f * scale;  // the plate font's design size: 30 px at 1080 lines
-
-    // The strip, in the host game's look: its header piece if the cache has one, else its panel.
-    {
-        const GameId g = v.host;
-        const ImU32 text = plate::TextColor(g), dim = plate::DimColor(g), accent = plate::AccentColor(g);
-        const float fs = base * 0.85f, small = base * 0.6f;
-        const float stripH = fs * 1.8f, hintW = fs * 2.4f;
-        // DS2's Travel list has its own header bar on the list's top edge ("The Far Fire", ds2-travel run 2026-11-05: our
-        // strip covered it) and no tab row of its own, so the strip sits above the menu's frame (its bottom at 11% of the
-        // screen height) with nothing drawn between. Elsewhere it sits on the list's top edge.
-        const bool aboveFrame = g == GameId::Ds2 && v.display.y > 0;
-        const float bottom = aboveFrame ? v.display.y * 0.110f : v.list0.y - 6 * scale;
-        const ImVec2 s0(v.list0.x, bottom - stripH), s1(v.list1.x, bottom);
-        const menu_style::Style* st = menu_style::Get(v.host == GameId::Dsr ? "dsr" : v.host == GameId::Ds2 ? "ds2" : "ds3");
-        const menu_style::Sprite* header = st ? st->Find("header") : nullptr;
-        // An opaque band from the strip down to the list: the game's own tab strip under ours (DS3's LB / RB row in its
-        // Travel menu, cross-travel run 3) stays covered while the tabs show. Not over DS2's header.
-        if (!aboveFrame)
-            dl->AddRectFilled(s0, ImVec2(s1.x, v.list0.y), st && st->backdrop ? (st->backdrop | IM_COL32_A_MASK) : IM_COL32(0, 0, 0, 255));
-        if (header) menu_style::Draw(dl, *header, s0, s1, scale);
-        else plate::Panel(dl, g, s0, s1, scale);
-        const float cy = (s0.y + s1.y) * 0.5f;
-        Centred(dl, font, small, s0.x, s0.x + hintW, cy, dim, ("LB / " + v.prevKey).c_str());
-        Centred(dl, font, small, s1.x - hintW, s1.x, cy, dim, ("RB / " + v.nextKey).c_str());
-        const char* games[3] = {"dsr", "ds2", "ds3"};
-        const float tabW = (s1.x - s0.x - hintW * 2) / 3;
-        for (int i = 0; i < 3; i++) {
-            float x0 = s0.x + hintW + tabW * i, x1 = x0 + tabW;
-            bool on = v.page == games[i];
-            if (on) dl->AddRectFilled(ImVec2(x0 + tabW * 0.25f, s1.y - 7 * scale), ImVec2(x1 - tabW * 0.25f, s1.y - 5 * scale), accent);
-            Centred(dl, font, fs, x0, x1, cy, on ? text : dim, TabCaption(games[i]));
-        }
-    }
-    if (v.native) return;  // the game's own list shows under the strip
-
-    // Another game's page, in that game's look over the list area: title, areas, its lit bonfires, the hints.
-    const GameId g = IdOf(v.page);
-    const menu_style::Style* st = menu_style::Get(v.page);
-    const ImU32 text = plate::TextColor(g), dim = plate::DimColor(g), accent = plate::AccentColor(g);
-    const ImU32 headerCol = st && st->header ? st->header : text;
+    const GameId g = v.host;
+    const Layout& L = LayoutOf(g);
+    const ImVec2 D = v.display.x > 0 ? v.display : ImGui::GetIO().DisplaySize;
+    const nativeui::Pen pen = nativeui::PenFor(g, font, scale);
+    const ImU32 text = nativeui::GuideColor(g);
+    const float lh = nativeui::LineHeight(pen);
+    const bool pad = nativeui::PadPrompts();
     const float k = scale;
-    const ImVec2 l0 = v.list0;
-    // Inside the screen with a margin (cross-travel run 3: at 1080p the page ran off the bottom); rows that do not fit
-    // scroll with the selection.
-    ImVec2 l1 = v.list1;
-    if (v.display.y > 0 && l1.y > v.display.y - 24 * k) l1.y = v.display.y - 24 * k;
-    if (v.display.x > 0 && l1.x > v.display.x - 24 * k) l1.x = v.display.x - 24 * k;
-    // An opaque ground first: the host's own menu must not show through the page's translucent art (the style's
-    // backdrop colour, made opaque, else black).
-    dl->AddRectFilled(l0, l1, st && st->backdrop ? (st->backdrop | IM_COL32_A_MASK) : IM_COL32(0, 0, 0, 255));
-    plate::Panel(dl, g, l0, l1, scale);
-    // DSR's bronze rails down both sides of its page (the right one mirrored).
-    if (const menu_style::Sprite* rail = st ? st->Find("rail") : nullptr) {
-        float rw = rail->width * k * 0.5f, inset = 6 * k;
-        menu_style::Sprite right = *rail;
-        std::swap(right.uv[0], right.uv[2]);
-        menu_style::Draw(dl, *rail, ImVec2(l0.x + inset, l0.y + inset), ImVec2(l0.x + inset + rw, l1.y - inset), k * 0.5f);
-        menu_style::Draw(dl, right, ImVec2(l1.x - inset - rw, l0.y + inset), ImVec2(l1.x - inset, l1.y - inset), k * 0.5f);
-    }
-    // Inside the frame art's border (its 9-slice margins), at least the style's padding.
-    const menu_style::Sprite* panelArt = st ? st->Find("panel") : nullptr;
-    float pad = (st && st->paddingPx ? st->paddingPx : 28) * k;
-    if (panelArt && panelArt->slice[0] * k + 8 * k > pad) pad = panelArt->slice[0] * k + 8 * k;
-    if (const menu_style::Sprite* rail = st ? st->Find("rail") : nullptr)  // and clear of the rails
-        if (rail->width * k * 0.5f + 14 * k > pad) pad = rail->width * k * 0.5f + 14 * k;
-    const float rowFs = (st && st->fontPx ? st->fontPx : 26) * k, titleFs = (st && st->headerFontPx ? st->headerFontPx : 30) * k;
-    const float rowH = (st && st->rowPx ? st->rowPx : 40) * k, areaH = (st && st->areaRowPx ? st->areaRowPx : 34) * k;
-    const float smallFs = rowFs * 0.8f;
-    float y = l0.y + pad;
-    // DS2's frame carries a header band across its top margin: the title goes under it.
-    if (g == GameId::Ds2 && panelArt && panelArt->slice[1] * k > y - l0.y) y = l0.y + panelArt->slice[1] * k;
 
-    // A middle dot, not a dash: the font atlas holds Latin-1 only.
-    std::string title = std::string("Travel \xC2\xB7 ") + overlay::GameShortTitle(v.page);
-    if (const menu_style::Sprite* header = st ? st->Find("header") : nullptr)
-        menu_style::Draw(dl, *header, ImVec2(l0.x + pad * 0.5f, y - titleFs * 0.25f), ImVec2(l1.x - pad * 0.5f, y + titleFs * 1.35f), k);
-    dl->AddText(font, titleFs, ImVec2(l0.x + pad, y), headerCol, title.c_str());
-    // DSR's bronze bar under the title.
-    if (const menu_style::Sprite* bar = st ? st->Find("bar") : nullptr) {
-        float by = y + titleFs * 1.3f, bh = bar->height * k * 0.5f;
-        menu_style::Draw(dl, *bar, ImVec2(l0.x + pad * 0.6f, by), ImVec2(l1.x - pad * 0.6f, by + bh), k * 0.5f);
-        y += bh;
-    }
-    y += titleFs * 1.8f;
-
-    const float footH = smallFs * 2.2f;
-    if (v.rows.empty()) {
-        std::string none = std::string("No lit bonfires in ") + overlay::GameShortTitle(v.page) + " yet.";
-        dl->AddText(font, rowFs, ImVec2(l0.x + pad, y), dim, none.c_str());
-    } else {
-        // Keep the selected bonfire in view.
-        int sel = -1;
-        for (size_t i = 0; i < v.rows.size(); i++)
-            if (!v.rows[i].header && v.rows[i].id == v.selected) sel = static_cast<int>(i);
-        const float bottom = l1.y - pad - footH;
-        int first = 0;
-        auto fits = [&](int from, int to) {
-            float h = 0;
-            for (int i = from; i <= to; i++) h += v.rows[i].header ? areaH : rowH;
-            return y + h <= bottom;
-        };
-        while (sel >= 0 && first < sel && !fits(first, sel)) first++;
-        const menu_style::Sprite* select = st ? st->Find("select") : nullptr;
-        const float rowsTop = y;
-        int last = first - 1;
-        for (int i = first; i < static_cast<int>(v.rows.size()); i++) {
-            const Row& r = v.rows[i];
-            float h = r.header ? areaH : rowH;
-            if (y + h > bottom) break;
-            last = i;
-            if (i == sel) {
-                ImVec2 a(l0.x + pad * 0.6f, y), b(l1.x - pad * 0.6f, y + h);
-                if (select && select->height > 30) {
-                    menu_style::Draw(dl, *select, a, b, k);  // DS2's glowing bar behind the row
-                } else {
-                    dl->AddRectFilled(a, b, IM_COL32(255, 255, 255, 24));
-                    if (select) menu_style::Draw(dl, *select, ImVec2(a.x, b.y - 5 * k), ImVec2(b.x, b.y), k * 0.5f);  // DS3's ember line
-                    else dl->AddRectFilled(ImVec2(a.x, b.y - 2 * k), ImVec2(b.x, b.y), accent);
-                }
-            }
-            float size = r.header ? smallFs : rowFs;
-            float x = l0.x + pad + (r.header ? 0 : pad * 1.2f);
-            dl->AddText(font, size, ImVec2(x, y + (h - size) * 0.5f), r.header ? dim : text, r.text.c_str());
-            y += h;
+    // ---- The game picker, in the host's own letters with its own LB / RB (or the page keys' caps).
+    {
+        const float size = 0.92f;
+        const nativeui::Prompt prev{"lb", "LB", nullptr, v.prevKey.c_str(), ""}, next{"rb", "RB", nullptr, v.nextKey.c_str(), ""};
+        const char* games[3] = {"dsr", "ds2", "ds3"};
+        const float gap = lh * 0.55f;
+        float w = nativeui::DrawButton(dl, pen, prev, pad, ImVec2(0, 0), size, 1, false) + gap;
+        for (const char* game : games) w += nativeui::TextWidth(pen, size, Caption(game)) + gap;
+        w += nativeui::DrawButton(dl, pen, next, pad, ImVec2(0, 0), size, 1, false);
+        float x = D.x * L.pickX;
+        const float y = D.y * L.pickY;
+        if (L.pickShade) {
+            const float m = lh * 0.9f;
+            const ImU32 dark = IM_COL32(0, 0, 0, 165), clear = IM_COL32(0, 0, 0, 0);
+            ImVec2 a(x - m, y - lh * 0.68f), b(x + w + m, y + lh * 0.68f);
+            dl->AddRectFilledMultiColor(a, ImVec2(x, b.y), clear, dark, dark, clear);
+            dl->AddRectFilled(ImVec2(x, a.y), ImVec2(x + w, b.y), dark);
+            dl->AddRectFilledMultiColor(ImVec2(x + w, a.y), b, dark, clear, clear, dark);
         }
-        // More rows above or below the ones shown: small arrows at the right edge.
-        const float ax = l1.x - pad, as = 6 * k;
-        if (first > 0)
-            dl->AddTriangleFilled(ImVec2(ax - as, rowsTop + as * 1.5f), ImVec2(ax + as, rowsTop + as * 1.5f), ImVec2(ax, rowsTop), dim);
-        if (last < static_cast<int>(v.rows.size()) - 1)
-            dl->AddTriangleFilled(ImVec2(ax - as, bottom - as * 1.5f), ImVec2(ax + as, bottom - as * 1.5f), ImVec2(ax, bottom), dim);
+        x += nativeui::DrawButton(dl, pen, prev, pad, ImVec2(x, y), size) + gap;
+        for (const char* game : games) {
+            const bool on = v.page == game;
+            const char* title = Caption(game);
+            x += nativeui::Text(dl, pen, size, ImVec2(x, y), on ? text : Fade(text, 0.42f), title) + gap;
+        }
+        nativeui::DrawButton(dl, pen, next, pad, ImVec2(x, y), size);
     }
-    dl->AddText(font, smallFs, ImVec2(l0.x + pad, l1.y - pad - smallFs * 1.2f), dim, "A / Enter  Travel      B / Esc  Back      LB / RB  Game");
+    if (v.native) return;  // the game's own list shows
+
+    // ---- Another game's bonfires, written into the host's own list.
+    const ImVec2 c0(D.x * L.x0, D.y * L.y0), c1(D.x * L.x1, D.y * L.y1);
+    dl->AddRectFilled(c0, c1, Rgb(L.ground));
+
+    // The bonfires in order, each with its area (the header row before it).
+    struct Fire {
+        const Row* row;
+        const std::string* area;
+    };
+    std::vector<Fire> fires;
+    static const std::string kNoArea;
+    const std::string* area = &kNoArea;
+    int sel = -1;
+    for (const Row& r : v.rows) {
+        if (r.header) {
+            area = &r.text;
+            continue;
+        }
+        if (r.id == v.selected) sel = static_cast<int>(fires.size());
+        fires.push_back({&r, area});
+    }
+    const std::string pageTitle = Caption(v.page);
+    const std::string& selArea = sel >= 0 ? *fires[sel].area : pageTitle;
+    const std::string selName = sel >= 0 ? fires[sel].row->text : pageTitle;
+
+    if (g == GameId::Ds3) {
+        // The area's name with the game's rule under it, where DS3 writes its own area.
+        const float ty = D.y * L.titleY;
+        nativeui::Text(dl, pen, L.titleSize, ImVec2(D.x * L.titleX, ty), Rgb(0xC8BE9E), selArea.c_str());
+        dl->AddLine(ImVec2(D.x * L.titleX, ty + lh * 0.55f), ImVec2(c1.x - 8 * k, ty + lh * 0.55f), Rgb(0x6E5F41), std::max(1.0f, k));
+        // The game's picture of its own bonfire, to the right, has nothing to do with this page: the page's game instead.
+        const ImVec2 p0(D.x * 0.5333f, D.y * 0.3287f), p1(D.x * 0.7568f, D.y * 0.5741f);
+        dl->AddRectFilled(p0, p1, Rgb(0x0B0A09));
+        dl->AddRect(p0, p1, Rgb(0x6E5F41, 0.8f), 0, 0, std::max(1.0f, k));
+        const float tw = nativeui::TextWidth(pen, 1.25f, pageTitle.c_str());
+        nativeui::Text(dl, pen, 1.25f, ImVec2((p0.x + p1.x - tw) * 0.5f, (p0.y + p1.y) * 0.5f), Rgb(0xC8BE9E), pageTitle.c_str());
+    } else if (g == GameId::Ds2) {
+        // DS2's blue title bar carries the bonfire's name and the bar under it the area: both repainted with ours.
+        const ImVec2 t0(D.x * 0.1722f, D.y * 0.1575f), t1(D.x * 0.7805f, D.y * 0.1895f);
+        dl->AddRectFilledMultiColor(t0, t1, Rgb(0x25404F), Rgb(0x25404F), Rgb(0x101D27), Rgb(0x101D27));
+        nativeui::Text(dl, pen, 1.25f, ImVec2(D.x * 0.1775f, (t0.y + t1.y) * 0.5f), Rgb(0xECE9E0), selName.c_str());
+        const ImVec2 a0(D.x * 0.1735f, D.y * 0.2075f), a1(D.x * 0.7795f, D.y * 0.2375f);
+        dl->AddRectFilled(a0, a1, Rgb(0x0C1014));
+        nativeui::Text(dl, pen, L.titleSize, ImVec2(D.x * L.titleX, D.y * L.titleY), Rgb(0xDAD7CE), selArea.c_str());
+    }
+
+    const float pitch = D.y * L.rowPitch, top = D.y * L.rowTop;
+    const float bx0 = D.x * L.bandX0, bx1 = D.x * L.bandX1, tx = D.x * L.rowText;
+    if (g == GameId::Dsr) {
+        // DSR rules its list between the rows.
+        for (int i = 0; i <= L.rows; i++) {
+            float y = top + pitch * i;
+            if (y > c1.y) break;
+            dl->AddLine(ImVec2(bx0, y), ImVec2(bx1, y), Rgb(0x3A220E), std::max(1.0f, 1.3f * k));
+        }
+    }
+    if (fires.empty()) {
+        std::string none = std::string("No lit bonfires in ") + pageTitle + " yet";
+        nativeui::Text(dl, pen, L.rowSize, ImVec2(tx, top + pitch * 0.5f), Fade(text, 0.6f), none.c_str());
+        return;
+    }
+    // The selected bonfire stays in view.
+    int first = 0;
+    if (sel >= L.rows) first = sel - L.rows + 1;
+    const menu_style::Style* st = menu_style::Get(g == GameId::Dsr ? "dsr" : g == GameId::Ds2 ? "ds2" : "ds3");
+    const menu_style::Sprite* select = st ? st->Find("select") : nullptr;
+    for (int i = 0; i < L.rows && first + i < static_cast<int>(fires.size()); i++) {
+        const int at = first + i;
+        const float y0 = top + pitch * i, y1 = y0 + pitch;
+        if (at == sel) {
+            ImVec2 a(bx0, y0 + 1 * k), b(bx1, y1 - 1 * k);
+            if (g == GameId::Dsr) {
+                dl->AddRectFilled(a, b, IM_COL32(112, 48, 16, 240));  // DSR's burnt orange, edge to edge
+            } else if (g == GameId::Ds2 && select) {
+                menu_style::Draw(dl, *select, a, b, k);                // DS2's glowing bar
+            } else {
+                // DS3: a warm glow that fades to the right, its ember line under the row.
+                const ImU32 warm = IM_COL32(232, 118, 42, 96), none = IM_COL32(232, 118, 42, 0);
+                dl->AddRectFilledMultiColor(a, b, warm, none, none, warm);
+                if (select) menu_style::Draw(dl, *select, ImVec2(a.x, b.y - 5 * k), ImVec2(b.x, b.y), k * 0.5f);
+            }
+        }
+        nativeui::Text(dl, pen, L.rowSize, ImVec2(tx, (y0 + y1) * 0.5f), at == sel ? text : Fade(text, 0.88f),
+                       fires[at].row->text.c_str());
+        // DSR's list has no title line: the area sits at the row's right end, small.
+        if (g == GameId::Dsr && !fires[at].area->empty() && *fires[at].area != fires[at].row->text) {
+            const float aw = nativeui::TextWidth(pen, 0.72f, fires[at].area->c_str());
+            if (tx + nativeui::TextWidth(pen, L.rowSize, fires[at].row->text.c_str()) + lh * 0.8f > bx1 - aw - lh * 0.25f) continue;
+            nativeui::Text(dl, pen, 0.72f, ImVec2(bx1 - aw - lh * 0.25f, (y0 + y1) * 0.5f), Fade(text, 0.5f), fires[at].area->c_str());
+        }
+    }
+    // More above or below: the small arrows DSR and DS2 put at their lists' edge.
+    const float ax = bx1 + 10 * k, as = 6 * k;
+    if (first > 0) dl->AddTriangleFilled(ImVec2(ax - as, top + as * 1.5f), ImVec2(ax + as, top + as * 1.5f), ImVec2(ax, top), Fade(text, 0.7f));
+    if (first + L.rows < static_cast<int>(fires.size())) {
+        const float by = top + pitch * L.rows;
+        dl->AddTriangleFilled(ImVec2(ax - as, by - as * 1.5f), ImVec2(ax + as, by - as * 1.5f), ImVec2(ax, by), Fade(text, 0.7f));
+    }
 }
 
 }  // namespace travel_tabs
