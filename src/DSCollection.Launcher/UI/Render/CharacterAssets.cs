@@ -256,7 +256,7 @@ public static class CharacterAssets
         // game's own piece, when it drew one.
         missing.RemoveWhere(r => r.EndsWith("Weapon", StringComparison.Ordinal) && own.Parts.Any(p => p.Role == r)
             && !fill.Parts.Any(p => p.Role == r && p.Meshes.Count > 0));
-        if (missing.Count == 0) return own;
+        if (missing.Count == 0) return own with { Notes = own.Notes.Where(n => !n.Contains("GearPort's conversion", StringComparison.Ordinal)).ToList() };
         var notes = own.Notes.Where(n => !missing.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))
             .Concat(missing.Select(r => $"{r}: no version of its own in this game, drawn as Dark Souls III's"));
         return PartFill.Replace(own, fill, missing, notes, look);
