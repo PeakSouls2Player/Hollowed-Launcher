@@ -98,7 +98,7 @@ public partial class InventoryScreen : Control
     VBoxContainer _detail = null!;
     Button _equip = null!, _unequip = null!, _inspect = null!;
     VBoxContainer _statusBody = null!;
-    Label _status = null!;
+    Label _status = null!, _pickNote = null!;
     LoadoutsPanel _loadouts = null!;
 
     /// <summary>
@@ -283,6 +283,18 @@ public partial class InventoryScreen : Control
         reload.Pressed += LoadCharacters;
         top.AddChild(reload);
         stage.AddChild(top);
+        // Under the picker: what picking another shared character did (switched, or why not). The status line at the foot
+        // of the left column is below the fold on a 1380 px window, so this sits where the player just clicked.
+        _pickNote = Ui.Label("", "BodyLabel");
+        _pickNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _pickNote.HorizontalAlignment = HorizontalAlignment.Right;
+        _pickNote.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
+        _pickNote.GrowHorizontal = GrowDirection.Begin;
+        _pickNote.CustomMinimumSize = new Vector2(520, 0);
+        _pickNote.OffsetTop = 60;
+        _pickNote.OffsetRight = -16;
+        _pickNote.Visible = false;
+        stage.AddChild(_pickNote);
 
         // Bottom: whose body the one character is drawn on. On a dark plate of its own: the names sat straight on the
         // character's legs and shield and could not be read there.
@@ -456,7 +468,7 @@ public partial class InventoryScreen : Control
         // MASTER and booting DS3 loaded MP). The root switches, then this page reads the save again.
         if (picked && SharedCharacterPicked != null && SetAsideCharacterAt(c.Character.Slot, c.SavePath) is { } name)
         {
-            SetStatus($"Switching to {name}…");
+            ShowPickNote($"Switching to {name}…");
             SharedCharacterPicked.Invoke(c.Character.Slot, c.SavePath);
             return;
         }
@@ -473,7 +485,7 @@ public partial class InventoryScreen : Control
     public void SharedCharacterSwitched(bool ok, string message)
     {
         if (!ok) LoadCharacters();   // a switch that worked has already reloaded the page (SharedCharacterChanged)
-        SetStatus(ok ? message : $"{message}  Still playing the character shown.");
+        ShowPickNote(ok ? message : $"{message}  Still playing the character shown.");
     }
 
     /// <summary>The shared character in play changed (any switch): show it.</summary>
@@ -1143,6 +1155,15 @@ public partial class InventoryScreen : Control
     }
 
     void SetStatus(string text) => _status.Text = text;
+
+    /// <summary>The line under the character picker (also the status line); it fades after 12 s.</summary>
+    void ShowPickNote(string text)
+    {
+        SetStatus(text);
+        _pickNote.Text = text;
+        _pickNote.Visible = text.Length > 0;
+        if (text.Length > 0 && IsInsideTree()) GetTree().CreateTimer(12).Timeout += () => { if (IsInstanceValid(_pickNote) && _pickNote.Text == text) _pickNote.Visible = false; };
+    }
 
     void SaveSettings()
     {
