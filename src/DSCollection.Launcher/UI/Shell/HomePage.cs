@@ -89,14 +89,14 @@ public partial class HomePage : Control
         row.AddChild(CharacterSlot);
         row.AddChild(BuildCard());
 
-        // Music on or off (a lyre, top right); its volume slider shows while the pointer is on it.
+        // Music on or off (a speaker, top right); its volume slider shows while the pointer is on it.
         var music = new MusicToggle(Sound);
         music.Changed += () => SoundChanged?.Invoke();
         AddChild(music);
         music.SetAnchorsAndOffsetsPreset(LayoutPreset.TopRight);
         music.GrowHorizontal = GrowDirection.Begin;
         music.OffsetRight = -40;
-        music.OffsetTop = 20;
+        music.OffsetTop = 16;
 
         // Over everything else on the page.
         _guide = new PlayModeGuidePanel(g => GuideFor(g));

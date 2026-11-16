@@ -17,13 +17,14 @@ public partial class LauncherRoot
     {
         _savedCharacters = new SavedCharacters(_characters);
         page.Characters = _savedCharacters;
-        page.CharacterSwitchRequested += id => SwitchCharacter(page, id);
+        page.CharacterSwitchRequested += id => SwitchCharacter(id, page.CharacterSwitched);
     }
 
-    void SwitchCharacter(SettingsPage page, string id)
+    /// <summary>Switches the shared character in play; <paramref name="answer"/> gets whether it worked and the line to show.</summary>
+    void SwitchCharacter(string id, Action<bool, string> answer)
     {
         if (_savedCharacters == null) return;
-        if (_launching || _inGame) { page.CharacterSwitched(false, "Close the game first, then switch."); return; }
+        if (_launching || _inGame) { answer(false, "Close the game first, then switch."); return; }
         SwitchOutcome r;
         try { r = _savedCharacters.SwitchTo(id); }
         catch (TimeoutException ex) { r = new(false, ex.Message, null); }
@@ -39,6 +40,6 @@ public partial class LauncherRoot
             _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
             _home.ShowPlayMode(_settings.PlayMode);
         }
-        page.CharacterSwitched(r.Ok, r.Message);
+        answer(r.Ok, r.Message);
     }
 }

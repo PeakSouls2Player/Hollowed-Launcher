@@ -74,6 +74,7 @@ public static class CharacterAssets
                 var face = DsrFaceGen.Read(Path.Combine(install, "facegen", "FaceGen.fgbnd"));
                 return new Ds3CharacterAssembler([gearPort, install], new DsrModelTable(gameParam, paramdefs, gearPort))
                 {
+                    FallbackSkeleton = "dsr-c0000",
                     DrawModelZero = true,
                     // DSR's player face is FaceGen-made at run time (DsrFaceGen: its FaceGen head, here FaceGen's mean face);
                     // FC_M_9000, its stock NPC head with no eyes, stands in only when FaceGen.fgbnd cannot be read.
@@ -95,6 +96,7 @@ public static class CharacterAssets
             {
                 return new Ds3CharacterAssembler([install], new DsrOwnTable(gameParam, paramdefs))
                 {
+                    FallbackSkeleton = "dsr-c0000",
                     DrawModelZero = true,
                     // For a DSR save's own head (AssembleAsync); NPC figures keep their stock heads (BodyParts, their look's Parts).
                     DsrFace = DsrFaceGen.Read(Path.Combine(install, "facegen", "FaceGen.fgbnd")),
@@ -108,7 +110,7 @@ public static class CharacterAssets
         _assembler = Task.Run<Ds3CharacterAssembler?>(() =>
         {
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            try { var made = new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)); PerfProbe.Note("DS3 assembler built (background)", sw.Elapsed.TotalMilliseconds); return made; }
+            try { var made = new Ds3CharacterAssembler(dirs, new Ds3ModelTable(regulation)) { FallbackSkeleton = "ds3-c0000" }; PerfProbe.Note("DS3 assembler built (background)", sw.Elapsed.TotalMilliseconds); return made; }
             catch (Exception ex)
             {
                 Problem = $"Could not read {Path.GetFileName(regulation)}: {ex.Message}";
