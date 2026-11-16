@@ -22,7 +22,7 @@ public partial class SavesPage : Control
     readonly Dictionary<string, RestorePointSummary> _summaries = new();
     // Plans read the backup, so they are made off the main thread and kept until the list is rebuilt.
     readonly Dictionary<string, RestorePlan?> _plans = new();
-    readonly List<Button> _tabs = [];
+    WorldSwitch _worldSwitch = null!;
     Game? _filter;
     RestorePoint? _selected;
     bool _confirming, _busy;
@@ -78,11 +78,11 @@ public partial class SavesPage : Control
         head.AddChild(folder);
         col.AddChild(head);
 
-        var tabs = Ui.HBox(28);
-        var group = new ButtonGroup();
-        AddTab(tabs, group, null, "All worlds");
-        foreach (var style in WorldStyle.All) AddTab(tabs, group, style.Game, style.Title);
-        col.AddChild(tabs);
+        // The world switch every page shares (LT / RT), led by all worlds.
+        _worldSwitch = new WorldSwitch("All worlds");
+        _worldSwitch.WorldChosen += game => { _filter = game; Rebuild(); };
+        _worldSwitch.Select(0);
+        col.AddChild(_worldSwitch);
         col.AddChild(Ui.Rule(1400));
 
         var body = Ui.HBox(28);
@@ -104,16 +104,7 @@ public partial class SavesPage : Control
         col.AddChild(_status);
 
         VisibilityChanged += () => { if (IsVisibleInTree()) Rebuild(); };
-        _tabs[0].SetPressedNoSignal(true);
         Rebuild();
-    }
-
-    void AddTab(HBoxContainer tabs, ButtonGroup group, Game? game, string title)
-    {
-        var b = new Button { Text = title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-        b.Pressed += () => { _filter = game; Rebuild(); };
-        _tabs.Add(b);
-        tabs.AddChild(b);
     }
 
     void Rebuild()

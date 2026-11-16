@@ -79,9 +79,15 @@ public partial class HomePage : Control
         if (!Simple) MakeView();
         AddChild(Scrim());
 
+        // The bonfire's one menu; Travel swaps it for the world choice (HomePage.Menu.cs).
+        _main = BuildMain();
+        AddChild(_main);
+
         var row = Ui.HBox(0);
         row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         row.MouseFilter = MouseFilterEnum.Ignore;
+        row.Visible = false;
+        _travelView = row;
         AddChild(row);
 
         row.AddChild(BuildMenu());
@@ -108,8 +114,13 @@ public partial class HomePage : Control
         Refresh();
         Highlight(_world, announce: false);
         CallDeferred(MethodName.FocusWorld);
-        Resized += () => PlaceCover(instant: true);
+        // Back on Home from a section: the menu again, not a world choice left open.
+        VisibilityChanged += () => { if (IsVisibleInTree() && _travelOpen && !KeepTravelOpen) CloseTravel(instant: true); };
+        // DSC_HOME_VIEW=travel opens the world choice (screenshots).
+        if (KeepTravelOpen) OpenTravel(instant: true);
     }
+
+    static bool KeepTravelOpen => DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_HOME_VIEW") == "travel";
 
     // The bonfire scene behind the whole page (the gap between menu and card lets the mouse through to it).
     void MakeView()
@@ -142,7 +153,6 @@ public partial class HomePage : Control
             if (_shown != null) _view!.ShowCharacter(_shown);
             ShowHub(_world);
         }
-        PlaceCover(instant: true);
     }
 
     // A shade from the left edge and the bottom under the world list, so its lines read on a bright hub (Majula's sand).
@@ -179,61 +189,32 @@ public partial class HomePage : Control
             buttons[i].FocusNeighborBottom = (i == buttons.Count - 1 ? (Control)_travel : buttons[i + 1]).GetPath();
         }
         _travel.FocusNeighborTop = buttons[^1].GetPath();
-        _worldButtons[_world].GrabFocus();
-        WireContinueFocus(buttons);
+        _warp.FocusNeighborBottom = buttons[0].GetPath();
+        buttons[0].FocusNeighborTop = _warp.GetPath();
+        RefreshContinue();
+        WireMenuFocus();
+        // Keys and the pad land on the menu at once; a mouse player's cursor lights an entry when it gets there.
+        if (IsVisibleInTree() && Pad.PadInput.Device != Pad.InputDevice.Mouse) (_travelOpen ? _worldButtons[_world] : MenuDefault()).GrabFocus();
     }
 
-    // The chosen world's cover, flat beside the world list and level with its title (box art from the themes folder).
-    // Not in Simple, where the world's key art fills the page.
-    CoverPoster? _cover;
     Control _menu = null!;
+    Button _warp = null!;
 
-    void PlaceCover(bool instant = false)
-    {
-        if (!IsInsideTree() || !_worldButtons.TryGetValue(_world, out var chosen)) return;
-        if (Simple || InGame) { _cover?.Fade(); return; }
-        if (_cover == null)
-        {
-            _cover = new CoverPoster();
-            AddChild(_cover);
-        }
-        // Clear of the widest title at its chosen size, centred on the chosen world's title and lines, inside the list.
-        float x = _worldButtons.Values.Max(b => b.GetGlobalRect().End.X) + 44;
-        var entry = (Control)chosen.GetParent().GetParent();
-        var rect = entry.GetGlobalRect();
-        float top = _worldButtons.Values.Min(b => b.GetGlobalRect().Position.Y) - 8;
-        // Above the Travel button: at a larger UI scale it is wider than the titles and would run under the cover.
-        float bottom = _travel.GetGlobalRect().Position.Y - 16;
-        float height = CoverPoster.HeightFor(_world);
-        float y = Math.Clamp(rect.GetCenter().Y - height / 2, top, Math.Max(top, bottom - height));
-        var at = new Vector2(x, y) - GlobalPosition;
-        if (instant && _cover.Modulate.A > 0.05f) _cover.Position = at;
-        _cover.ShowAt(_world, at);
-    }
-
-    /// <summary>A cover arrived in the themes folder (GameArtImporter): show it.</summary>
-    public void RefreshCover() => PlaceCover(instant: true);
-
-    public override void _Process(double delta)
-    {
-        // The titles ease to their new sizes for 0.35 s after a choice; the cover follows them once they settle.
-        if (_coverAfter < 0) return;
-        _coverAfter -= delta;
-        if (_coverAfter < 0) PlaceCover();
-    }
-
-    double _coverAfter = -1;
-
+    // The world choice (Travel): the three worlds as a title-screen list, the Travel button, the play mode, and the way
+    // to the bonfire list.
     Control BuildMenu()
     {
         var col = Ui.VBox(0);
         _menu = col;
-        col.Alignment = BoxContainer.AlignmentMode.End;
+        col.Alignment = BoxContainer.AlignmentMode.Center;
         col.CustomMinimumSize = new Vector2(620, 0);
-        col.AddChild(BuildOnline());
-        col.AddChild(BuildContinue());
-        col.AddChild(Ui.Label("CHOOSE YOUR WORLD", "Caption"));
-        col.AddChild(Ui.Margin(Ui.Rule(300), 0, 6, 0, 18));
+        var heading = new Label { Text = "Travel" };
+        heading.AddThemeFontOverride("font", LauncherTheme.Serif);
+        heading.AddThemeFontSizeOverride("font_size", 34);
+        heading.AddThemeColorOverride("font_color", LauncherTheme.Bone);
+        col.AddChild(heading);
+        col.AddChild(Ui.Label("Choose your world", "ItalicLabel"));
+        col.AddChild(Ui.Margin(Ui.Rule(340), 0, 6, 0, 18));
 
         foreach (var style in WorldStyle.All)
         {
@@ -247,8 +228,8 @@ public partial class HomePage : Control
             var b = new Button { Text = style.Title, ThemeTypeVariation = "WorldButton", Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand };
             b.AddThemeFontOverride("font", LauncherTheme.Display);
             b.FocusEntered += () => Highlight(game);
-            // Picking a world only chooses it (its hub, light and music); only the Travel button launches.
-            b.Pressed += () => Highlight(game);
+            // The pointer chooses a world (Travel launches); A or Enter on the world already chosen travels there.
+            b.Pressed += () => { if (game == _world && Pad.PadInput.Device != Pad.InputDevice.Mouse) TravelRequested?.Invoke(game); else Highlight(game); };
             _worldButtons[game] = b;
             titleRow.AddChild(b);
             entry.AddChild(titleRow);
@@ -287,7 +268,15 @@ public partial class HomePage : Control
         modeRow.AddChild(how);
         col.AddChild(Ui.Margin(modeRow, 30, 12, 0, 0));
 
-        return Ui.Margin(col, 96, 40, 40, 96);
+        // The bonfire list (World, Warp): travel straight to a bonfire of any world instead of the last one rested at.
+        _warp = new Button { Text = "Warp to a bonfire  ›", ThemeTypeVariation = "NavButton", Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand, SizeFlagsHorizontal = SizeFlags.ShrinkBegin };
+        _warp.AddThemeFontOverride("font", LauncherTheme.Serif);
+        _warp.AddThemeFontSizeOverride("font_size", 20);
+        _warp.AddThemeColorOverride("font_color", LauncherTheme.Text);
+        _warp.Pressed += () => BonfiresRequested?.Invoke();
+        col.AddChild(Ui.Margin(_warp, 30, 16, 0, 0));
+
+        return Ui.Margin(col, 96, 40, 40, 60);
     }
 
     // "12 online now · 3 at the bonfire" over the world list, with a slow ember pulse. Hidden until the server answers.
@@ -341,6 +330,7 @@ public partial class HomePage : Control
         _mode = mode;
         if (_modeChip == null) return;
         _modeChip.SetMode(mode);
+        ShowEdition();
         _guide?.Show(mode);
         ShowTravel();
         ShowCard(_world, animate: true);
@@ -415,7 +405,6 @@ public partial class HomePage : Control
         ShowCard(game, animate: changed);
         ShowHub(game);
         SizeWorlds(game);
-        _coverAfter = 0.38;
         if (announce && changed) WorldFocused?.Invoke(game);
         else if (announce && !changed) WorldFocused?.Invoke(game);
     }
@@ -555,9 +544,16 @@ public partial class HomePage : Control
     public override void _UnhandledInput(InputEvent e)
     {
         if (!IsVisibleInTree() || _guide.Visible) return;
-        if (e.IsActionPressed("ui_accept") && GetViewport().GuiGetFocusOwner() == null)
+        // B or Esc on the world choice: back to the menu.
+        if (_travelOpen && e.IsActionPressed("ui_cancel") && !InGame)
         {
-            TravelRequested?.Invoke(_world);
+            CloseTravel();
+            AcceptEvent();
+        }
+        else if (e.IsActionPressed("ui_accept") && GetViewport().GuiGetFocusOwner() == null)
+        {
+            if (_travelOpen) TravelRequested?.Invoke(_world);
+            else MenuDefault().GrabFocus();
             AcceptEvent();
         }
     }

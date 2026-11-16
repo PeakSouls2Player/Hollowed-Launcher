@@ -25,7 +25,7 @@ public partial class MapPage : Control
     readonly Roster _roster;
     readonly LauncherSettings _settings;
     readonly WorldMap _map = new();
-    readonly Dictionary<Game, Button> _tabs = new();
+    WorldSwitch _worldSwitch = null!;
     readonly Dictionary<Game, string> _selected = new();
     Game _game;
     WorldMapView? _view;
@@ -61,7 +61,7 @@ public partial class MapPage : Control
     {
         _game = ScreenshotWorld ?? game;
         _editing = null; // a pin being written belongs to the world that was shown
-        if (_tabs.TryGetValue(game, out var tab)) tab.SetPressedNoSignal(true);
+        _worldSwitch?.SelectWorld(_game);
         Rebuild();
     }
 
@@ -80,6 +80,10 @@ public partial class MapPage : Control
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
+        // The world switch every page shares (LT / RT), first on the page as everywhere.
+        _worldSwitch = new WorldSwitch();
+        _worldSwitch.WorldChosen += g => { if (g is { } game) { Show(game); WorldFocused?.Invoke(game); } };
+        col.AddChild(_worldSwitch);
         var head = Ui.HBox(28);
         var titles = Ui.VBox(0);
         titles.AddChild(Ui.Label("THE WORLD", "Caption"));
@@ -89,20 +93,6 @@ public partial class MapPage : Control
         titles.AddChild(_summary);
         head.AddChild(titles);
         head.AddChild(Ui.Spacer());
-        var tabs = Ui.HBox(28);
-        tabs.SizeFlagsVertical = SizeFlags.ShrinkEnd;
-        var group = new ButtonGroup();
-        // Play order, like the Bonfires page's world filter.
-        foreach (var style in new[] { WorldStyle.Dsr, WorldStyle.Ds2, WorldStyle.Ds3 })
-        {
-            var g = style.Game;
-            var b = new Button { Text = style.Realm, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { Show(g); WorldFocused?.Invoke(g); };
-            GameEmblem.OnButton(b, g, 20, dimIdle: true);
-            _tabs[g] = b;
-            tabs.AddChild(b);
-        }
-        head.AddChild(tabs);
         col.AddChild(head);
         col.AddChild(Ui.Rule(1400));
 

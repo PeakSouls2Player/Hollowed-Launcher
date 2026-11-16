@@ -29,17 +29,17 @@ public partial class LauncherRoot
         _pad.TabStep += dir =>
         {
             if (_chooser.Visible || _quitPrompt.Visible) return;
-            // A page whose own tabs come first (Merchants' worlds) keeps the triggers.
-            if (_pages[_page] is not IPadOwnTabs { OwnsTabs: true } && _nav.StepInGroup(dir) is int page and >= 0) GoTo(page);
-            else if (_pages[_page] is IPadTabs tabs)
+            // The triggers belong to the page: its world switch or its categories (the header's tabs are on the bumpers).
+            if (_pages[_page] is IPadOwnTabs { OwnsTabs: false }) return;
+            if (_pages[_page] is IPadTabs tabs)
             {
                 tabs.StepTab(dir);
                 _audio.Move();
                 if (PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
             }
         };
-        // Menu: Settings and back (over a game, back to the last page outside Settings, as there is no Home).
-        _pad.MenuPressed += () => { if (!_chooser.Visible && !_quitPrompt.Visible) GoToPage(_pages[_page] is SettingsPage ? (_inGame ? _inGameMain : "Home") : "Settings"); };
+        // Menu (Start): the quick menu, to jump between sections from anywhere.
+        _pad.MenuPressed += () => ToggleQuickMenu();
         AddChild(_pad);
 
         _prompts = new PromptBar { Source = PadPrompts };
@@ -156,7 +156,8 @@ public partial class LauncherRoot
         }
         if (_inGame) hints.Add(PadButton.B, "Back to game");
         else if (page != _home) hints.Add(PadButton.B, "Back");
-        hints.Add(PadButton.LB, "Sections").Add(PadButton.RB, "Sections");
-        if (_nav.StepInGroup(1) >= 0 || page is IPadTabs) hints.Add(PadButton.LT, "Tabs").Add(PadButton.RT, "Tabs");
+        if (_nav.StepTab(1) != null) hints.Add(PadButton.LB, "Pages").Add(PadButton.RB, "Pages");
+        if (page is IPadTabs and not IPadOwnTabs { OwnsTabs: false }) hints.Add(PadButton.LT, "Switch").Add(PadButton.RT, "Switch");
+        if (PadInput.Device == InputDevice.Pad) hints.Add(PadButton.Menu, "Menu");
     }
 }

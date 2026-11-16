@@ -20,11 +20,11 @@ public static class PadBindings
         (PadButton.B, "ui_cancel", "Back"),
         (PadButton.X, "pad_x", "Page action"),
         (PadButton.Y, "pad_y", "Second page action"),
-        (PadButton.LB, "nav_prev", "Previous section"),
-        (PadButton.RB, "nav_next", "Next section"),
-        (PadButton.LT, "nav_sub_prev", "Previous tab"),
-        (PadButton.RT, "nav_sub_next", "Next tab"),
-        (PadButton.Menu, "pad_menu", "Settings"),
+        (PadButton.LB, "nav_prev", "Previous page"),
+        (PadButton.RB, "nav_next", "Next page"),
+        (PadButton.LT, "nav_sub_prev", "Previous world or category"),
+        (PadButton.RT, "nav_sub_next", "Next world or category"),
+        (PadButton.Menu, "pad_menu", "Quick menu"),
     ];
 
     /// <summary>Physical pad buttons a binding may use (View is Back to game; the d-pad moves the focus).</summary>

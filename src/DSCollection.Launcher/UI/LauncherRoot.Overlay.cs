@@ -505,7 +505,7 @@ public partial class LauncherRoot
     {
         if (!_inGame) return;
         _inGamePage = Pages[index];
-        if (NavBar.GroupOf(Pages[index]) != "Settings") _inGameMain = Pages[index];
+        if (NavBar.GroupOf(Pages[index]) != "System") _inGameMain = Pages[index];
     }
 
     /// <summary>A card over a page whose work waits for the launcher, shown only while the launcher is over a game.</summary>

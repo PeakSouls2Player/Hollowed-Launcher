@@ -13,7 +13,7 @@ namespace DSCollection.Launcher.UI.Shell;
 /// covenants are never carried from one world to another, so nothing here compares or maps them across games.
 /// No covenant art ships with the launcher: each covenant gets a drawn sigil in its world's colour.
 /// </summary>
-public partial class CovenantsPage : Control
+public partial class CovenantsPage : Control, Pad.IPadTabs
 {
     readonly Roster _roster;
     VBoxContainer _rows = null!;
@@ -28,6 +28,9 @@ public partial class CovenantsPage : Control
 
     public CovenantsPage() : this(null!) { }
 
+    /// <summary>LT / RT: Status' other page (Attributes).</summary>
+    public void StepTab(int dir) => StatusSwitch.Step("Covenants");
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -36,7 +39,7 @@ public partial class CovenantsPage : Control
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
-        col.AddChild(Ui.Label("COVENANTS", "Caption"));
+        col.AddChild(StatusSwitch.Build("Covenants"));
         col.AddChild(Ui.Label("Oaths sworn in each world", "TitleLabel"));
         col.AddChild(Ui.Label("Each world keeps its own covenant, read from its own save. Nothing here is carried between worlds.", "ItalicLabel"));
 

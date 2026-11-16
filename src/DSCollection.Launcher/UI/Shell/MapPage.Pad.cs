@@ -3,8 +3,11 @@ using Godot;
 
 namespace DSCollection.Launcher.UI.Shell;
 
-public partial class MapPage
+public partial class MapPage : Pad.IPadTabs
 {
+    /// <summary>LT / RT step the world.</summary>
+    public void StepTab(int dir) => _worldSwitch.Step(dir);
+
     /// <summary>The area map on a pad: the d-pad walks the areas (MapCanvas._GuiInput), A travels to the one picked.</summary>
     sealed partial class MapCanvas : IPadHints
     {

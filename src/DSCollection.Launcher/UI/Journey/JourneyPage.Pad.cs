@@ -2,14 +2,8 @@ using DSCollection.Launcher.UI.Shell.Pad;
 
 namespace DSCollection.Launcher.UI.Journey;
 
-/// <summary>LT / RT step Overview, Timeline and Achievements.</summary>
+/// <summary>LT / RT step the world (The Trilogy, then the three games); Overview, Timeline and Achievements are header tabs (LB / RB).</summary>
 public partial class JourneyPage : IPadTabs
 {
-    public void StepTab(int dir)
-    {
-        var views = Enum.GetValues<View>();
-        _view = views[((Array.IndexOf(views, _view) + dir) % views.Length + views.Length) % views.Length];
-        _tabs[_view].SetPressedNoSignal(true);
-        Rebuild();
-    }
+    public void StepTab(int dir) => _worldSwitch.Step(dir);
 }

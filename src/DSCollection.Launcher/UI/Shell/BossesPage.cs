@@ -21,7 +21,7 @@ public partial class BossesPage : Control
     readonly Roster _roster;
     Game _game;
     Filter _filter = Filter.All;
-    readonly Dictionary<Game, Button> _tabs = new();
+    WorldSwitch _worldSwitch = null!;
     readonly Dictionary<Filter, Button> _filters = new();
     Label _tally = null!, _deaths = null!, _who = null!;
     ProgressBar _progress = null!;
@@ -149,17 +149,10 @@ public partial class BossesPage : Control
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         col.SizeFlagsStretchRatio = 0.82f;
 
-        var tabs = Ui.HBox(28);
-        var group = new ButtonGroup();
-        foreach (var style in WorldStyle.All)
-        {
-            var g = style.Game;
-            var b = new Button { Text = style.Title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { Show(g); WorldFocused?.Invoke(g); };
-            _tabs[g] = b;
-            tabs.AddChild(b);
-        }
-        col.AddChild(tabs);
+        // The world switch every page shares (LT / RT).
+        _worldSwitch = new WorldSwitch();
+        _worldSwitch.WorldChosen += g => { if (g is { } game) { Show(game); WorldFocused?.Invoke(game); } };
+        col.AddChild(_worldSwitch);
 
         var head = Ui.HBox(24);
         var titles = Ui.VBox(0);
@@ -223,7 +216,7 @@ public partial class BossesPage : Control
         if (_startBoss is { } start) game = start.Game;
         if (_game != game) CloseDetail();
         _game = game;
-        if (_tabs.TryGetValue(game, out var tab)) tab.SetPressedNoSignal(true);
+        _worldSwitch?.SelectWorld(game);
         Rebuild();
         if (_startBoss is { } again && !_detail.Visible) Callable.From(() => OpenDetail(again.Boss)).CallDeferred();
     }

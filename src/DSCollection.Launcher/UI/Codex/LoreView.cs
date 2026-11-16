@@ -223,7 +223,7 @@ public partial class LoreView : HBoxContainer
         }
         row.AddChild(Ui.Spacer());
         // Gear and spells the planner knows: straight into the plan on the Builds tab.
-        if (item != null && _page.Builds.ItemFor(item.Game, item.Category, item.Id) is { } gear)
+        if (item != null && _page.Builds?.ItemFor(item.Game, item.Category, item.Id) is { } gear)
             row.AddChild(CodexUi.SmallButton("Plan a build with it", () => _page.PlanWith(gear)));
         row.AddChild(CodexUi.SmallButton("Read on the wiki", () => _page.OpenWikiPage(name, game)));
         _content.AddChild(row);

@@ -62,7 +62,6 @@ public partial class LauncherRoot
                 {
                     if (!IsInstanceValid(this)) return;
                     _backdrop.Refresh();
-                    _home.RefreshCover();
                     _home.RefreshContinue();
                 }).CallDeferred();
         });

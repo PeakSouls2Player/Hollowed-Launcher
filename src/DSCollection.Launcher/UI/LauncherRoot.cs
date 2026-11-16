@@ -238,9 +238,7 @@ public partial class LauncherRoot : Control
         _chrome = chrome;
         AddChild(chrome);
         _nav = new NavBar(Pages);
-        _nav.PageChosen += i => GoTo(i);
         _nav.SetMode(_settings.PlayMode);
-        _nav.ModePressed += () => OpenPlayModeChooser();
         chrome.AddChild(_nav);
         _pageHost = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, ClipContents = true };
         chrome.AddChild(_pageHost);
@@ -282,7 +280,8 @@ public partial class LauncherRoot : Control
         AddPage(_inventory);
 
         // Build planner (Character > Planner): stats and gear against all three games' requirements.
-        AddPage(new DSCollection.Launcher.UI.Planner.PlannerPage(_roster));
+        var planner = new DSCollection.Launcher.UI.Planner.PlannerPage(_roster);
+        AddPage(planner);
 
         // Character > Respec: move the shared character's points between stats; every world gets them on its next Travel.
         var respecService = new DSCollection.Launcher.Model.Stats.RespecService(_characters, _wiring.OneCharacter.IsGameRunning, GameProcesses.Running);
@@ -347,6 +346,11 @@ public partial class LauncherRoot : Control
         bonfires.WikiPicture = (title, game, target) => _codex.TryLoadPicture(title, game, target);
         _codex.WorldFocused += SetWorld;
         if (_world != Game.Ds3) _codex.Preload();
+        // The build planner is Character, Builds (it was also a Codex tab): the Codex hands items to it, it reads the Codex's wikis.
+        _codex.Builds = planner;
+        planner.Links = _codex;
+        planner.BeforeLink = () => GoToPage("Codex");
+        _codex.PlannerRequested += item => { GoToPage("Planner"); if (item != null) planner.Add(item); };
         AddPage(_codex);
 
         var multiplayer = GD.Load<PackedScene>("res://Multiplayer/MultiplayerTab.tscn").Instantiate<MultiplayerTab>();
@@ -524,6 +528,8 @@ public partial class LauncherRoot : Control
         SetUpPad();
         // Search over every page: Ctrl+K, "/", View on a pad (LauncherRoot.Search.cs).
         SetUpSearch();
+        // Sections: the header's tabs, Home's menu and the quick menu (LauncherRoot.Sections.cs).
+        SetUpSections();
 
         PerfProbe.Mark("overlay, embed, pad, search");
         ApplyUi();
@@ -531,7 +537,9 @@ public partial class LauncherRoot : Control
         GoTo(startPage, instant: true);
         _audio.PlayWorld(_world);
 
-        bool skipIntro = _ui.SkipIntro || System.Environment.GetEnvironmentVariable("DSC_SKIP_INTRO") == "1";
+        // DSC_SHOW_TITLE=1 shows the title screen whatever Settings say (screenshots).
+        bool skipIntro = !(DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_SHOW_TITLE") == "1")
+            && (_ui.SkipIntro || System.Environment.GetEnvironmentVariable("DSC_SKIP_INTRO") == "1");
         if (!skipIntro)
         {
             // Hidden by alpha, not Visible: a hidden container gets no layout, and the 3D views inside would be
@@ -667,7 +675,7 @@ public partial class LauncherRoot : Control
         bool forward = index > _page;
         _page = index;
         var page = _pages[index];
-        _nav.Select(index);
+        _nav.Select(index, (page as ISectionViews)?.SectionView ?? -1);
         _pad?.PageShown();
         _backdrop.Dim(PageDim[index], instant ? 0 : 0.5f);
         if (!instant)
@@ -1161,9 +1169,9 @@ public partial class LauncherRoot : Control
         if (_titleShowing || _curtain.Visible || _chooser.Visible || _quitPrompt.Visible) return;
         // Typing in a text box must not flip pages (the pad's bumpers still do).
         if (GetViewport().GuiGetFocusOwner() is LineEdit or TextEdit && PadInput.Device != InputDevice.Pad) return;
-        // Bumpers step the top bar's sections; the triggers step a section's tabs (PadInput.TabStep).
-        if (e.IsActionPressed("nav_prev")) { GoTo(_nav.StepGroup(-1)); AcceptEvent(); }
-        else if (e.IsActionPressed("nav_next")) { GoTo(_nav.StepGroup(1)); AcceptEvent(); }
+        // Bumpers step the header's tabs (the section's pages); the triggers step the page's own row (PadInput.TabStep).
+        if (e.IsActionPressed("nav_prev")) { StepHeader(-1); AcceptEvent(); }
+        else if (e.IsActionPressed("nav_next")) { StepHeader(1); AcceptEvent(); }
         else if (PadBack(e) || PadAction(e)) AcceptEvent();
     }
 

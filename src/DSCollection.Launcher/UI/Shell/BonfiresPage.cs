@@ -27,7 +27,6 @@ public partial class BonfiresPage : Control
         public string Name => Bonfire?.Bonfire.Name ?? Area?.Area ?? WorldStyle.For(Game).Realm;
     }
 
-    const Game AllWorlds = (Game)(-1);
 
     readonly Roster _roster;
     readonly LauncherSettings _settings;
@@ -37,7 +36,7 @@ public partial class BonfiresPage : Control
     static readonly string? ShotBonfire = System.Environment.GetEnvironmentVariable("DSC_BONFIRE");
 
     // Ledger (left).
-    readonly Dictionary<Game, Button> _worldTabs = new();
+    WorldSwitch _worldSwitch = null!;
     Button _chipLit = null!, _chipAll = null!;
     Label _tally = null!, _tierNumeral = null!, _who = null!;
     ProgressBar _progress = null!;
@@ -83,7 +82,7 @@ public partial class BonfiresPage : Control
     /// <summary>SetPressedNoSignal does not release the group's other buttons, so each tab is set.</summary>
     void MarkWorldTab()
     {
-        foreach (var (g, tab) in _worldTabs) tab.SetPressedNoSignal(g == (_game ?? AllWorlds));
+        _worldSwitch?.SelectWorld(_game);
     }
 
     public override void _Ready()
@@ -130,16 +129,11 @@ public partial class BonfiresPage : Control
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         col.SizeFlagsStretchRatio = 0.72f;
 
-        var tabs = Ui.HBox(26);
-        var group = new ButtonGroup();
-        foreach (var (label, game) in new (string, Game?)[] { ("All worlds", null), ("Lordran", Game.Dsr), ("Drangleic", Game.Ds2), ("Lothric", Game.Ds3) })
-        {
-            var b = new Button { Text = label, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, ButtonPressed = game == _game, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => PickWorld(game);
-            _worldTabs[game ?? AllWorlds] = b;
-            tabs.AddChild(b);
-        }
-        col.AddChild(tabs);
+        // The world switch every page shares (LT / RT), led by all worlds.
+        _worldSwitch = new WorldSwitch("All worlds");
+        _worldSwitch.WorldChosen += PickWorld;
+        _worldSwitch.SelectWorld(_game);
+        col.AddChild(_worldSwitch);
 
         var head = Ui.HBox(24);
         var titles = Ui.VBox(0);

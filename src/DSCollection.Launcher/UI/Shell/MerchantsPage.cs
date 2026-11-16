@@ -32,7 +32,7 @@ public partial class MerchantsPage : Control
     readonly Roster _roster;
     readonly LauncherSettings _settings;
     Game _game;
-    readonly Dictionary<Game, Button> _tabs = new();
+    WorldSwitch _worldSwitch = null!;
     Label _summary = null!;
     VBoxContainer _ledger = null!;
     readonly Dictionary<string, Button> _rows = new();
@@ -338,19 +338,10 @@ public partial class MerchantsPage : Control
     Control BuildHeader()
     {
         var row = Ui.HBox(14);
-        row.AddChild(Glyph(PadButton.LT));
-        var group = new ButtonGroup();
-        foreach (var style in WorldStyle.All)
-        {
-            var g = style.Game;
-            var b = new Button { Text = style.Title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-            Focusable(b, lift: false, margin: 10);
-            b.AddThemeColorOverride("font_focus_color", LauncherTheme.Bone);
-            b.Pressed += () => { Show(g); WorldFocused?.Invoke(g); };
-            _tabs[g] = b;
-            row.AddChild(b);
-        }
-        row.AddChild(Glyph(PadButton.RT));
+        // The world switch every page shares (LT / RT).
+        _worldSwitch = new WorldSwitch();
+        _worldSwitch.WorldChosen += g => { if (g is { } game) { Show(game); WorldFocused?.Invoke(game); } };
+        row.AddChild(_worldSwitch);
         _summary = Clipped(Text("", 16, LauncherTheme.TextDim, italic: true));
         _summary.HorizontalAlignment = HorizontalAlignment.Right;
         _summary.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -847,7 +838,7 @@ public partial class MerchantsPage : Control
         if (_startMerchant is { } start) game = start.Game;
         if (_game != game) CloseDetail();
         _game = game;
-        foreach (var (g, tab) in _tabs) tab.SetPressedNoSignal(g == game);  // no signal, so the group does not unpress the others itself
+        _worldSwitch.SelectWorld(game);
         Rebuild();
         if (_startMerchant is { } again && !_detail.Visible) Callable.From(() => OpenDetail(again)).CallDeferred();
     }

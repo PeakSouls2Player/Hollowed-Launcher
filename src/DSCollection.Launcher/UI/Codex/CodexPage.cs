@@ -13,17 +13,15 @@ namespace DSCollection.Launcher.UI.Codex;
 /// planner (the Builds tab, the same planner as Character &gt; Planner, so it is at hand over a live game too).
 /// Opened from the nav or from the in-game overlay's Codex button (<see cref="Open"/>).
 /// </summary>
-public partial class CodexPage : Control
+public partial class CodexPage : Control, ISectionViews
 {
-    static readonly string[] Tabs = ["WIKI", "LORE", "NPC QUESTS", "BUILDS"];
-    static readonly string[] Titles = ["Wiki", "Lore", "Questlines", "Build Planner"];
-    const int BuildsTab = 3;
+    static readonly string[] Tabs = ["Wiki", "Lore", "Questlines"];
+    static readonly string[] Titles = ["Wiki", "Lore", "Questlines"];
     static readonly string[] Subtitles =
     [
         "The three games' wikis, kept on this PC for reading anywhere, even in game.",
         "Every description of what you have found, in the games' own words.",
         "Where each NPC's story goes, so no one is missed.",
-        "Plan stats and gear across all three worlds before you spend souls, and see what is still to find.",
     ];
 
     readonly Roster _roster;
@@ -35,17 +33,20 @@ public partial class CodexPage : Control
     readonly List<(string Title, Game Game, TextureRect Target)> _pendingPictures = new();
 
     readonly List<Button> _tabButtons = [];
-    readonly Dictionary<int, Button> _worldButtons = new();
+    WorldSwitch _worldSwitch = null!;
     readonly List<Control> _views = [];
     Label _title = null!, _subtitle = null!, _loadingLabel = null!;
     WikiView _wiki = null!;
     LoreView _lore = null!;
     NpcView _npcs = null!;
-    Planner.PlannerPage _builds = null!;
     Control _worldRow = null!;
     int _tab;
 
     public event Action<Game>? WorldFocused;
+
+    public int SectionView => _tab;
+    public void ShowSectionView(int view) { if (view >= 0 && view < Tabs.Length) ShowTab(view); }
+    public event Action? SectionViewChanged;
 
     public CodexPage(Roster roster, LauncherSettings settings, Game game)
     {
@@ -64,56 +65,26 @@ public partial class CodexPage : Control
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
+        // The Codex's views (Wiki, Lore, Questlines) are tabs of the section's header (ISectionViews); the one row the
+        // page keeps is the world switch, the same control as on every page (LT / RT), first on the page.
+        _worldSwitch = new WorldSwitch("All three");
+        _worldSwitch.WorldChosen += game =>
+        {
+            _game = game;
+            if (game is { } g) WorldFocused?.Invoke(g);
+            Refresh();
+        };
+        _worldRow = _worldSwitch;
+        col.AddChild(_worldSwitch);
         var head = Ui.HBox(28);
         var titles = Ui.VBox(0);
-        titles.AddChild(Ui.Label("THE CODEX", "Caption"));
+
         _title = Ui.Label("", "TitleLabel");
         titles.AddChild(_title);
         _subtitle = Ui.Label("", "ItalicLabel");
         titles.AddChild(_subtitle);
         head.AddChild(titles);
-        head.AddChild(Ui.Spacer());
-        var tabs = Ui.HBox(30);
-        tabs.Alignment = BoxContainer.AlignmentMode.End;
-        var tabGroup = new ButtonGroup();
-        for (int i = 0; i < Tabs.Length; i++)
-        {
-            int index = i;
-            // No focus frame on a clicked tab (it looked selected while another was); LT / RT step the tabs on a pad.
-            var b = new Button { Text = Tabs[i], ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = tabGroup, MouseDefaultCursorShape = CursorShape.PointingHand,
-                                 FocusMode = FocusModeEnum.None };
-            b.SetMeta("pad_skip", true);
-            b.Pressed += () => ShowTab(index);
-            _tabButtons.Add(b);
-            tabs.AddChild(b);
-        }
-        // Tabs and the world filter stacked on the right, beside the title: one header block, not three rows.
-        var right = Ui.VBox(4);
-        right.AddChild(tabs);
-        head.AddChild(right);
         col.AddChild(head);
-
-        var worlds = Ui.HBox(22);
-        worlds.Alignment = BoxContainer.AlignmentMode.End;
-        _worldRow = worlds;
-        var worldGroup = new ButtonGroup();
-        void AddWorld(string text, Game? game)
-        {
-            var b = new Button { Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = worldGroup, MouseDefaultCursorShape = CursorShape.PointingHand,
-                                 FocusMode = FocusModeEnum.None };
-            b.AddThemeFontSizeOverride("font_size", 13);
-            b.Pressed += () =>
-            {
-                _game = game;
-                if (game is { } g) WorldFocused?.Invoke(g);
-                Refresh();
-            };
-            _worldButtons[game is { } g2 ? (int)g2 : -1] = b;
-            worlds.AddChild(b);
-        }
-        AddWorld("ALL THREE", null);
-        foreach (var style in WorldStyle.All) AddWorld(style.Title, style.Game);
-        right.AddChild(worlds);
         col.AddChild(Ui.Rule(1400));
 
         var body = new Control { SizeFlagsVertical = SizeFlags.ExpandFill, SizeFlagsHorizontal = SizeFlags.ExpandFill };
@@ -121,8 +92,7 @@ public partial class CodexPage : Control
         _wiki = new WikiView(this);
         _lore = new LoreView(this);
         _npcs = new NpcView(this);
-        _builds = new Planner.PlannerPage(_roster, this);
-        foreach (var v in new Control[] { _wiki, _lore, _npcs, _builds })
+        foreach (var v in new Control[] { _wiki, _lore, _npcs })
         {
             v.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             v.Visible = false;
@@ -182,22 +152,17 @@ public partial class CodexPage : Control
         EnsureLoaded();
     }
 
-    /// <summary>The Builds tab (the build planner).</summary>
-    public void OpenPlanner()
-    {
-        ShowTab(BuildsTab);
-        EnsureLoaded();
-    }
+    /// <summary>The build planner was asked for (the overlay's planner button, "Plan a build with it"): Character, Builds, with the item when there is one.</summary>
+    public event Action<DSCollection.Core.Planner.GearItem?>? PlannerRequested;
 
-    /// <summary>The planner on the Builds tab, for "Plan a build with it" on a lore entry.</summary>
-    internal Planner.PlannerPage Builds => _builds;
+    /// <summary>The build planner (Character, Builds). It was a fourth tab here before the overhaul of 2026-11-16.</summary>
+    public void OpenPlanner() => PlannerRequested?.Invoke(null);
 
-    /// <summary>Puts an item into the plan and shows the Builds tab.</summary>
-    internal void PlanWith(DSCollection.Core.Planner.GearItem item)
-    {
-        ShowTab(BuildsTab);
-        _builds.Add(item);
-    }
+    /// <summary>The planner page, for "Plan a build with it" on a lore entry. Set by LauncherRoot.</summary>
+    public Planner.PlannerPage? Builds { get; set; }
+
+    /// <summary>Puts an item into the plan and shows the planner.</summary>
+    internal void PlanWith(DSCollection.Core.Planner.GearItem item) => PlannerRequested?.Invoke(item);
 
     /// <summary>Opens a wiki page in the Wiki tab (from a lore entry or a questline step).</summary>
     internal void OpenWikiPage(string title, Game? game)
@@ -208,24 +173,22 @@ public partial class CodexPage : Control
 
     void SelectWorldButton()
     {
-        // SetPressedNoSignal skips the button group, so the others are released by hand.
-        int key = _game is { } g ? (int)g : -1;
-        foreach (var (k, b) in _worldButtons) b.SetPressedNoSignal(k == key);
+        _worldSwitch.SelectWorld(_game);
     }
 
     void ShowTab(int index)
     {
+        bool moved = _tab != index;
         _tab = index;
+        if (moved) SectionViewChanged?.Invoke();
         // As with the worlds, the group does not release the other tabs.
         for (int i = 0; i < _tabButtons.Count; i++) _tabButtons[i].SetPressedNoSignal(i == index);
         _title.Text = Titles[index];
         _subtitle.Text = Subtitles[index];
-        // The planner always shows all three worlds, and needs nothing the Codex loads (its "Where to get it" waits for the wikis).
-        _worldRow.Visible = index != BuildsTab;
-        if (_data == null) _loadingLabel.Visible = index != BuildsTab;
+        if (_data == null) _loadingLabel.Visible = true;
         for (int i = 0; i < _views.Count; i++)
         {
-            bool show = i == index && (_data != null || i == BuildsTab);
+            bool show = i == index && _data != null;
             if (show && !_views[i].Visible) Ui.EnterPage(_views[i], reduceMotion: true);
             _views[i].Visible = show;
         }
@@ -307,7 +270,8 @@ public partial class CodexPage : Control
                 SelectWorldButton();
             }
             if (shot.StartsWith("wiki:")) _wiki.Search(shot[5..]);
-            else ShowTab(shot.StartsWith("lore") ? 1 : shot.StartsWith("npc") ? 2 : shot.StartsWith("builds") ? BuildsTab : 0);
+            else ShowTab(shot.StartsWith("lore") ? 1 : shot.StartsWith("npc") ? 2 : 0);
+            if (shot.StartsWith("builds")) PlannerRequested?.Invoke(null);
             if (shot.StartsWith("lore:")) _lore.Open(shot[5..]);
         }
         // DSC_CODEX_PAGE=<title> opens that wiki page (any world); DSC_CODEX_SHEET=<folder> shoots a sample of the

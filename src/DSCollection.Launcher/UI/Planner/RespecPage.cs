@@ -15,7 +15,7 @@ namespace DSCollection.Launcher.UI.Planner;
 /// DS3's LCK show where they land in the games that lack them. Apply saves character.json (RespecService); each world is
 /// written with the new stats on its next Travel.
 /// </summary>
-public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
+public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPadTabs
 {
     static readonly Game[] Worlds = [Game.Ds3, Game.Ds2, Game.Dsr];
 
@@ -40,6 +40,9 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
 
     public Control? PadFocus => _steps.FirstOrDefault(b => !b.Disabled) ?? _reset;
 
+    /// <summary>LT / RT: Status' other page (Covenants).</summary>
+    public void StepTab(int dir) => StatusSwitch.Step("Respec");
+
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -48,10 +51,11 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
+        col.AddChild(StatusSwitch.Build("Respec"));
         var head = Ui.HBox(28);
         var titles = Ui.VBox(0);
         titles.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        titles.AddChild(Ui.Label("REDISTRIBUTE YOUR POINTS", "Caption"));
+
         titles.AddChild(Ui.Label("Respec", "TitleLabel"));
         _who = Wrap("", "ItalicLabel");
         titles.AddChild(_who);

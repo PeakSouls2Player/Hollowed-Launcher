@@ -11,7 +11,7 @@ namespace DSCollection.Launcher.UI.Journey;
 /// (Overview), every session, kill and bonfire in order (Timeline), and the cross-game Achievements. Everything comes
 /// from <see cref="JourneyBook"/>, which the shell feeds each time it reads the saves. Typographic, like the Bosses page.
 /// </summary>
-public partial class JourneyPage : Control
+public partial class JourneyPage : Control, ISectionViews
 {
     readonly Roster _roster;
     readonly JourneyBook _book;
@@ -20,9 +20,16 @@ public partial class JourneyPage : Control
     Game? _timelineWorld;
     /// <summary>The world shown, or null for the whole trilogy.</summary>
     Game? _world;
-    readonly Dictionary<View, Button> _tabs = new();
-    readonly Dictionary<Game, Button> _worldTabs = new();
-    Button _trilogyTab = null!;
+    WorldSwitch _worldSwitch = null!;
+
+    public int SectionView => (int)_view;
+    public void ShowSectionView(int view)
+    {
+        if (!Enum.IsDefined((View)view) || _view == (View)view) return;
+        _view = (View)view;
+        Rebuild();
+    }
+    public event Action? SectionViewChanged;
 
     /// <summary>The player picked a world here (the shell follows it, like the other pages).</summary>
     public event Action<Game>? WorldFocused;
@@ -48,24 +55,14 @@ public partial class JourneyPage : Control
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
-        // Which world, like the Bosses page's switcher, plus the whole trilogy.
-        var worlds = Ui.HBox(28);
-        var worldGroup = new ButtonGroup();
-        Button WorldTab(string text, Game? g)
-        {
-            var b = new Button { Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = worldGroup, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { SetWorld(g); if (g is { } gg) WorldFocused?.Invoke(gg); };
-            if (g is { } emblem) GameEmblem.OnButton(b, emblem, 20, dimIdle: true);
-            worlds.AddChild(b);
-            return b;
-        }
-        _trilogyTab = WorldTab("THE TRILOGY", null);
-        foreach (var style in WorldStyle.All) _worldTabs[style.Game] = WorldTab(style.Title, style.Game);
-        col.AddChild(worlds);
+        // Which world: the shared world switch (LT / RT), led by the whole trilogy. The page's own views (Overview,
+        // Timeline, Achievements) are tabs of the section's header (ISectionViews), beside Gallery.
+        _worldSwitch = new WorldSwitch("The Trilogy");
+        _worldSwitch.WorldChosen += g => { SetWorld(g); if (g is { } gg) WorldFocused?.Invoke(gg); };
+        col.AddChild(_worldSwitch);
 
         var head = Ui.HBox(28);
         var titles = Ui.VBox(0);
-        titles.AddChild(Ui.Label("THE JOURNEY", "Caption"));
         _who = Ui.Label("", "TitleLabel");
         titles.AddChild(_who);
         _since = Ui.Label("", "ItalicLabel");
@@ -77,17 +74,6 @@ public partial class JourneyPage : Control
         _strip = Ui.HBox(14);
         col.AddChild(_strip);
 
-        var tabs = Ui.HBox(28);
-        var group = new ButtonGroup();
-        foreach (var v in Enum.GetValues<View>())
-        {
-            var view = v;
-            var b = new Button { Text = v.ToString().ToUpperInvariant(), ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, MouseDefaultCursorShape = CursorShape.PointingHand };
-            b.Pressed += () => { _view = view; Rebuild(); };
-            _tabs[v] = b;
-            tabs.AddChild(b);
-        }
-        col.AddChild(tabs);
         col.AddChild(Ui.Rule(1400));
 
         _scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -104,7 +90,7 @@ public partial class JourneyPage : Control
             _pinnedWorld = true;
             _world = Achievements.GameOf(w);
         }
-        _tabs[_view].SetPressedNoSignal(true);
+        SectionViewChanged?.Invoke();
         PressWorldTab();
         _book.Changed += MarkDirty;
         _roster.Changed += MarkDirty;
@@ -142,12 +128,8 @@ public partial class JourneyPage : Control
 
     void PressWorldTab()
     {
-        if (_trilogyTab == null) return;
-        if (_world is { } g && _worldTabs.TryGetValue(g, out var b)) b.SetPressedNoSignal(true);
-        else _trilogyTab.SetPressedNoSignal(true);
-        // In one world the first tab is its progress and the achievements are the game's own.
-        _tabs[View.Overview].Text = _world == null ? "OVERVIEW" : "PROGRESS";
-        _tabs[View.Achievements].Text = _world == null ? "ACHIEVEMENTS" : "STEAM ACHIEVEMENTS";
+        if (_worldSwitch == null) return;
+        _worldSwitch.SelectWorld(_world);
     }
 
     void Rebuild()

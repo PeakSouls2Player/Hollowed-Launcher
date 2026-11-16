@@ -19,7 +19,7 @@ namespace DSCollection.Launcher.UI.Inventory;
 /// Pad: the tiles take focus and the d-pad walks the grid; X steps the category, Y opens Equip's slot picker (d-pad
 /// chooses, A equips, B cancels), A selects.
 /// </summary>
-public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadActions
+public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadActions, IPadTabs
 {
     const float TileSize = 84, TileGap = 10;
     static readonly Game[] Worlds = [Game.Dsr, Game.Ds2, Game.Ds3];
@@ -65,7 +65,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     readonly Dictionary<string, Button> _railButtons = new();
     readonly Dictionary<string, Control> _railRows = new();
     LineEdit _search = null!;
-    readonly Dictionary<string, Button> _chips = new();
+    WorldSwitch _worldSwitch = null!;
     OptionButton _sortPicker = null!;
     ScrollContainer _scroll = null!;
     GridContainer _grid = null!;
@@ -111,7 +111,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         // DSC_INV_SEARCH=<words> opens with that search typed, so the first match is the selected item.
         if (System.Environment.GetEnvironmentVariable("DSC_INV_SEARCH") is { Length: > 0 } startSearch) _search.Text = startSearch;
         _railButtons[RailKey(_category)].SetPressedNoSignal(true);
-        _chips[_world?.ToString() ?? "All"].SetPressedNoSignal(true);
+        _worldSwitch.SelectWorld(_world);
         _roster.Changed += Reload;
         InventoryData.Loaded += OnDataLoaded;
         InventoryData.StatusChanged += UpdateNote;
@@ -239,16 +239,11 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _search.TextChanged += _ => RefreshGrid();
         top.AddChild(_search);
 
-        var chips = Ui.HBox(16);
-        var group = new ButtonGroup();
-        AddChip(chips, group, null, "ALL", "Every world's inventory");
-        foreach (var g in Worlds)
-        {
-            var style = WorldStyle.For(g);
-            AddChip(chips, group, g, ChipLabel(g), $"What your character carries in {style.Realm} ({style.Title})");
-        }
-        _chips["All"].SetPressedNoSignal(true);
-        top.AddChild(chips);
+        // The world switch every page shares (LT / RT), short names: the row also holds the search and the sort.
+        _worldSwitch = new WorldSwitch("All", compact: true);
+        _worldSwitch.WorldChosen += game => { _world = game; RefreshGrid(); };
+        _worldSwitch.Select(0);
+        top.AddChild(_worldSwitch);
         top.AddChild(Ui.Spacer());
 
         _usableOnly = new Button
@@ -287,25 +282,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         return col;
     }
 
-    void AddChip(HBoxContainer row, ButtonGroup group, Game? game, string text, string tip)
-    {
-        var b = new Button
-        {
-            Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, TooltipText = tip,
-            FocusMode = FocusModeEnum.All, MouseDefaultCursorShape = CursorShape.PointingHand,
-        };
-        b.AddThemeFontSizeOverride("font_size", 14);
-        if (game is Game g)
-        {
-            var glow = WorldStyle.For(g).Glow;
-            b.AddThemeColorOverride("font_pressed_color", glow);
-            b.AddThemeColorOverride("font_hover_pressed_color", glow);
-            GameEmblem.OnButton(b, g, 20, dimIdle: true);
-        }
-        b.Pressed += () => { _world = game; RefreshGrid(); };
-        _chips[game?.ToString() ?? "All"] = b;
-        row.AddChild(b);
-    }
+    /// <summary>LT / RT step the world.</summary>
+    public void StepTab(int dir) => _worldSwitch.Step(dir);
 
     Control BuildDetail()
     {

@@ -305,11 +305,15 @@ public partial class InventoryScreen : Control
         plate.GrowHorizontal = GrowDirection.Both;
         plate.OffsetTop = -122;
         plate.OffsetBottom = -86;
+        // The stage runs on under the card on the right: the row sits left of centre so its last entry is not under it.
+        plate.OffsetLeft = plate.OffsetRight = -70;
         var plateBox = LauncherTheme.Box(new Color(0.035f, 0.03f, 0.025f, 0.72f), new Color(LauncherTheme.Border, 0.5f), 1, 2, 0);
         plateBox.ContentMarginLeft = plateBox.ContentMarginRight = 12;
         plateBox.ContentMarginTop = plateBox.ContentMarginBottom = 2;
         plate.AddThemeStyleboxOverride("panel", plateBox);
-        var bottom = Ui.HBox(10);
+        var bottom = Ui.HBox(18);
+        // The same row as every page's world switch (ViewSwitch): LT / RT step it.
+        bottom.AddChild(new Shell.Pad.PadGlyph(Shell.Pad.PadButton.LT));
         bottom.Alignment = BoxContainer.AlignmentMode.Center;
         plate.AddChild(bottom);
         var group = new ButtonGroup();
@@ -318,15 +322,16 @@ public partial class InventoryScreen : Control
             var g = style.Game;
             var b = new Button
             {
-                Text = style.Title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group,
+                Text = WorldSwitch.Name(g), ToggleMode = true, ButtonGroup = group,
                 TooltipText = $"Show your character as it looks in {style.Realm}", FocusMode = FocusModeEnum.None,
             };
-            b.AddThemeFontSizeOverride("font_size", 12);
+            ViewSwitch.Style(b, 16);
             GameEmblem.OnButton(b, g, 18, dimIdle: true);
             b.Pressed += () => SetPresentation(g);
             _presentation[g] = b;
             bottom.AddChild(b);
         }
+        bottom.AddChild(new Shell.Pad.PadGlyph(Shell.Pad.PadButton.RT));
         _presentation[_view.Presentation].SetPressedNoSignal(true);
         _presentationRow = plate;
         stage.AddChild(plate);

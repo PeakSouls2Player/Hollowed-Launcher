@@ -12,7 +12,7 @@ namespace DSCollection.Launcher.UI;
 /// holds, Y inspects the item (or, on the slots, switches whose body the character is drawn on), the right stick turns
 /// and zooms the character.
 /// </summary>
-public partial class InventoryScreen : IPadHints, IPadActions
+public partial class InventoryScreen : IPadHints, IPadActions, IPadTabs
 {
     EquipSlot? FocusedSlot(Control? focus)
     {
@@ -51,19 +51,28 @@ public partial class InventoryScreen : IPadHints, IPadActions
             InspectHighlighted();
             return true;
         }
+        StepBody(1);
+        return true;
+    }
+
+    /// <summary>LT / RT: the next game's body (Classic: the next game's own character), in the order of the row under the stage.</summary>
+    public void StepTab(int dir) => StepBody(dir);
+
+    void StepBody(int dir)
+    {
+        if (_current == null && _mode != PlayMode.Classic) return;
         // Classic: the next game's own character, in the switcher's order.
         if (_mode == PlayMode.Classic)
         {
             var order = WorldStyle.All.Select(s => s.Game).ToList();
-            ChooseClassicGame(order[(order.IndexOf(_classicGame) + 1) % order.Count]);
-            return true;
+            ChooseClassicGame(order[(order.IndexOf(_classicGame) + dir + order.Count) % order.Count]);
+            return;
         }
         // The next game's body, in the order of the buttons under the stage.
         var games = WorldStyle.All.Select(s => s.Game).ToList();
         int shown = games.FindIndex(g => _presentation[g].ButtonPressed);
-        var next = games[(shown + 1) % games.Count];
+        var next = games[(Math.Max(0, shown) + dir + games.Count) % games.Count];
         _presentation[next].SetPressedNoSignal(true);
         SetPresentation(next);
-        return true;
     }
 }
