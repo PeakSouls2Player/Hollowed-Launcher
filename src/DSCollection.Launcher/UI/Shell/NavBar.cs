@@ -57,6 +57,7 @@ public partial class NavBar : Control
     Button _emblem = null!;
     StyleBoxTexture _barStyle = null!, _homeStyle = null!;
     PanelContainer _panel = null!;
+    TextureRect _homeShade = null!;
     // The bar's bottom edge: a hairline fading out at both ends, in the mode's colour (the game's over a game).
     TextureRect _edge = null!;
     DSCollection.Launcher.Model.Launch.Classic.PlayMode _mode;
@@ -141,7 +142,20 @@ public partial class NavBar : Control
         _barStyle = bg;
         CustomMinimumSize = new Vector2(0, BarHeight);
         // On the bonfire: only a soft shade from the window's top edge that is gone by the bar's foot (no band over the scene).
-        _homeStyle = MenuStyle.Fade(0.5f, 0f);
+        _homeStyle = MenuStyle.Fade(0.28f, 0f);
+        // Home shades its left side under the menu (HomePage.Scrim): the same shade runs on under the header, so no
+        // seam crosses the sky where the page begins.
+        _homeShade = new TextureRect
+        {
+            Texture = new GradientTexture2D
+            {
+                Gradient = new Gradient { Colors = [new Color(0, 0, 0, 0.62f), new Color(0, 0, 0, 0.62f * 0.55f), new Color(0, 0, 0, 0)], Offsets = [0f, 0.45f, 1f] },
+                FillFrom = Vector2.Zero, FillTo = Vector2.Right, Width = 64, Height = 64,
+            },
+            StretchMode = TextureRect.StretchModeEnum.Scale, ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, MouseFilter = MouseFilterEnum.Ignore,
+            AnchorRight = 0.42f, OffsetBottom = BarHeight, Visible = false,
+        };
+        AddChild(_homeShade);
         var panel = new PanelContainer { AnchorRight = 1, OffsetBottom = BarHeight };
         _panel = panel;
         panel.AddThemeStyleboxOverride("panel", bg);
@@ -161,16 +175,12 @@ public partial class NavBar : Control
         _emblem = new Button { Flat = true, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand, CustomMinimumSize = new Vector2(40, 40), SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = "Menu (Tab, or Start on a pad)" };
         foreach (var state in new[] { "normal", "hover", "pressed", "hover_pressed", "focus", "disabled" })
             _emblem.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
-        var sun = new TextureRect
-        {
-            Texture = ResourceLoader.Exists("res://icon.png") ? GD.Load<Texture2D>("res://icon.png") : null,
-            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize, StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
-            TextureFilter = TextureFilterEnum.LinearWithMipmaps, MouseFilter = MouseFilterEnum.Ignore, Modulate = new Color(1, 1, 1, 0.82f),
-        };
+        // In worn gold with a trace of its own red and yellow; its full colours under the pointer (SunEmblem).
+        var sun = new SunEmblem { Colour = 0.45f };
         sun.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _emblem.AddChild(sun);
-        _emblem.MouseEntered += () => sun.Modulate = new Color(1.15f, 1.12f, 1.05f, 1);
-        _emblem.MouseExited += () => sun.Modulate = new Color(1, 1, 1, 0.82f);
+        _emblem.MouseEntered += () => sun.Colour = 1f;
+        _emblem.MouseExited += () => sun.Colour = 0.45f;
         _emblem.Pressed += () => QuickPressed?.Invoke();
         bar.AddChild(_emblem);
 
@@ -408,6 +418,7 @@ public partial class NavBar : Control
         // On the bonfire the emblem and the profile float over the scene: a lighter shade, no edge.
         _barStyle.ModulateColor = new Color(1, 1, 1, InGame ? 1 : OutOfGameShade);
         _panel.AddThemeStyleboxOverride("panel", home ? _homeStyle : _barStyle);
+        _homeShade.Visible = home;
         _edge.Visible = !home;
         if (home) { _section = null; return; }
 

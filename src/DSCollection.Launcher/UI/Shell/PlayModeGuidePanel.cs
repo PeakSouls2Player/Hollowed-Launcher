@@ -94,7 +94,7 @@ public partial class PlayModeGuidePanel : Control
         // The same words as "How will you play?", so the two never disagree.
         foreach (var (head, body) in mode == PlayMode.Classic ? PlayModeChooser.ClassicPoints : PlayModeChooser.CrossPoints)
         {
-            col.AddChild(Ui.Label(head.ToUpperInvariant(), "Caption"));
+            col.AddChild(Ui.Label(head, "Caption"));
             var text = Wrapped(body, "BodyLabel");
             text.AddThemeFontSizeOverride("font_size", 17);
             col.AddChild(Ui.Margin(text, 0, 0, 0, 6));
@@ -152,7 +152,7 @@ public partial class PlayModeGuidePanel : Control
     void ShowWorld()
     {
         _files.QueueFreeChildren();
-        _worldCaption.Text = $"ON THIS PC  ·  {WorldStyle.For(_world).Title.ToUpperInvariant()}";
+        _worldCaption.Text = $"ON THIS PC  ·  {WorldStyle.For(_world).Title}";
         var g = _guideFor(_world);
         if (g == null)
         {

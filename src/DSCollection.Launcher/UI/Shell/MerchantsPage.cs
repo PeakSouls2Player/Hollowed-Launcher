@@ -1102,7 +1102,7 @@ public partial class MerchantsPage : Control
         Highlight();
         int generation = ++_previewGeneration;
         var place = Merchants.PlaceOf(merchant);
-        _showWhere.Text = place.Area.ToUpperInvariant();
+        _showWhere.Text = place.Area;
         _showName.Text = merchant.Name;
         string where = string.Join("  ·  ", new[] { place.Detail, place.MovesTo.Length > 0 ? $"moves to {place.MovesTo}" : "" }.Where(s => s.Length > 0));
         _showPlace.Text = where.Length > 0 ? char.ToUpperInvariant(where[0]) + where[1..] : "";
@@ -1330,7 +1330,7 @@ public partial class MerchantsPage : Control
     {
         _detailMerchant = merchant;
         int generation = ++_detailGeneration;
-        _detailWhere.Text = merchant.Where.ToUpperInvariant();
+        _detailWhere.Text = merchant.Where;
         _detailName.Text = merchant.Name;
         _detailNote.Text = merchant.Note;
         _detailNote.Visible = merchant.Note.Length > 0;
@@ -1430,7 +1430,7 @@ public partial class MerchantsPage : Control
             var bosses = lines.SelectMany(l => l.Bosses).Distinct().ToList();
             bool open = bosses.All(felled.Contains);
             var head = Ui.HBox(12);
-            var label = Ui.Label(title.Length == 0 ? "ON THE SHELF FROM THE START" : title.ToUpperInvariant(), "Caption");
+            var label = Ui.Label(title.Length == 0 ? "ON THE SHELF FROM THE START" : title, "Caption");
             label.AddThemeColorOverride("font_color", LauncherTheme.Accent);
             label.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             label.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -1512,7 +1512,7 @@ public partial class MerchantsPage : Control
         options.AddThemeColorOverride("font_color", new Color(LauncherTheme.Text, 0.82f));
         options.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(options);
-        var cost = Ui.Label(service.Cost.ToUpperInvariant(), "Caption");
+        var cost = Ui.Label(service.Cost, "Caption");
         cost.AddThemeFontSizeOverride("font_size", 10);
         cost.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         text.AddChild(cost);
@@ -1590,7 +1590,7 @@ public partial class MerchantsPage : Control
         string kind = InventoryData.Details(merchant.Game, new InventoryItem(line.Category, line.Item, 1))?.Kind is { Length: > 0 } k ? k : Kind(line.Category);
         if (MerchantFilter.IsSpell(line.Kind)) kind = line.Kind switch { WareKind.Miracle => "Miracle", WareKind.Pyromancy => "Pyromancy", WareKind.Hex => "Hex", _ => "Sorcery" };
         string stock = line.Unlimited ? "Unlimited" : line.Stock == 1 ? "Only one" : $"{line.Stock} in stock";
-        var sub = Ui.Label($"{kind.ToUpperInvariant()}  ·  {stock.ToUpperInvariant()}", "Caption");
+        var sub = Ui.Label($"{kind}  ·  {stock}", "Caption");
         sub.ClipText = true;
         sub.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         sub.AddThemeFontSizeOverride("font_size", 10);

@@ -222,7 +222,7 @@ public partial class PvpPage : Control
     /// <summary>Rebuilds the view for the service's stage. A view with the same key is updated in place (timers, talking lights).</summary>
     void Refresh()
     {
-        _status.Text = _pvp.Notice is { } notice ? notice.ToUpperInvariant()
+        _status.Text = _pvp.Notice is { } notice ? notice
             : _pvp.Online ? $"{_pvp.PlayersOnline} PLAYERS ONLINE"
             : _pvp is ServerPvpService ? "CONNECTING TO THE COLLECTION SERVER…"
             : ServerConfigured && !ScreenshotView ? $"PREVIEW · SIGN IN UNDER CO-OP TO PLAY ONLINE · {_pvp.PlayersOnline} STAND-INS"

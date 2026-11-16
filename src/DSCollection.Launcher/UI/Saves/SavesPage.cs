@@ -144,7 +144,7 @@ public partial class SavesPage : Control
             if (d != day)
             {
                 day = d;
-                _list.AddChild(Ui.Margin(Ui.Label(d.ToUpperInvariant(), "Caption"), 0, _list.GetChildCount() == 0 ? 0 : 10, 0, 0));
+                _list.AddChild(Ui.Margin(Ui.Label(d, "Caption"), 0, _list.GetChildCount() == 0 ? 0 : 10, 0, 0));
             }
             _list.AddChild(Row(p));
         }
@@ -189,7 +189,7 @@ public partial class SavesPage : Control
         var text = Ui.VBox(0);
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         text.MouseFilter = MouseFilterEnum.Ignore;
-        var realm = Ui.Label(WorldStyle.For(p.Game).Realm.ToUpperInvariant(), "Caption");
+        var realm = Ui.Label(WorldStyle.For(p.Game).Realm, "Caption");
         realm.AddThemeFontSizeOverride("font_size", 10);
         text.AddChild(realm);
         text.AddChild(Ui.Label(Title(p), "BodyLabel"));

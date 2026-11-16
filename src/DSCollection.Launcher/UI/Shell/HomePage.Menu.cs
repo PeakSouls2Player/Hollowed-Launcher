@@ -45,7 +45,8 @@ public partial class HomePage
         var words = Ui.VBox(-6);
         words.MouseFilter = MouseFilterEnum.Ignore;
         var dark = new Label { Text = "DARK SOULS", MouseFilter = MouseFilterEnum.Ignore };
-        dark.AddThemeFontOverride("font", LauncherTheme.Display);
+        dark.AddThemeFontOverride("font", LauncherTheme.Wordmark);
+        dark.SetMeta("keep_caps", true);
         dark.AddThemeFontSizeOverride("font_size", 44);
         dark.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         dark.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.7f));
@@ -53,7 +54,8 @@ public partial class HomePage
         dark.AddThemeConstantOverride("shadow_outline_size", 10);
         words.AddChild(dark);
         _edition = new Label { MouseFilter = MouseFilterEnum.Ignore };
-        _edition.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        _edition.AddThemeFontOverride("font", LauncherTheme.WordmarkWide);
+        _edition.SetMeta("keep_caps", true);
         _edition.AddThemeFontSizeOverride("font_size", 15);
         words.AddChild(_edition);
         mark.AddChild(words);
@@ -207,7 +209,7 @@ public partial class HomePage
     void ShowEdition()
     {
         if (_edition == null) return;
-        _edition.Text = ModeStyle.Edition(_mode).ToUpperInvariant();
+        _edition.Text = ModeStyle.Edition(_mode);
         _edition.AddThemeColorOverride("font_color", ModeStyle.Of(_mode));
     }
 }

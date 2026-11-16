@@ -235,7 +235,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         col.SizeFlagsHorizontal = SizeFlags.ExpandFill;
 
         var top = Ui.HBox(14);
-        _search = new LineEdit { PlaceholderText = "Search items", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(260, 0) };
+        _search = new LineEdit { PlaceholderText = "Search items", ClearButtonEnabled = true, CustomMinimumSize = new Vector2(150, 0), SizeFlagsHorizontal = SizeFlags.ExpandFill };
         _search.TextChanged += _ => RefreshGrid();
         top.AddChild(_search);
 
@@ -244,7 +244,6 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _worldSwitch.WorldChosen += game => { _world = game; RefreshGrid(); };
         _worldSwitch.Select(0);
         top.AddChild(_worldSwitch);
-        top.AddChild(Ui.Spacer());
 
         _usableOnly = new Button
         {
@@ -737,7 +736,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
         foreach (var group in d.Stats.GroupBy(s => s.Group))
         {
-            _detail.AddChild(Ui.Margin(Ui.Label(group.Key.ToUpperInvariant(), "Caption"), 0, 8, 0, 0));
+            _detail.AddChild(Ui.Margin(Ui.Label(group.Key, "Caption"), 0, 8, 0, 0));
             var grid = new GridContainer { Columns = 4 };
             grid.AddThemeConstantOverride("h_separation", 14);
             foreach (var stat in group)

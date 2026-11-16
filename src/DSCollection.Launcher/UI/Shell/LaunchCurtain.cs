@@ -245,12 +245,14 @@ public partial class LaunchCurtain : Control
         name.SizeFlagsVertical = SizeFlags.ShrinkEnd;
         sign.AddChild(name);
         var ds = new Label { Text = "DARK SOULS" };
-        ds.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        ds.AddThemeFontOverride("font", LauncherTheme.WordmarkWide);
+        ds.SetMeta("keep_caps", true);
         ds.AddThemeFontSizeOverride("font_size", 13);
         ds.AddThemeColorOverride("font_color", LauncherTheme.TextDim);
         name.AddChild(ds);
         var hc = new Label { Text = "HOLLOWED COLLECTION" };
-        hc.AddThemeFontOverride("font", LauncherTheme.Display);
+        hc.AddThemeFontOverride("font", LauncherTheme.Wordmark);
+        hc.SetMeta("keep_caps", true);
         hc.AddThemeFontSizeOverride("font_size", 19);
         hc.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         name.AddChild(hc);
@@ -308,7 +310,7 @@ public partial class LaunchCurtain : Control
         mat.SetShaderParameter("tint", style.Glow);
         mat.SetShaderParameter("flare", 0f);
         _placeName = string.IsNullOrWhiteSpace(place) ? style.Realm : place;
-        _place.Text = _placeName.ToUpperInvariant();
+        _place.Text = _placeName;
         _placeEmblem.Texture = GameEmblem.For(game);
         _placeEmblem.Visible = true;
         _placeDetail.Text = detail ?? "";
@@ -463,8 +465,8 @@ public partial class LaunchCurtain : Control
 
     void ShowItem(CurtainItem entry)
     {
-        _itemName.Text = entry.Name.ToUpperInvariant();
-        _itemKind.Text = entry.Kind.ToUpperInvariant();
+        _itemName.Text = entry.Name;
+        _itemKind.Text = entry.Kind;
         _itemLore.Text = entry.Lore;
         _icon.Texture = null;
         _icon.Visible = true;

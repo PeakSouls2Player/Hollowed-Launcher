@@ -227,11 +227,11 @@ public partial class MapPage : Control
         }
         var colour = new Color(TierStyle.Colour(node.EffectiveTier));
         var top = Ui.HBox(8);
-        var realm = Ui.Label(WorldStyle.For(node.Game).Realm.ToUpperInvariant(), "Caption");
+        var realm = Ui.Label(WorldStyle.For(node.Game).Realm, "Caption");
         realm.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(realm);
-        var chip = Ui.Label(node.EffectiveTier == node.AreaTier ? $"TIER {TierStyle.Numeral(node.AreaTier)}"
-            : $"TIER {TierStyle.Numeral(node.AreaTier)} → {TierStyle.Numeral(node.EffectiveTier)}", "Caption", HorizontalAlignment.Right);
+        var chip = Ui.Label(node.EffectiveTier == node.AreaTier ? $"Tier {TierStyle.Numeral(node.AreaTier)}"
+            : $"Tier {TierStyle.Numeral(node.AreaTier)} → {TierStyle.Numeral(node.EffectiveTier)}", "Caption", HorizontalAlignment.Right);
         chip.AddThemeColorOverride("font_color", colour);
         chip.AddThemeFontOverride("font", LauncherTheme.Display);
         if (node.EffectiveTier != node.AreaTier) { chip.TooltipText = "Raised by the difficulty setting"; chip.MouseFilter = MouseFilterEnum.Pass; }
@@ -392,7 +392,7 @@ public partial class MapPage : Control
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         name.MouseFilter = MouseFilterEnum.Ignore;
         row.AddChild(name);
-        var count = Ui.Label(area.Done ? "DONE" : $"{area.Left} LEFT", "Caption", HorizontalAlignment.Right);
+        var count = Ui.Label(area.Done ? "Done" : $"{area.Left} left", "Caption", HorizontalAlignment.Right);
         count.AddThemeFontOverride("font", LauncherTheme.Display);
         count.AddThemeColorOverride("font_color", area.Done ? LauncherTheme.Accent : LauncherTheme.TextDim);
         count.MouseFilter = MouseFilterEnum.Ignore;
@@ -429,7 +429,7 @@ public partial class MapPage : Control
         var areas = _progress.Areas.Where(a => a.OnMap && m.Areas.Contains(a.Area) && a.Total > 0).ToList();
         if (areas.Count == 0) return null;
         int left = areas.Sum(a => a.Left);
-        return left == 0 ? "DONE" : $"{left} LEFT";
+        return left == 0 ? "Done" : $"{left} left";
     }
 
     /// <summary>Lit or not for a bonfire marker on the real map, when the checklist knows that bonfire (DSR's ids match).</summary>
@@ -865,7 +865,7 @@ public partial class MapPage : Control
                 int left = n.BossesLeft + n.BonfiresLeft;
                 if (n.Done || left > 0)
                 {
-                    string tag = n.Done ? "DONE" : $"{left} LEFT";
+                    string tag = n.Done ? "Done" : $"{left} left";
                     var tsz = display.GetStringSize(tag, fontSize: 11);
                     var at = p + new Vector2(onLeft ? -(Radius + 8) - tsz.X : Radius + 8, 21);
                     DrawRect(new Rect2(at + new Vector2(-4, -tsz.Y + 2), tsz + new Vector2(8, 3)), new Color(LauncherTheme.Background, 0.85f));

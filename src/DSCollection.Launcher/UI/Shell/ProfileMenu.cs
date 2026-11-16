@@ -63,7 +63,7 @@ public partial class ProfileMenu : Control
     /// <summary>Opens the list under <paramref name="under"/> (the profile's rectangle on screen).</summary>
     public void Open(Rect2 under, string heading, IReadOnlyList<Row> rows, string note)
     {
-        _heading.Text = heading.ToUpperInvariant();
+        _heading.Text = heading;
         _note.Text = note;
         _note.Visible = note.Length > 0;
         foreach (var c in _rows.GetChildren()) { _rows.RemoveChild(c); c.QueueFree(); }

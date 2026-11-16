@@ -309,7 +309,7 @@ public partial class BonfiresPage : Control
     Control TierDivider(int tier, bool yours)
     {
         var box = Ui.HBox(12);
-        var name = Ui.Label($"TIER {TierStyle.Numeral(tier)}", "Caption");
+        var name = Ui.Label($"Tier {TierStyle.Numeral(tier)}", "Caption");
         name.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
         name.AddThemeFontSizeOverride("font_size", 13);
         name.AddThemeColorOverride("font_color", new Color(TierStyle.Colour(tier)));
@@ -334,7 +334,7 @@ public partial class BonfiresPage : Control
         var line = Ui.HBox(10);
         line.CustomMinimumSize = new Vector2(0, 30);
         var margin = Ui.Margin(line, 14, 6, 14, 0);
-        var name = Ui.Label(area.Area.ToUpperInvariant(), "Caption");
+        var name = Ui.Label(area.Area, "Caption");
         name.AddThemeFontSizeOverride("font_size", 11);
         name.AddThemeColorOverride("font_color", area.LitCount > 0 ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.8f));
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -342,7 +342,7 @@ public partial class BonfiresPage : Control
         line.AddChild(name);
         if (_game == null)
         {
-            var realm = Ui.Label(WorldStyle.For(area.Game).Realm.ToUpperInvariant(), "Caption");
+            var realm = Ui.Label(WorldStyle.For(area.Game).Realm, "Caption");
             realm.AddThemeFontSizeOverride("font_size", 10);
             realm.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
             line.AddChild(realm);
@@ -556,7 +556,7 @@ public partial class BonfiresPage : Control
         _picture.Visible = false;
         _standIn.Visible = true;
         _standInName.Text = "";
-        _showRealm.Text = _game is Game g ? WorldStyle.For(g).Realm.ToUpperInvariant() : "";
+        _showRealm.Text = _game is Game g ? WorldStyle.For(g).Realm : "";
         _showName.Text = "No bonfire";
         _showArea.Text = "";
         _showTier.Text = "";
@@ -578,12 +578,12 @@ public partial class BonfiresPage : Control
         int tier = e.Area?.EffectiveTier ?? _characterTier;
         var tierColour = new Color(TierStyle.Colour(tier));
 
-        _showRealm.Text = style.Realm.ToUpperInvariant();
+        _showRealm.Text = style.Realm;
         _showName.Text = e.Name;
         _showArea.Text = e.Area?.Area ?? "";
         _showTier.Text = e.Area == null ? "" : e.Area.EffectiveTier == e.Area.AreaTier
-            ? $"TIER {TierStyle.Numeral(tier)}   ·   {Bands[tier - 1].ToUpperInvariant()}"
-            : $"TIER {TierStyle.Numeral(tier)}   ·   RAISED FROM {TierStyle.Numeral(e.Area.AreaTier)} BY DIFFICULTY";
+            ? $"Tier {TierStyle.Numeral(tier)}   ·   {Bands[tier - 1]}"
+            : $"Tier {TierStyle.Numeral(tier)}   ·   raised from {TierStyle.Numeral(e.Area.AreaTier)} by difficulty";
         _showTier.AddThemeColorOverride("font_color", tierColour);
 
         if (e.Bonfire == null)
@@ -634,7 +634,7 @@ public partial class BonfiresPage : Control
         sky.SetColor(0, style.SkyTop.Lerp(style.Glow, 0.14f));
         sky.SetColor(1, style.SkyBottom.Darkened(0.45f));
         _standIn.GetNode<TextureRect>("Sky").Texture = new GradientTexture2D { Gradient = sky, FillFrom = new Vector2(0.5f, 0), FillTo = new Vector2(0.5f, 1), Width = 8, Height = 64 };
-        _standInName.Text = (e.Area?.Area ?? style.Realm).ToUpperInvariant();
+        _standInName.Text = (e.Area?.Area ?? style.Realm);
         _standInName.AddThemeColorOverride("font_color", new Color(style.Glow, 0.3f));
 
         var shipped = await ShippedPicture(e);

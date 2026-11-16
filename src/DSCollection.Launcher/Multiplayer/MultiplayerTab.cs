@@ -223,7 +223,7 @@ public partial class MultiplayerTab : Control
         var box = new VBoxContainer();
         box.AddThemeConstantOverride("separation", 8);
         inner.AddChild(box);
-        box.AddChild(new Label { Text = title.ToUpperInvariant(), ThemeTypeVariation = "Caption" });
+        box.AddChild(new Label { Text = title, ThemeTypeVariation = "Caption" });
         var body = new VBoxContainer();
         body.AddThemeConstantOverride("separation", 6);
         box.AddChild(body);

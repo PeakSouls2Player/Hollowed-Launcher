@@ -296,7 +296,7 @@ public partial class JourneyPage : Control, ISectionViews
     {
         var row = Ui.HBox(10);
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, have == of ? LauncherTheme.Accent : new Color(colour, 0.6f)), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        var name = Ui.Label(area.ToUpperInvariant(), "Caption");
+        var name = Ui.Label(area, "Caption");
         name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         if (have == of) name.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         row.AddChild(name);
@@ -383,7 +383,7 @@ public partial class JourneyPage : Control, ISectionViews
         switch (s.Status)
         {
             case SteamStatus.Earned:
-                col.AddChild(Ui.Label(s.EarnedAt is { } at ? $"EARNED · RECORDED {at.LocalDateTime:d MMM yyyy}".ToUpperInvariant() : "EARNED", "Caption"));
+                col.AddChild(Ui.Label(s.EarnedAt is { } at ? $"EARNED · RECORDED {at.LocalDateTime:d MMM yyyy}" : "EARNED", "Caption"));
                 break;
             case SteamStatus.Possible:
                 col.AddChild(Ui.Label("AN ENDING WAS REACHED · THE SAVE DOES NOT SAY WHICH", "Caption"));
@@ -427,7 +427,7 @@ public partial class JourneyPage : Control, ISectionViews
         foreach (var style in WorldStyle.All)
         {
             rhythmHead.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, Tint(style.Game)), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-            rhythmHead.AddChild(Ui.Label(style.Realm.ToUpperInvariant(), "Caption"));
+            rhythmHead.AddChild(Ui.Label(style.Realm, "Caption"));
         }
         rhythm.AddChild(rhythmHead);
         rhythm.AddChild(new PlayChart { Days = days, CustomMinimumSize = new Vector2(0, 150), SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -520,7 +520,7 @@ public partial class JourneyPage : Control, ISectionViews
         top.AddChild(Ui.Label(valueText, "ValueLabel", HorizontalAlignment.Right));
         row.AddChild(top);
         row.AddChild(new Bar { Share = share, Colour = colour, CustomMinimumSize = new Vector2(0, 4), SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        var c = plainCaption ? Ui.Label(caption, "DimLabel") : Ui.Label(caption.ToUpperInvariant(), "Caption");
+        var c = plainCaption ? Ui.Label(caption, "DimLabel") : Ui.Label(caption, "Caption");
         if (!plainCaption) c.AddThemeFontSizeOverride("font_size", 10);
         c.ClipText = true;
         c.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
@@ -542,7 +542,7 @@ public partial class JourneyPage : Control, ISectionViews
             filters.AddChild(b);
         }
         Filter("ALL WORLDS", null);
-        foreach (var s in WorldStyle.All) Filter(s.Realm.ToUpperInvariant(), s.Game);
+        foreach (var s in WorldStyle.All) Filter(s.Realm, s.Game);
 
         if (_world == null) _body.AddChild(filters);
         var events = _book.Timeline(_world ?? _timelineWorld);
@@ -559,7 +559,7 @@ public partial class JourneyPage : Control, ISectionViews
             if (day != local.Date)
             {
                 day = local.Date;
-                _body.AddChild(Ui.Label(local.ToString("dddd d MMMM yyyy").ToUpperInvariant(), "Caption"));
+                _body.AddChild(Ui.Label(local.ToString("dddd d MMMM yyyy"), "Caption"));
                 list = Ui.VBox(6);
                 _body.AddChild(list);
             }
@@ -577,7 +577,7 @@ public partial class JourneyPage : Control, ISectionViews
         var colour = e.Game is { } g ? Tint(g) : LauncherTheme.Accent;
         bool major = e.Kind is JourneyEventKind.Boss or JourneyEventKind.Achievement or JourneyEventKind.NewGamePlus;
         row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(major ? 12 : 8, major ? LauncherTheme.Accent : new Color(colour, 0.7f)), StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(14, 0) });
-        var realm = Ui.Label(e.Game is { } gg ? WorldStyle.For(gg).Realm.ToUpperInvariant() : "", "Caption");
+        var realm = Ui.Label(e.Game is { } gg ? WorldStyle.For(gg).Realm : "", "Caption");
         realm.CustomMinimumSize = new Vector2(104, 0);
         realm.AddThemeFontSizeOverride("font_size", 10);
         realm.AddThemeColorOverride("font_color", colour.Lerp(LauncherTheme.TextDim, 0.4f));
@@ -639,7 +639,7 @@ public partial class JourneyPage : Control, ISectionViews
         col.AddChild(desc);
         if (a.Unlocked)
         {
-            col.AddChild(Ui.Label($"EARNED {a.UnlockedAt!.Value.LocalDateTime:d MMM yyyy}".ToUpperInvariant(), "Caption"));
+            col.AddChild(Ui.Label($"Earned {a.UnlockedAt!.Value.LocalDateTime:d MMM yyyy}", "Caption"));
         }
         else
         {

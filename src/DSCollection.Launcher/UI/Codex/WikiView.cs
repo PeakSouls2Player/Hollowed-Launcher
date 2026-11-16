@@ -225,8 +225,8 @@ public partial class WikiView : HBoxContainer
                 if (run != _searchRun || !t.IsCompletedSuccessfully) return;
                 var pages = t.Result;
                 string scope = world is { } g ? CodexUi.Short(g) : "ALL THREE GAMES";
-                string what = Kinds.First(k => k.Kind == kind).Label.ToUpperInvariant();
-                Fill(pages, pages.Count == 0 ? $"NOTHING FOUND IN {scope}"
+                string what = Kinds.First(k => k.Kind == kind).Label;
+                Fill(pages, pages.Count == 0 ? $"Nothing found in {scope}"
                     : q.Length == 0 ? $"{what} A TO Z  ·  {pages.Count}  ·  {scope}"
                     : $"{pages.Count}{(pages.Count >= 120 ? "+" : "")} RESULTS  ·  {scope}");
             }).CallDeferred());
@@ -385,7 +385,7 @@ public partial class WikiView : HBoxContainer
         {
             var where = new List<string>();
             if (page.Game is { } g) where.Add(WorldStyle.For(g).Title);
-            if (page.Kind != WikiKind.Other) where.Add(KindName(page.Kind).ToUpperInvariant());
+            if (page.Kind != WikiKind.Other) where.Add(KindName(page.Kind));
             bar.AddChild(Ui.Margin(Ui.Label(string.Join("  ·  ", where), "Caption"), 10, 0, 0, 0));
             bar.AddChild(Ui.Spacer());
             if (Wiki?.SourceOf(page) is { } source)
@@ -460,7 +460,7 @@ public partial class WikiView : HBoxContainer
                 grid.AddThemeConstantOverride("v_separation", 6);
                 foreach (var (label, value) in doc.Infobox.Take(24))
                 {
-                    var l = Ui.Label(label.ToUpperInvariant(), "Caption");
+                    var l = Ui.Label(label, "Caption");
                     l.VerticalAlignment = VerticalAlignment.Top;
                     l.CustomMinimumSize = new Vector2(120, 0);
                     grid.AddChild(l);
@@ -707,7 +707,7 @@ public partial class WikiView : HBoxContainer
         // The lords of the world in view, as picture cards.
         var bosses = Lords(wiki);
         if (bosses.Count == 0) return;
-        _content.AddChild(Ui.Label(_page.World is { } g ? $"LORDS OF {WorldStyle.For(g).Title}" : "LORDS OF ALL THREE WORLDS", "Caption"));
+        _content.AddChild(Ui.Label(_page.World is { } g ? $"Lords of {WorldStyle.For(g).Title}" : "Lords of all three worlds", "Caption"));
         var grid = new HFlowContainer();
         grid.AddThemeConstantOverride("h_separation", 10);
         grid.AddThemeConstantOverride("v_separation", 10);

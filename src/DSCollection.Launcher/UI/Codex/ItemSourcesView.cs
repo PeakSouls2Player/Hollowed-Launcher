@@ -71,7 +71,7 @@ static class ItemSourcesView
         foreach (var e in g.Entries)
         {
             var row = Ui.HBox(12);
-            var kinds = Ui.Label(string.Join("\n", e.Kinds.Select(ItemSources.KindLabel)).ToUpperInvariant(), "Caption");
+            var kinds = Ui.Label(string.Join("\n", e.Kinds.Select(ItemSources.KindLabel)), "Caption");
             kinds.CustomMinimumSize = new Vector2(88, 0);
             kinds.VerticalAlignment = VerticalAlignment.Top;
             kinds.AddThemeFontSizeOverride("font_size", 11);
@@ -124,7 +124,7 @@ static class ItemSourcesView
 
     static Label Tag(string text, Color glow)
     {
-        var tag = Ui.Label(text.ToUpperInvariant(), "Caption");
+        var tag = Ui.Label(text, "Caption");
         tag.AddThemeFontSizeOverride("font_size", 11);
         tag.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         var box = LauncherTheme.Box(new Color(glow, 0.12f), new Color(glow, 0.55f), 1, 9, 3);

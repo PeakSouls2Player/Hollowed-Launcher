@@ -485,7 +485,7 @@ public partial class SettingsPage : Control
         var card = new PanelContainer { ThemeTypeVariation = "Card" };
         var box = Ui.VBox(10);
         card.AddChild(box);
-        box.AddChild(Ui.Label(title.ToUpperInvariant(), "SectionTitle"));
+        box.AddChild(Ui.Label(title, "SectionTitle"));
         column.AddChild(card);
         return box;
     }

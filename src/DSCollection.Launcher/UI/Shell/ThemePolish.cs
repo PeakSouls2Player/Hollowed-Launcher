@@ -11,7 +11,7 @@ namespace DSCollection.Launcher.UI.Shell;
 public static class ThemePolish
 {
     /// <summary>Cinzel with light tracking: compact enough for small buttons, still the launcher's display face.</summary>
-    static Font ButtonFont { get; } = Tracked(LauncherTheme.Display, 1);
+    static Font ButtonFont { get; } = LauncherTheme.Serif;
 
     public static void Apply(Theme t)
     {
@@ -21,7 +21,7 @@ public static class ThemePolish
         foreach (var type in new[] { "Button", "OptionButton", "MenuButton" })
         {
             t.SetFont("font", type, ButtonFont);
-            t.SetFontSize("font_size", type, 14);
+            t.SetFontSize("font_size", type, 17);
             t.SetColor("font_color", type, LauncherTheme.Bone);
             t.SetColor("font_focus_color", type, LauncherTheme.Bone);
             t.SetConstant("h_separation", type, 8);

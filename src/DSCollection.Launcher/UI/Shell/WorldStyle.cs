@@ -7,11 +7,11 @@ namespace DSCollection.Launcher.UI.Shell;
 public sealed record WorldStyle(Game Game, string Title, string Realm, string TravelVerb,
     Color SkyTop, Color SkyBottom, Color Fog, Color Glow, float Seed)
 {
-    public static WorldStyle Ds3 { get; } = new(Game.Ds3, "DARK SOULS III", "Lothric", "Lothric",
+    public static WorldStyle Ds3 { get; } = new(Game.Ds3, "Dark Souls III", "Lothric", "Lothric",
         new("08080a"), new("2a221d"), new("6a6058"), new("ff8a3c"), 3.1f);
-    public static WorldStyle Ds2 { get; } = new(Game.Ds2, "DARK SOULS II", "Drangleic", "Drangleic",
+    public static WorldStyle Ds2 { get; } = new(Game.Ds2, "Dark Souls II", "Drangleic", "Drangleic",
         new("06100f"), new("22302c"), new("70745f"), new("ffad55"), 7.7f);
-    public static WorldStyle Dsr { get; } = new(Game.Dsr, "DARK SOULS", "Lordran", "Lordran",
+    public static WorldStyle Dsr { get; } = new(Game.Dsr, "Dark Souls", "Lordran", "Lordran",
         new("07070b"), new("1c1e2d"), new("4b4e66"), new("ff7a30"), 11.3f);
 
     public static IReadOnlyList<WorldStyle> All { get; } = [Ds3, Ds2, Dsr];

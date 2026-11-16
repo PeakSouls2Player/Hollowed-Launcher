@@ -218,7 +218,7 @@ public partial class CharacterCreator : Control
     {
         _step = step;
         int at = Array.IndexOf(Steps, step) + 1;
-        _caption.Text = $"NEW CHARACTER  ·  STEP {at} OF {Steps.Length}  ·  {Name(step).ToUpperInvariant()}";
+        _caption.Text = $"NEW CHARACTER  ·  STEP {at} OF {Steps.Length}  ·  {Name(step)}";
         _body.QueueFreeChildren();
         _pinned.QueueFreeChildren();
         _statsHost = null;
@@ -314,7 +314,7 @@ public partial class CharacterCreator : Control
             d.MouseFilter = MouseFilterEnum.Ignore;
             text.AddChild(d);
             inner.AddChild(text);
-            var lvl = Ui.Label($"LEVEL {c.SoulLevel}", "Caption", HorizontalAlignment.Right);
+            var lvl = Ui.Label($"Level {c.SoulLevel}", "Caption", HorizontalAlignment.Right);
             lvl.MouseFilter = MouseFilterEnum.Ignore;
             inner.AddChild(lvl);
             b.AddChild(inner);
@@ -353,7 +353,7 @@ public partial class CharacterCreator : Control
         for (int i = 0; i < full.Length; i++)
         {
             var pair = Ui.HBox(8);
-            pair.AddChild(Ui.Label(full[i].ToUpperInvariant(), "Caption"));
+            pair.AddChild(Ui.Label(full[i], "Caption"));
             var v = Ui.Label(c.Stats[i].ToString(), "HeaderSmall");
             v.AddThemeColorOverride("font_color", LauncherTheme.Bone);
             pair.AddChild(v);

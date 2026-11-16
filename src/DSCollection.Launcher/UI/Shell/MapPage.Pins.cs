@@ -204,7 +204,7 @@ public partial class MapPage
         var caption = Ui.Label(isNew ? "NEW PIN" : "PIN", "Caption");
         caption.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         top.AddChild(caption);
-        if (pin.Area != null) top.AddChild(Ui.Label(pin.Area.ToUpperInvariant(), "Caption", HorizontalAlignment.Right));
+        if (pin.Area != null) top.AddChild(Ui.Label(pin.Area, "Caption", HorizontalAlignment.Right));
         _detail.AddChild(top);
 
         // The kind, as six marked buttons.

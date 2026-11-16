@@ -34,7 +34,7 @@ public sealed partial class HumanityBadge : HBoxContainer
     {
         Visible = state != null && state.Label != "";
         if (!Visible) return;
-        _text.Text = state!.Label.ToUpperInvariant();
+        _text.Text = state!.Label;
         // Form not known (DSR): the count alone, no living/hollow colour or glyph.
         _text.AddThemeColorOverride("font_color", state.FormKnown && state.IsHuman ? LauncherTheme.Accent : LauncherTheme.TextDim);
         _glyph.Visible = state.FormKnown;

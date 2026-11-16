@@ -30,7 +30,7 @@ public partial class PvpPage
         var m = Ui.Margin(v, 48, 28, 48, 28);
         m.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         stack.AddChild(m);
-        v.AddChild(Text($"{mode.Name.ToUpperInvariant()} · {mode.Short} · {LobbySettings.RoundsText(lobby.Settings.RoundsToWin).ToUpperInvariant()} · {LobbySettings.LivesText(lobby.Settings.Lives).ToUpperInvariant()}", "Caption"));
+        v.AddChild(Text($"{mode.Name} · {mode.Short} · {LobbySettings.RoundsText(lobby.Settings.RoundsToWin)} · {LobbySettings.LivesText(lobby.Settings.Lives)}", "Caption"));
         v.AddChild(Display(load.Arena?.Title ?? "The Arena", 58));
         if (load.Arena != null) v.AddChild(Text(load.Arena.Place, "ItalicLabel"));
 
@@ -46,7 +46,7 @@ public partial class PvpPage
             var col = Ui.VBox(6);
             col.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             var aura = mode.FreeForAll ? PhantomAura.Red : mode.AuraOf(t);
-            col.AddChild(Text(mode.FreeForAll ? "FREE-FOR-ALL" : PhantomAuras.Name(aura).ToUpperInvariant(), "Caption", Aura(aura).Lightened(0.2f), 12));
+            col.AddChild(Text(mode.FreeForAll ? "FREE-FOR-ALL" : PhantomAuras.Name(aura), "Caption", Aura(aura).Lightened(0.2f), 12));
             foreach (var p in players)
             {
                 var r = Ui.HBox(8);
@@ -146,7 +146,7 @@ public partial class PvpPage
             var tr = Ui.HBox(6);
             tr.AddChild(Display(arena?.Title ?? "Random arena", 19));
             tr.AddChild(Ui.Spacer());
-            if (arena != null) tr.AddChild(Text(arena.SizeName.ToUpperInvariant(), "Caption"));
+            if (arena != null) tr.AddChild(Text(arena.SizeName, "Caption"));
             v.AddChild(tr);
             v.AddChild(Text(arena == null ? "A new one every round" : arena.Place, "DimLabel"));
             bool fits = arena == null || lobby.Settings.Mode.Players <= arena.SuggestedMax;

@@ -301,7 +301,7 @@ public partial class HomePage : Control
     }
 
     static string RealmLine(Game game, int playing) =>
-        (WorldStyle.For(game).Realm + (game == Game.Ds3 ? "  ·  home game" : "") + (playing > 0 ? $"  ·  {playing} here now" : "")).ToUpperInvariant();
+        (WorldStyle.For(game).Realm + (game == Game.Ds3 ? "  ·  home game" : "") + (playing > 0 ? $"  ·  {playing} here now" : ""));
 
     /// <summary>The live player count (null: server unreachable or the count is off). Set by LauncherRoot.Players.</summary>
     public void ShowPlayerCount(DSCollection.Core.Online.PlayerCount? count)
@@ -318,7 +318,7 @@ public partial class HomePage : Control
         }
         _onlineText.Text = (c.InLauncher > 0 && c.InLauncher < c.Online
             ? $"{c.Online} online now  ·  {c.InLauncher} at the bonfire"
-            : $"{c.Online} online now").ToUpperInvariant();
+            : $"{c.Online} online now");
         if (row.Visible) return;
         _online.Visible = row.Visible = true;
         row.CreateTween().TweenProperty(row, "modulate:a", 1f, Accessibility.Seconds(0.6f)).SetTrans(Tween.TransitionType.Sine);
@@ -525,7 +525,7 @@ public partial class HomePage : Control
             _humanity.Show(c.Humanity);
             foreach (var (stat, value) in ch.Stats)
             {
-                _stats.AddChild(Ui.Label(stat.ToUpperInvariant(), "Caption"));
+                _stats.AddChild(Ui.Label(stat, "Caption"));
                 var v = Ui.Label(value.ToString(), "ValueLabel", HorizontalAlignment.Right);
                 v.CustomMinimumSize = new Vector2(44, 0);
                 _stats.AddChild(v);

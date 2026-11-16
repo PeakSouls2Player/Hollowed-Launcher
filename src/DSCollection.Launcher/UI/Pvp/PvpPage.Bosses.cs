@@ -86,7 +86,7 @@ public partial class PvpPage
         var head = Ui.HBox(10);
         head.AddChild(Display(boss.Name, 24));
         head.AddChild(Ui.Spacer());
-        head.AddChild(Text(boss.Role.ToUpperInvariant(), "Caption", LauncherTheme.AccentDim.Lightened(0.3f)));
+        head.AddChild(Text(boss.Role, "Caption", LauncherTheme.AccentDim.Lightened(0.3f)));
         v.AddChild(head);
         v.AddChild(Text(boss.Blurb, "BodyLabel", LauncherTheme.TextDim, 16, wrap: true));
         v.AddChild(BossBars(boss));

@@ -508,7 +508,7 @@ public partial class AtlasView : Control
             {
                 var c = LabelPoint(m);
                 if (!view.HasPoint(c)) continue;
-                string text = m.Name.ToUpperInvariant();
+                string text = m.Name;
                 if (LabelNote?.Invoke(m) is { Length: > 0 } note) text += "  ·  " + note;
                 var sz = font.GetStringSize(text, fontSize: size);
                 var box = new Rect2(c - new Vector2(sz.X / 2, sz.Y * 0.8f), sz).Grow(4);

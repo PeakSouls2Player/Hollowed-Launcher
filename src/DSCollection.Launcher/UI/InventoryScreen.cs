@@ -349,7 +349,7 @@ public partial class InventoryScreen : Control
         foreach (var (tab, title) in Tabs)
         {
             var t = tab;
-            var b = new Button { Text = title.ToUpperInvariant(), ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None };
+            var b = new Button { Text = title, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None };
             b.AddThemeFontSizeOverride("font_size", 13);
             b.Pressed += () => ShowTab(t, slot: null);
             _tabButtons[tab] = b;
@@ -677,9 +677,9 @@ public partial class InventoryScreen : Control
     {
         SlotKind.RightHand => $"R{slot.Index + 1}",
         SlotKind.LeftHand => $"L{slot.Index + 1}",
-        SlotKind.Ring => $"RING {slot.Index + 1}",
+        SlotKind.Ring => $"Ring {slot.Index + 1}",
         SlotKind.Spell => $"{slot.Index + 1}",
-        _ => slot.Kind.ToString().ToUpperInvariant(),
+        _ => slot.Kind.ToString(),
     };
 
     void UpdateSlotTile(EquipSlot slot)
@@ -705,7 +705,7 @@ public partial class InventoryScreen : Control
 
     void HoverSlot(EquipSlot slot)
     {
-        _slotTitle.Text = slot.Label.ToUpperInvariant();
+        _slotTitle.Text = slot.Label;
         _slotItem.Text = _draft?[slot] is { } item ? ItemText(item) : "Empty";
     }
 
@@ -920,7 +920,7 @@ public partial class InventoryScreen : Control
         titles.AddChild(name);
         titles.AddChild(Ui.Label(d?.Kind ?? item.Category.ToString(), "ItalicLabel"));
         if (d != null && d.Weight > 0) titles.AddChild(Ui.Label($"Weight {d.Weight:0.0}" + Delta(d.Weight, e?.Weight, lowerIsBetter: true, "0.0"), "BodyLabel"));
-        if (_draft?.SlotOf(item) is EquipSlot w) titles.AddChild(Ui.Label($"EQUIPPED  ·  {w.Label.ToUpperInvariant()}", "Caption"));
+        if (_draft?.SlotOf(item) is EquipSlot w) titles.AddChild(Ui.Label($"EQUIPPED  ·  {w.Label}", "Caption"));
         head.AddChild(titles);
         _detail.AddChild(head);
 
@@ -936,7 +936,7 @@ public partial class InventoryScreen : Control
 
         foreach (var group in d.Stats.GroupBy(s => s.Group))
         {
-            _detail.AddChild(Ui.Margin(Ui.Label(group.Key.ToUpperInvariant(), "Caption"), 0, 8, 0, 0));
+            _detail.AddChild(Ui.Margin(Ui.Label(group.Key, "Caption"), 0, 8, 0, 0));
             // Two stats per row: name, value, change against the equipped item.
             var grid = new GridContainer { Columns = 6 };
             grid.AddThemeConstantOverride("h_separation", 10);
@@ -993,7 +993,7 @@ public partial class InventoryScreen : Control
         if (before == null || after == null) return;
         var changes = after.Select(a => (After: a, Before: before.FirstOrDefault(b => b.Group == a.Group && b.Name == a.Name)))
             .Where(x => x.Before == null || Math.Abs(x.Before.Value - x.After.Value) >= 0.05).ToList();
-        _detail.AddChild(Ui.Margin(Ui.Label($"IF EQUIPPED  ·  {slot.Label.ToUpperInvariant()}", "Caption"), 0, 8, 0, 0));
+        _detail.AddChild(Ui.Margin(Ui.Label($"IF EQUIPPED  ·  {slot.Label}", "Caption"), 0, 8, 0, 0));
         if (changes.Count == 0)
         {
             _detail.AddChild(Ui.Label("No change to your status.", "DimLabel"));

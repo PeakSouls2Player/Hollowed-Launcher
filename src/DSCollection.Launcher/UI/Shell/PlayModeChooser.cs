@@ -131,7 +131,7 @@ public partial class PlayModeChooser : Control
         top.AddChild(badge);
         col.AddChild(Ui.Margin(top, 0, 0, 0, 10));
 
-        var title = Ui.Label(Title(mode).ToUpperInvariant(), "TitleLabel");
+        var title = Ui.Label(Title(mode), "TitleLabel");
         title.AddThemeFontSizeOverride("font_size", 32);
         col.AddChild(title);
         col.AddChild(Ui.Label(Tagline(mode), "ItalicLabel"));
@@ -139,7 +139,7 @@ public partial class PlayModeChooser : Control
 
         foreach (var (head, body) in points)
         {
-            col.AddChild(Ui.Label(head.ToUpperInvariant(), "Caption"));
+            col.AddChild(Ui.Label(head, "Caption"));
             var text = Ui.Label(body, "BodyLabel");
             text.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             text.CustomMinimumSize = new Vector2(460, 0);
@@ -183,7 +183,7 @@ public partial class PlayModeChooser : Control
         _forTravel = forTravel;
         foreach (var (mode, b) in _buttons)
         {
-            b.Text = (forTravel ? $"Play {Title(mode)}" : mode == current ? $"Stay in {Title(mode)}" : $"Switch to {Title(mode)}").ToUpperInvariant();
+            b.Text = (forTravel ? $"Play {Title(mode)}" : mode == current ? $"Stay in {Title(mode)}" : $"Switch to {Title(mode)}");
             _badges[mode].Visible = mode == current;
             _cardStyles[mode].BorderColor = mode == current ? LauncherTheme.AccentDim : LauncherTheme.Border;
         }
@@ -257,5 +257,5 @@ public partial class PlayModeChip : Button
         TooltipText = "Cross Mode: one character across all three games. Classic: each game as it shipped, with its own characters.";
     }
 
-    public void SetMode(PlayMode mode) => Text = $"{PlayModeChooser.Title(mode).ToUpperInvariant()}  ·  {PlayModeChooser.Tagline(mode).ToLowerInvariant()}  ›";
+    public void SetMode(PlayMode mode) => Text = $"{PlayModeChooser.Title(mode)}  ·  {PlayModeChooser.Tagline(mode).ToLowerInvariant()}  ›";
 }

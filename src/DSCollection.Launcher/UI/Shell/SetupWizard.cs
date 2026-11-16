@@ -90,12 +90,14 @@ public partial class SetupWizard : Control
         var railCol = Ui.VBox(6);
         railPanel.AddChild(Ui.Margin(railCol, 26, 30, 22, 24));
         var mark = new Label { Text = "DARK SOULS" };
-        mark.AddThemeFontOverride("font", LauncherTheme.Display);
+        mark.AddThemeFontOverride("font", LauncherTheme.Wordmark);
+        mark.SetMeta("keep_caps", true);
         mark.AddThemeFontSizeOverride("font_size", 30);
         mark.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         railCol.AddChild(mark);
         var sub = new Label { Text = "HOLLOWED COLLECTION" };
-        sub.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        sub.AddThemeFontOverride("font", LauncherTheme.WordmarkWide);
+        sub.SetMeta("keep_caps", true);
         sub.AddThemeFontSizeOverride("font_size", 11);
         sub.AddThemeColorOverride("font_color", LauncherTheme.Accent);
         railCol.AddChild(sub);
@@ -273,7 +275,7 @@ public partial class SetupWizard : Control
         _step = step;
         if (changed) _note = null;
         int at = Array.IndexOf(Steps, step);
-        _stepCaption.Text = step == SetupStep.Welcome ? "FIRST-TIME SETUP" : $"STEP {at} OF {Steps.Length - 1}  ·  {Name(step).ToUpperInvariant()}";
+        _stepCaption.Text = step == SetupStep.Welcome ? "FIRST-TIME SETUP" : $"Step {at} of {Steps.Length - 1}  ·  {Name(step)}";
         _xActions.Clear();
 
         var old = _body;
@@ -294,7 +296,7 @@ public partial class SetupWizard : Control
         {
             SetupStep.Welcome => "BEGIN",
             SetupStep.Ready => NeedsLothric ? "BEGIN IN LOTHRIC" : "ENTER THE COLLECTION",
-            SetupStep.PlayMode => ModeChosen ? "CONTINUE" : $"PLAY {PlayModeChooser.Title(Mode).ToUpperInvariant()}",
+            SetupStep.PlayMode => ModeChosen ? "CONTINUE" : $"Play {PlayModeChooser.Title(Mode)}",
             _ => "CONTINUE",
         };
         // Ready refuses only when nothing can be played; the reason is on the page.
@@ -343,7 +345,7 @@ public partial class SetupWizard : Control
                 CustomMinimumSize = new Vector2(18, 34),
             };
             line.AddChild(icon);
-            var label = new Label { Text = Name(s).ToUpperInvariant(), VerticalAlignment = VerticalAlignment.Center };
+            var label = new Label { Text = Name(s), VerticalAlignment = VerticalAlignment.Center };
             label.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
             label.AddThemeFontSizeOverride("font_size", here ? 15 : 13);
             label.AddThemeColorOverride("font_color", here ? LauncherTheme.Bone : i < current ? LauncherTheme.Text : LauncherTheme.TextDim);
@@ -537,7 +539,7 @@ public partial class SetupWizard : Control
             inner.MouseFilter = MouseFilterEnum.Ignore;
             inner.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
             inner.OffsetLeft = 24; inner.OffsetRight = -24; inner.OffsetTop = 22; inner.OffsetBottom = -18;
-            var t = new Label { Text = PlayModeChooser.Title(mode).ToUpperInvariant(), MouseFilter = MouseFilterEnum.Ignore };
+            var t = new Label { Text = PlayModeChooser.Title(mode), MouseFilter = MouseFilterEnum.Ignore };
             t.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
             t.AddThemeFontSizeOverride("font_size", 24);
             t.AddThemeColorOverride("font_color", mode == Mode ? LauncherTheme.Bone : LauncherTheme.Text);
@@ -569,7 +571,7 @@ public partial class SetupWizard : Control
             b.AddChild(inner);
             var m = mode;
             b.Pressed += () => ChooseMode(m, advance: true);
-            b.FocusEntered += () => { if (!ModeChosen) { Mode = m; _next.Text = $"PLAY {PlayModeChooser.Title(m).ToUpperInvariant()}"; } };
+            b.FocusEntered += () => { if (!ModeChosen) { Mode = m; _next.Text = $"Play {PlayModeChooser.Title(m)}"; } };
             if (mode == Mode) b.SetMeta("setup_attention", true);
             pair.AddChild(b);
         }
@@ -609,7 +611,7 @@ public partial class SetupWizard : Control
                 if (s.PlayTimeSeconds is int t) bits.Add(Roster.PlayTime(t));
                 var summary = s;
                 var row = Row(s.Name.Length > 0 ? s.Name : "Unnamed", s.Problem ?? string.Join("  ·  ", bits), s.Problem == null ? HealthStatus.Ok : HealthStatus.Warn,
-                    $"SLOT {s.MenuPosition}", s.Problem == null ? () => Choose(c.Save!, summary) : null, neutral: true);
+                    $"Slot {s.MenuPosition}", s.Problem == null ? () => Choose(c.Save!, summary) : null, neutral: true);
                 if (s.Problem != null) row.Disabled = true;
                 body.AddChild(row);
             }

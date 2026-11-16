@@ -275,7 +275,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
         v.AddChild(Ui.Label(style.Title, "Caption"));
         v.AddChild(Ui.Label(style.Realm, "HeaderMedium"));
         int sl0 = r.Before.SoulLevel, sl1 = r.After.SoulLevel;
-        var sl = Ui.Label(sl0 == sl1 ? $"SOUL LEVEL {sl1}" : $"SOUL LEVEL {sl0} → {sl1}", "Caption");
+        var sl = Ui.Label(sl0 == sl1 ? $"Soul Level {sl1}" : $"Soul Level {sl0} → {sl1}", "Caption");
         if (sl0 != sl1) sl.AddThemeColorOverride("font_color", LauncherTheme.Danger);
         v.AddChild(sl);
         v.AddChild(Wrap(r.Linked ? $"Your {r.Baseline.ClassName} there" : "Not visited yet (starts as Deprived)", "DimLabel"));

@@ -165,7 +165,7 @@ public partial class LoreView : HBoxContainer
         if (_codex is not { } codex) return;
         ClearPane();
         bool unlocked = codex.IsUnlocked(e);
-        Heading($"{WorldStyle.For(e.Game).Title}  ·  {CategoryName(e.Category).ToUpperInvariant()}{(unlocked ? "" : "  ·  NOT FOUND YET")}", e.Name);
+        Heading($"{WorldStyle.For(e.Game).Title}  ·  {CategoryName(e.Category)}{(unlocked ? "" : "  ·  NOT FOUND YET")}", e.Name);
         if (e.Effect is { Length: > 0 } effect) _content.AddChild(CodexUi.Wrapped(effect, "ItalicLabel"));
         var row = Ui.HBox(20);
         var icon = CodexUi.Picture(new Vector2(160, 160));
@@ -189,13 +189,13 @@ public partial class LoreView : HBoxContainer
     {
         if (_codex is not { } codex) return;
         ClearPane();
-        Heading($"{WorldStyle.For(b.Boss.Game).Title}  ·  {b.Boss.Area.ToUpperInvariant()}  ·  {(b.Boss.Felled ? "FELLED" : "NOT YET FELLED")}", b.Boss.Name);
+        Heading($"{WorldStyle.For(b.Boss.Game).Title}  ·  {b.Boss.Area}  ·  {(b.Boss.Felled ? "FELLED" : "NOT YET FELLED")}", b.Boss.Name);
         var portrait = CodexUi.Picture(new Vector2(560, 300));
         _content.AddChild(portrait);
         _page.LoadPicture(b.Boss.Name, b.Boss.Game, portrait);
         if (b.Soul != null && (b.Boss.Felled || _spoilers.ButtonPressed))
         {
-            _content.AddChild(Ui.Label(b.Soul.Name.ToUpperInvariant(), "Caption"));
+            _content.AddChild(Ui.Label(b.Soul.Name, "Caption"));
             var row = Ui.HBox(20);
             var icon = CodexUi.Picture(new Vector2(120, 120));
             row.AddChild(icon);

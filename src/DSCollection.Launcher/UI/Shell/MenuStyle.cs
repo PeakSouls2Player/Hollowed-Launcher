@@ -278,7 +278,7 @@ public static class MenuStyle
         t.SetTypeVariation("SectionTitle", "Label");
         t.SetStylebox("normal", "SectionTitle", Strip());
         t.SetFont("font", "SectionTitle", LauncherTheme.DisplayWide);
-        t.SetFontSize("font_size", "SectionTitle", 13);
+        t.SetFontSize("font_size", "SectionTitle", 17);
         t.SetColor("font_color", "SectionTitle", LauncherTheme.Accent.Lightened(0.1f));
     }
 

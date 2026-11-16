@@ -31,8 +31,8 @@ public static class ModeStyle
 
     /// <summary>Home's and the Map's Travel button.</summary>
     public static string TravelText(PlayMode mode, Game game) => mode == PlayMode.Classic
-        ? $"PLAY {Short(game)} CLASSIC"
-        : $"TRAVEL TO {WorldStyle.For(game).Realm.ToUpperInvariant()}";
+        ? $"Play {Short(game)} Classic"
+        : $"Travel to {WorldStyle.For(game).Realm}";
 
     /// <summary>The mode as an engraved label: "◆ CROSS MODE" in wide serif caps, in the mode's colour, no fill.</summary>
     public static PanelContainer Badge(PlayMode mode, int fontSize = 12)
@@ -51,7 +51,7 @@ public static class ModeStyle
     public static void Paint(PanelContainer badge, PlayMode mode)
     {
         if (badge.GetNodeOrNull<Label>("Text") is not { } l) return;
-        l.Text = "◆  " + Title(mode).ToUpperInvariant();
+        l.Text = "◆  " + Title(mode);
         l.AddThemeColorOverride("font_color", Of(mode));
     }
 

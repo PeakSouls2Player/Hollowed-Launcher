@@ -122,7 +122,7 @@ public partial class SearchPanel : Control
         for (int i = 0; i < Filters.Length; i++)
         {
             int index = i;
-            var chip = new Button { Text = Filters[i].Label.ToUpperInvariant(), ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
+            var chip = new Button { Text = Filters[i].Label, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.None, MouseDefaultCursorShape = CursorShape.PointingHand };
             chip.AddThemeFontSizeOverride("font_size", 13);
             chip.Pressed += () => SetFilter(index);
             _chips.Add(chip);
@@ -330,7 +330,7 @@ public partial class SearchPanel : Control
         }
         box.AddChild(text);
 
-        var kind = Ui.Label((GlobalSearch.KindName(e.Kind) + (e.Game is { } gg ? "  ·  " + CodexUi.Short(gg) : "")).ToUpperInvariant(), "Caption", HorizontalAlignment.Right);
+        var kind = Ui.Label((GlobalSearch.KindName(e.Kind) + (e.Game is { } gg ? "  ·  " + CodexUi.Short(gg) : "")), "Caption", HorizontalAlignment.Right);
         kind.AddThemeFontSizeOverride("font_size", 11);
         kind.AddThemeColorOverride("font_color", KindColour(e.Kind));
         kind.MouseFilter = MouseFilterEnum.Ignore;

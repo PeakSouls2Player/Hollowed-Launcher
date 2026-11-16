@@ -4,7 +4,7 @@ The launcher should feel like a fourth Souls title screen: dark, quiet, gold on 
 
 ## Flow
 
-1. **Title.** The chosen world burns in out of black, then "DARK SOULS / COLLECTION" appears and "Press any button" breathes. Any key, click or pad button continues. You can skip it in Settings.
+1. **Title.** The chosen world burns in out of black, the Collection's sun rises behind in worn gold, then "DARK SOULS / HOLLOWED COLLECTION" appears over it and "Press any button" breathes. Any key, click or pad button continues. You can skip it in Settings.
 2. **Home.** The bonfire scene of the chosen world with one menu on the left, as a title or bonfire menu: Continue (when there is a world to go back to), Travel, Character, World, Codex, Journey, Multiplayer, System. **Travel** opens the world choice in place: the three worlds as a list (focusing one dissolves the backdrop to it, crossfades its music and turns the light), the character's card, the play mode, **Travel to Lothric** and a way to the bonfire list. B or Esc comes back to the menu. Every other entry opens its section.
 3. **Travel.** The screen sinks to black around a bonfire flame with "Travelling to Lothric". The launch steps run underneath: save sync, online mode, skip-title boot. On success the flame flares and the curtain lifts. On failure the curtain says what stopped the launch and offers a way back.
 4. **Back from the game.** When the launcher gets focus again it re-reads the saves, so new levels, bosses and deaths show up.
@@ -28,7 +28,8 @@ Each page darkens the backdrop by its own amount, so busy pages stay readable. P
 
 ## Look
 
-- **Type.** Cinzel for titles, navigation and captions (wide-tracked capitals). EB Garamond for headings, values and italic notes. Both are OFL and bundled in `Assets/Fonts`.
+- **Type.** EB Garamond in mixed case for everything: menus, headings (title case over a thin rule), labels, values and italic notes, as the games set their menus. No letter-spaced capitals; Cinzel is kept for the wordmark alone (`LauncherTheme.Wordmark`: the title screen, the bonfire menu, the travel curtain, the setup wizard). `UI/Shell/MenuType.cs` turns any label or button text still written in capitals into title case when it enters the tree or changes; meta `keep_caps` opts a control out.
+- **Widgets.** `UI/Shell/MenuWidgets.cs`: a toggle is a text row ending in a diamond (lit gold when on, hollow when off), a drop-down is a value on a thin underline with the ember glow when chosen, a text field a dark well on the same underline. The selected row or tab glows (`MenuStyle.Glow`), it is never a filled button.
 - **Colour.** Near-black smoke, bone `#e8dcc4` for text, gold `#c9a55c` for the accent. Panels are translucent so the firelight shows through.
 - **Backdrop.** Each world has its own palette (Lothric: ash and ember; Drangleic: sea-teal dusk; Lordran: moonlit night), with drifting fog, two ridge lines, a flickering bonfire glow, embers, vignette and grain. Switching worlds burns the new one in with an ember edge.
 - **Light.** `LauncherMood` gives the 3D character's key, rim and ambient light for the current world.

@@ -75,7 +75,7 @@ public partial class NpcView : HBoxContainer
         _shown = npc;
         foreach (var c in _content.GetChildren()) c.QueueFree();
 
-        _content.AddChild(Ui.Label($"{WorldStyle.For(npc.Game).Title}{(npc.FirstMet is { } where ? "  ·  FIRST MET: " + where.ToUpperInvariant() : "")}", "Caption"));
+        _content.AddChild(Ui.Label($"{WorldStyle.For(npc.Game).Title}{(npc.FirstMet is { } where ? "  ·  FIRST MET: " + where : "")}", "Caption"));
         var title = CodexUi.Wrapped(npc.Name, "TitleLabel");
         title.AddThemeFontSizeOverride("font_size", 34);
         _content.AddChild(title);
@@ -110,7 +110,7 @@ public partial class NpcView : HBoxContainer
             var done = step.Bosses.Where(felled.Contains).ToList();
             if (done.Count > 0)
             {
-                var hint = Ui.Label($"YOU HAVE FELLED {string.Join(", ", done).ToUpperInvariant()}", "Caption");
+                var hint = Ui.Label($"You have felled {string.Join(", ", done)}", "Caption");
                 hint.AddThemeColorOverride("font_color", LauncherTheme.Accent);
                 _content.AddChild(Ui.Margin(hint, 34, -6, 0, 0));
             }

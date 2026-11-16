@@ -612,7 +612,7 @@ public partial class PlannerPage : Control
         head.AddChild(titles);
         head.AddChild(Ui.Spacer());
         var sl = Ui.VBox(0);
-        sl.AddChild(Ui.Label($"SOUL LEVEL {r.Build.SoulLevel}", "Caption", HorizontalAlignment.Right));
+        sl.AddChild(Ui.Label($"Soul Level {r.Build.SoulLevel}", "Caption", HorizontalAlignment.Right));
         string souls = r.SoulsNeeded is long s ? (s == 0 ? "No souls needed" : $"{s:N0} souls to level") : "Soul cost unknown";
         sl.AddChild(Ui.Label(souls, "ValueLabel", HorizontalAlignment.Right));
         // Against what that world's character holds now: the souls to farm before the plan is reached there.
@@ -776,7 +776,7 @@ public partial class PlannerPage : Control
             Holding.Unknown => ("no save", "No save was read for that world."),
             _ => ("not in game", "No version of it in that game yet."),
         };
-        var tag = Ui.Label($"{CodexUi.Short(game)}  {word}".ToUpperInvariant(), "Caption");
+        var tag = Ui.Label($"{CodexUi.Short(game)}  {word}", "Caption");
         tag.AddThemeFontSizeOverride("font_size", 11);
         bool have = holding is Holding.Held or Holding.Stored;
         bool quiet = holding is Holding.Unknown or Holding.NotInGame;

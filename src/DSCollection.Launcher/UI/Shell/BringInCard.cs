@@ -193,7 +193,7 @@ public partial class BringInCard : Control
                 Texture = tex, CustomMinimumSize = new Vector2(24, 24), ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered, SizeFlagsVertical = SizeFlags.ShrinkCenter,
             });
-        var title = Ui.Label(WorldStyle.For(game).Title.ToUpperInvariant(), "SectionTitle");
+        var title = Ui.Label(WorldStyle.For(game).Title, "SectionTitle");
         title.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         row.AddChild(title);
         return row;

@@ -142,6 +142,8 @@ public partial class LauncherRoot : Control
         RegisterInput();
         PadBindings.Apply(_ui, GetTree().Root);
         Accessibility.Apply(this, _ui);
+        // The games' type: mixed-case Garamond, never tracked capitals (UI/Shell/MenuType.cs).
+        if (GetNodeOrNull("MenuType") == null) AddChild(new MenuType { Name = "MenuType" });
 
         _launcher = new GameLauncher(_settings);
         // Steam only proves ownership: the launcher brings its client up itself (in the background) before a Collection start.

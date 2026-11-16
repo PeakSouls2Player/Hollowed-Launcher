@@ -313,7 +313,7 @@ public partial class BossesPage : Control
         name.ClipText = true;
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         text.AddChild(name);
-        var area = Ui.Label(boss.Area.ToUpperInvariant(), "Caption");
+        var area = Ui.Label(boss.Area, "Caption");
         area.AddThemeFontSizeOverride("font_size", 10);
         area.ClipText = true;
         text.AddChild(area);
@@ -402,7 +402,7 @@ public partial class BossesPage : Control
         _shown = boss;
         Highlight();
         int generation = ++_previewGeneration;
-        _showArea.Text = boss.Area.ToUpperInvariant();
+        _showArea.Text = boss.Area;
         _showName.Text = boss.Name;
         ShowStatus(boss, Felled.Contains(boss.Id));
         _quickStats.QueueFreeChildren();
@@ -599,7 +599,7 @@ public partial class BossesPage : Control
         _detailBoss = boss;
         int generation = ++_detailGeneration;
         bool felled = Felled.Contains(boss.Id);
-        _detailArea.Text = boss.Area.ToUpperInvariant();
+        _detailArea.Text = boss.Area;
         _detailName.Text = boss.Name;
         _detailStatus.Text = string.Join("  ·  ", new[] { felled ? "FELLED" : "NOT YET FELLED", boss.Dlc ? "DLC" : boss.Optional ? "OPTIONAL" : "" }.Where(s => s.Length > 0));
         _detailStatus.AddThemeColorOverride("font_color", felled ? LauncherTheme.Accent : LauncherTheme.TextDim);
@@ -653,7 +653,7 @@ public partial class BossesPage : Control
         _detailText.QueueFreeChildren();
         if (info.Soul is { } soul)
         {
-            _detailText.AddChild(Ui.Label(soul.Name.ToUpperInvariant(), "Caption"));
+            _detailText.AddChild(Ui.Label(soul.Name, "Caption"));
             var quote = Text($"[i]{Wikitext.Escape(soul.Text)}[/i]", 17);
             quote.AddThemeColorOverride("default_color", new Color(LauncherTheme.Text, 0.85f));
             _detailText.AddChild(quote);
@@ -666,7 +666,7 @@ public partial class BossesPage : Control
             grid.AddThemeConstantOverride("v_separation", 4);
             foreach (var (label, value) in info.AllStats)
             {
-                var l = Ui.Label(label.ToUpperInvariant(), "Caption");
+                var l = Ui.Label(label, "Caption");
                 l.VerticalAlignment = VerticalAlignment.Top;
                 grid.AddChild(l);
                 grid.AddChild(Text(value, 16));

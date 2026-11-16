@@ -28,7 +28,8 @@ public partial class TitleScreen : Control
         center.AddChild(col);
 
         var dark = new Label { Text = "DARK SOULS", HorizontalAlignment = HorizontalAlignment.Center };
-        dark.AddThemeFontOverride("font", LauncherTheme.Display);
+        dark.AddThemeFontOverride("font", LauncherTheme.Wordmark);
+        dark.SetMeta("keep_caps", true);
         dark.AddThemeFontSizeOverride("font_size", 92);
         dark.AddThemeColorOverride("font_color", LauncherTheme.Bone);
         dark.AddThemeColorOverride("font_shadow_color", new Color(0, 0, 0, 0.75f));
@@ -41,7 +42,8 @@ public partial class TitleScreen : Control
         col.AddChild(ruleRow);
 
         var sub = new Label { Text = "HOLLOWED COLLECTION", HorizontalAlignment = HorizontalAlignment.Center };
-        sub.AddThemeFontOverride("font", LauncherTheme.DisplayWide);
+        sub.AddThemeFontOverride("font", LauncherTheme.WordmarkWide);
+        sub.SetMeta("keep_caps", true);
         sub.AddThemeFontSizeOverride("font_size", 24);
         sub.AddThemeColorOverride("font_color", LauncherTheme.Accent);
         col.AddChild(sub);
