@@ -71,7 +71,6 @@ public partial class LauncherRoot
             // Equipment keeps its own pick of the save's characters: it follows the switch too.
             _inventory.CharacterSwitched();
             _home.ShowPlayMode(_settings.PlayMode);
-            _inventory.SharedCharacterChanged();
         }
         answer(r.Ok, r.Message);
     }

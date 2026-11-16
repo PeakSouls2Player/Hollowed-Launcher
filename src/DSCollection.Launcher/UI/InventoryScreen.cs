@@ -495,11 +495,11 @@ public partial class InventoryScreen : Control
     /// </summary>
     public void SharedCharacterSwitched(bool ok, string message)
     {
-        if (!ok) LoadCharacters();   // a switch that worked has already reloaded the page (SharedCharacterChanged)
+        if (!ok) LoadCharacters();   // a switch that worked has already reloaded the page (CharacterSwitched)
         ShowPickNote(ok ? message : $"{message}  Still playing the character shown.");
     }
 
-    /// <summary>The shared character in play changed (any switch): show it.</summary>
+    /// <summary>At start-up, once the shared characters are known: show the one in play (switches reload through CharacterSwitched).</summary>
     public void SharedCharacterChanged()
     {
         if (_mode == PlayMode.Classic || _name == null) return;
