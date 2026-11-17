@@ -72,6 +72,7 @@ add_library(dscboot SHARED
   src/gamehud.cpp
   src/pipe.cpp
   src/possess.cpp
+  src/ds3_icon_sheets.cpp
   src/realinput.cpp
   src/attunehook.cpp
   src/attunetrace.cpp
