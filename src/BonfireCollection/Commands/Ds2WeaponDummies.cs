@@ -85,7 +85,7 @@ public static class Ds2WeaponDummies
                 // blade lengths along -Y from the grip: template = its farthest dummy, DS2 = trail tip 161 / model end. The first
                 // run reads 161 off the part (ds2-weapons keeps DS2's dummies); a rerun, after the template's dummies replaced it,
                 // reads it from the DS2 source (turned with the part), so a rerun places the dummies as the first run did.
-                float tLen = -t.Dummies.Min(d => d.Position.Y);
+                float tLen = BladeLength(t);
                 float? tipY = fl.Dummies.FirstOrDefault(d => d.ReferenceID == 161)?.Position.Y;
                 if (tipY == null && Tip161(srcPath) is float s161) tipY = IsTurned(fl, srcPath) ? -s161 : s161;
                 float dLen = tipY is float ty && ty < -0.05f ? -ty : -fl.Header.BoundingBoxMin.Y;
@@ -101,10 +101,23 @@ public static class Ds2WeaponDummies
                 }
                 fl.Dummies = t.Dummies.Select(d => new FLVER.Dummy
                 {
-                    ReferenceID = d.ReferenceID, Position = d.Position.Y < 0 ? new Vector3(d.Position.X, d.Position.Y * k, d.Position.Z) : d.Position,
+                    ReferenceID = d.ReferenceID, Position = Stretch(d, tLen, k),
                     Forward = d.Forward, Upward = d.Upward, UseUpwardVector = d.UseUpwardVector, Color = d.Color,
                     ParentBoneIndex = skinned ? (short)0 : d.ParentBoneIndex, AttachBoneIndex = skinned ? (short)-1 : d.AttachBoneIndex, Flag1 = d.Flag1, Unk30 = d.Unk30, Unk34 = d.Unk34,
                 }).ToList();
+                // staves (2026-11-17): DS3 glows and casts at the catalyst's head dummy 181 (DS3 staves: 5-20 cm inside the
+                // head end) with 185 0.3-1.3 m beyond it. A DS2 staff's head is where DS2 casts, its point 200, which is not
+                // always the model's end (Witchtree Branch: 0.54 of 1.05), so 181 goes on DS2's 200 and 185 keeps the
+                // template's distance past it; the hit dummies stay stretched along the whole staff.
+                if (t.Dummies.FirstOrDefault(d => d.ReferenceID == 181) is { } t181 && t181.Position.Y < -0.05f && Cast200(srcPath) is Vector3 c200)
+                {
+                    var cast = IsTurned(fl, srcPath) ? new Vector3(c200.X, -c200.Y, -c200.Z) : c200;
+                    if (cast.Y < -0.05f)
+                        foreach (var d in fl.Dummies)
+                            if (d.ReferenceID == 181) d.Position = cast;
+                            else if (d.ReferenceID == 185 && t.Dummies.FirstOrDefault(x => x.ReferenceID == 185) is { } t185)
+                                d.Position = new Vector3(cast.X, cast.Y + t185.Position.Y - t181.Position.Y, cast.Z);
+                }
                 if (!skinned) foreach (var m in fl.Meshes) m.NodeIndex = 0;
                 file.Bytes = fl.Write();
                 // paired template (DS2 twinblades on Sellsword Twinblades, 2026-11-17): DS3 draws file 201 in the left hand
@@ -115,7 +128,7 @@ public static class Ds2WeaponDummies
                 bnd.Files.RemoveAll(x => x.ID == 201);
                 if (tLeft != null)
                 {
-                    bnd.Files.Add(new BinderFile(file.Flags, 201, LeftName(file.Name), EmptyLeft(fl, tLeft, k).Write()));
+                    bnd.Files.Add(new BinderFile(file.Flags, 201, LeftName(file.Name), EmptyLeft(fl, tLeft, tLen, k).Write()));
                     bnd.Files.Sort((a, b) => a.ID.CompareTo(b.ID));
                     if (suffix == "") paired++;
                 }
@@ -125,6 +138,30 @@ public static class Ds2WeaponDummies
         }
         Console.WriteLine($"DS3 weapon dummies on {done} DS2 weapon models ({skipped} without a template model file), {turned} turned to the template's tip, {paired} with an empty left blade (paired template)");
         return 0;
+    }
+
+    /// <summary>The template's blade length along -Y: its farthest dummy, not counting an SFX dummy (180-189) more than 5 cm
+    /// past the model's far end. 2026-11-17: DS3's catalysts carry 185 well past the head (Sorcerer's Staff wp_a_1306:
+    /// model to -0.533, head dummy 181 at -0.485, 185 at -1.300); taking 185 as the blade end shrank every DS2 staff's
+    /// dummies to 37% of its length, so the head dummy 181 (where the cast glows and the sorcery leaves) sat a hand's width
+    /// off the grip and 185 on the head. Hit and trail dummies past a template's model (Pike) still count, as before.</summary>
+    static float BladeLength(FLVER2 t)
+    {
+        var ys = t.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.Y).ToList();
+        float end = ys.Count > 0 ? ys.Min() - 0.05f : float.MinValue;
+        var on = t.Dummies.Where(d => d.ReferenceID is < 180 or > 189 || d.Position.Y >= end).ToList();
+        return -(on.Count > 0 ? on : t.Dummies).Min(d => d.Position.Y);
+    }
+
+    /// <summary>A template dummy's position on the DS2 part: on the handle (+Y) as it is; along the blade (-Y) stretched by
+    /// <paramref name="k"/>, except an SFX dummy (180-189) past the blade length <paramref name="tLen"/> (catalyst 185, see
+    /// <see cref="BladeLength"/>), which moves with the blade's end and keeps its distance beyond the tip.</summary>
+    static Vector3 Stretch(FLVER.Dummy d, float tLen, float k)
+    {
+        var p = d.Position;
+        if (p.Y >= 0) return p;
+        if (d.ReferenceID is >= 180 and <= 189 && -p.Y > tLen + 0.001f) return new Vector3(p.X, p.Y + tLen - tLen * k, p.Z);
+        return new Vector3(p.X, p.Y * k, p.Z);
     }
 
     /// <summary>The left blade's binder name, like vanilla's: ...\WP_A_1600.flver -> ...\WP_A_1600_1.flver (_L parts:
@@ -138,7 +175,7 @@ public static class Ds2WeaponDummies
     /// <summary>An invisible left blade for a one-model weapon on a paired template: the part's materials and layouts, the
     /// template left blade's nodes and dummies (stretched by <paramref name="k"/> along -Y as the right ones), one mesh
     /// holding a single zero-area triangle at the grip.</summary>
-    static FLVER2 EmptyLeft(FLVER2 right, FLVER2 tLeft, float k)
+    static FLVER2 EmptyLeft(FLVER2 right, FLVER2 tLeft, float tLen, float k)
     {
         var src = right.Meshes[0];
         var v = new FLVER.Vertex(src.Vertices[0]) { Position = Vector3.Zero };
@@ -163,7 +200,7 @@ public static class Ds2WeaponDummies
             Nodes = tLeft.Nodes.Select(n => new FLVER.Node(n)).ToList(),
             Dummies = tLeft.Dummies.Select(d => new FLVER.Dummy
             {
-                ReferenceID = d.ReferenceID, Position = d.Position.Y < 0 ? new Vector3(d.Position.X, d.Position.Y * k, d.Position.Z) : d.Position,
+                ReferenceID = d.ReferenceID, Position = Stretch(d, tLen, k),
                 Forward = d.Forward, Upward = d.Upward, UseUpwardVector = d.UseUpwardVector, Color = d.Color,
                 ParentBoneIndex = d.ParentBoneIndex, AttachBoneIndex = d.AttachBoneIndex, Flag1 = d.Flag1, Unk30 = d.Unk30, Unk34 = d.Unk34,
             }).ToList(),
@@ -185,6 +222,14 @@ public static class Ds2WeaponDummies
                   ?? fl.Dummies.FirstOrDefault(x => x.ReferenceID == 161 && MathF.Abs(x.Position.Y) > 0.05f);
         var ys = fl.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.Y).ToList();
         return end == null || ys.Count == 0 ? null : (end.Position.Y, ys.Min(), ys.Max());
+    }
+
+    /// <summary>The DS2 source's cast point 200 (catalysts), 5 cm or more off the grip, as in the source, or null.</summary>
+    static Vector3? Cast200(string? ds2Source)
+    {
+        if (ds2Source == null || !File.Exists(ds2Source)) return null;
+        var f = BND4.Read(ds2Source).Files.FirstOrDefault(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
+        return f == null ? null : FLVER2.Read(f.Bytes).Dummies.FirstOrDefault(x => x.ReferenceID == 200 && MathF.Abs(x.Position.Y) > 0.05f)?.Position;
     }
 
     /// <summary>The DS2 source's trail tip 161 Y, or null.</summary>
