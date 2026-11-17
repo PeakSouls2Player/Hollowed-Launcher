@@ -28,7 +28,7 @@ bool PadTap(WORD button);
 // The same press; -1 when no XInput DLL could be hooked (why in *why), else how many of the game's pad reads carried
 // it. 0 = hooked but the game never read the pad during the press (DSR 2026-11-04: every tap "ok", none seen).
 // keepPresent: the pad stays connected after the press (a series of taps: the game does not see it come and go).
-int PadTapReads(WORD button, std::string* why = nullptr, bool keepPresent = false);
+int PadTapReads(WORD button, std::string* why = nullptr, bool keepPresent = false, unsigned holdMs = 160);
 
 // Pure logic, shared with the offline test.
 double AttunementFactor(int attunement);

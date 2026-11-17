@@ -305,7 +305,7 @@ bool DoIf(HWND hwnd, const Press& p) {
 // could be hooked.
 bool PadTap(WORD button) { return PadTapReads(button) >= 0; }
 
-int PadTapReads(WORD button, std::string* why, bool keepPresent) {
+int PadTapReads(WORD button, std::string* why, bool keepPresent, unsigned holdMs) {
     std::string log;
     if (xinput::InstallHooks(log) == 0) {
         if (why) *why = log;
@@ -316,7 +316,7 @@ int PadTapReads(WORD button, std::string* why, bool keepPresent) {
     embed::HoldFocusForBoot(true);
     xinput::SetPresent(true);
     xinput::SetFakeButtons(button);
-    Sleep(160);
+    Sleep(holdMs);  // 160 = a tap; [test] HOLD_<button>~ms keeps it down (a raised shield, 2026-11-17)
     xinput::ReadStats(reads1, fake1);
     xinput::SetFakeButtons(0);
     Sleep(160);
