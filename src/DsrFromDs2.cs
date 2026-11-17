@@ -105,7 +105,7 @@ public static class DsrFromDs2
             try
             {
                 string outPart = Path.Combine(outParts, $"WP_A_{model:D4}.partsbnd.dcx");
-                if (!DsrWeapons.PartDone(Path.GetFileName(outPart), ConverterVersions.DsrFromDs2))
+                if (!DsrWeapons.PartDone(Path.GetFileName(outPart), ConverterVersions.DsrFromDs2 > ConverterVersions.DsrWeaponModel ? ConverterVersions.DsrFromDs2 : ConverterVersions.DsrWeaponModel))
                 {
                     if (Program.OutOfTime) { pending++; lines.Add($"{item.ID}\t{name}\t{kind}\t\t{template.ID}\t{tName}\t{family}\t{model}\t{tModel}\t{ds2Model}\tpending\t"); continue; }
                     AtomicFile.WriteAllBytes(outPart, Model(ds2Model, Path.Combine(partsDir, $"WP_A_{tModel:D4}.partsbnd.dcx"), tModel, model, notes));
@@ -396,7 +396,7 @@ public static class DsrFromDs2
     }
 
     /// <summary>DS2 wp_/sd_NNNN_m.bnd → a DSR WP_A part on the template's binder.</summary>
-    static byte[] Model(int ds2Model, string templateParts, int templateModel, int modelId, List<string> notes)
+    internal static byte[] Model(int ds2Model, string templateParts, int templateModel, int modelId, List<string> notes)
     {
         string root = Path.Combine(Program.Paths["data"], "ds2", "model", "parts");
         string wp = Path.Combine(root, "weapon", $"wp_{ds2Model}_m.bnd"), sd = Path.Combine(root, "shield", $"sd_{ds2Model}_m.bnd");

@@ -136,12 +136,15 @@ public static class DsrWeaponModel
                     // run 19: a template whose textures use another prefix/model (WP_M_0231 for WP_A_0231; Silver Knight Shield
                     // draws WP_M_1533) kept those names, which this TPF does not pack: the item drew untextured (5 DSR weapons/shields).
                     // Every WP_ texture is this model's own: NAME (diffuse), NAME_n, NAME_s.
+                    // 2026-11-17: the test was "starts with this model's name", which a template texture carrying a word after
+                    // the model id passed once renamed: Mail Breaker (WP_A_0106_mailbreaker) and Winged Spear
+                    // (WP_A_0702_longspear) gave WP_A_3014_mailbreaker / WP_A_3061_longspear, not in this TPF (26 DS3 / DS2
+                    // rapiers and spears drew untextured). The name must now be exactly NAME + role, the role by param first.
                     string fn = Path.GetFileNameWithoutExtension(path.Replace('\\', '/'));
-                    if (fn.StartsWith("WP_", StringComparison.OrdinalIgnoreCase) && !fn.StartsWith(name, StringComparison.OrdinalIgnoreCase))
-                    {
-                        string role = fn.EndsWith("_n", StringComparison.OrdinalIgnoreCase) ? "_n" : fn.EndsWith("_s", StringComparison.OrdinalIgnoreCase) ? "_s" : "";
+                    string role = t.ParamName switch { "g_Diffuse" => "", "g_Specular" => "_s", "g_Bumpmap" => "_n",
+                        _ => fn.EndsWith("_n", StringComparison.OrdinalIgnoreCase) ? "_n" : fn.EndsWith("_s", StringComparison.OrdinalIgnoreCase) ? "_s" : "" };
+                    if (fn.StartsWith("WP_", StringComparison.OrdinalIgnoreCase) && !fn.Equals(name + role, StringComparison.OrdinalIgnoreCase))
                         path = path[..(path.Length - Path.GetFileName(path.Replace('\\', '/')).Length)] + name + role + Path.GetExtension(path);
-                    }
                 }
                 m.Textures.Add(new FLVER2.Texture { ParamName = t.ParamName, Path = path, TilingScale = t.TilingScale, TilingTypeU = t.TilingTypeU, TilingTypeV = t.TilingTypeV, Unk14 = t.Unk14, Unk18 = t.Unk18, Unk1C = t.Unk1C });
             }
@@ -244,4 +247,42 @@ public static class DsrWeaponModel
 
     static Vector3 Min(IEnumerable<FLVER.Vertex> vs) => vs.Aggregate(new Vector3(float.MaxValue), (a, v) => Vector3.Min(a, v.Position));
     static Vector3 Max(IEnumerable<FLVER.Vertex> vs) => vs.Aggregate(new Vector3(float.MinValue), (a, v) => Vector3.Max(a, v.Position));
+}
+
+/// <summary>
+/// port-dsr-model OUT_DIR MODEL [MODEL...] (2026-11-17): rebuilds single DSR weapon/shield parts (WP_A_MODEL.partsbnd.dcx)
+/// exactly as port-dsr-weapons / port-dsr-ds2-weapons do, from the rows they logged in out\dsr\weapons.tsv /
+/// ds2-weapons.tsv (source model, template model), into OUT_DIR instead of out\dsr\parts (which the DSCollection launcher
+/// mounts): for staging a converter fix without a full run. Reads the DSR template parts from the game (--dsr, read only).
+/// </summary>
+public static class DsrModelCmd
+{
+    public static int Run(string[] a)
+    {
+        if (a.Length < 3) { Console.Error.WriteLine("port-dsr-model OUT_DIR MODEL [MODEL...]"); return 1; }
+        string outDir = a[1]; Directory.CreateDirectory(outDir);
+        var rows = new Dictionary<int, (bool Ds2, int Src, int Template, string Name)>();
+        foreach (var (file, srcCol, ds2) in new[] { ("weapons.tsv", "ds3Model", false), ("ds2-weapons.tsv", "ds2Model", true) })
+        {
+            string p = DsrWeapons.OutDsr(file); if (!File.Exists(p)) continue;
+            var lines = File.ReadAllLines(p); var h = lines[0].Split('\t');
+            int cM = Array.IndexOf(h, "dsrModel"), cS = Array.IndexOf(h, srcCol), cT = Array.IndexOf(h, "templateModel"), cN = Array.IndexOf(h, "name"), cR = Array.IndexOf(h, "result");
+            foreach (var l in lines.Skip(1).Select(l => l.Split('\t')))
+                if (int.TryParse(l[cM], out int m) && int.TryParse(l[cS], out int s) && int.TryParse(l[cT], out int t) && l[cR] == "ok") rows.TryAdd(m, (ds2, s, t, l[cN]));
+        }
+        int rc = 0;
+        foreach (var ms in a[2..])
+        {
+            int model = int.Parse(ms);
+            if (!rows.TryGetValue(model, out var r)) { Console.WriteLine($"WP_A_{model:D4}: no ok row in weapons.tsv / ds2-weapons.tsv"); rc = 2; continue; }
+            var notes = new List<string>();
+            string template = DsrWeapons.DsrData("parts", $"WP_A_{r.Template:D4}.partsbnd.dcx");
+            byte[] bytes = r.Ds2 ? DsrFromDs2.Model(r.Src, template, r.Template, model, notes)
+                                 : DsrWeaponModel.Convert(Program.Data("ds3", "parts", $"wp_a_{r.Src:0000}.partsbnd.dcx"), template, r.Template, model, notes);
+            string outPath = Path.Combine(outDir, $"WP_A_{model:D4}.partsbnd.dcx");
+            File.WriteAllBytes(outPath, bytes);
+            Console.WriteLine($"WP_A_{model:D4} ({r.Name}, {(r.Ds2 ? "DS2" : "DS3")} {r.Src}, template WP_A_{r.Template:D4}) -> {outPath}{(notes.Count > 0 ? "; " + string.Join("; ", notes) : "")}");
+        }
+        return rc;
+    }
 }

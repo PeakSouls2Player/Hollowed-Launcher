@@ -72,7 +72,7 @@ public static class Program
         for (int i = 1; i + 1 < args.Length; i++) if (args[i].StartsWith("--") && args[0] is not ("probe" or "port-model-ds2" or "moveset-probe")) Paths[args[i][2..]] = args[++i];
         Directory.CreateDirectory(Paths["out"]);
         // out\dsr is hard-linked into the DSR install during a Collection boot: mark the build so the mount waits
-        using var building = args[0] is "all-dsr" or "strip-dsr-shops" or "repair-dsr-msg" || args[0].StartsWith("port-dsr")
+        using var building = args[0] is "all-dsr" or "strip-dsr-shops" or "repair-dsr-msg" || args[0].StartsWith("port-dsr") && args[0] != "port-dsr-model"
             ? new AtomicFile.Building(Path.Combine(Paths["out"], "dsr")) : null;
         AppDomain.CurrentDomain.ProcessExit += (_, _) => ConverterVersions.Report();   // run 19: stale resumed outputs summary
         return args[0] switch
@@ -150,6 +150,7 @@ public static class Program
             "msg-find" => MsgFind.Run(args),
             "dsr-esd" => DsrEsd.Run(args),               // where DSR's talk scripts offer a menu entry and what gates it (diagnostics)
             "port-dsr-weapons" => DsrWeapons.Run(),
+            "port-dsr-model" => DsrModelCmd.Run(args),   // single DSR weapon parts into a staging folder (out\dsr is mounted)
             "port-dsr-armor" => DsrArmor.Run(),
             "all-dsr" => AllDsr(),
             "strip-dsr-shops" => DsrShop.Strip(),
