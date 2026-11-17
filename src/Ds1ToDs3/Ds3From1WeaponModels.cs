@@ -15,12 +15,14 @@ namespace GearPort.Ds1ToDs3;
 /// <item>Template binder: the DS3 template weapon's own part when the data has it, else a DS3 part of the same
 /// wepmotionCategory, else wp_a_0221: its BND4 header, FLVER header, the two weapon vertex layouts (static: position,
 /// normal, two tangents, colour, UV0 Short4 = two UV sets; dynamic adds bone indices/weights), GX lists and material
-/// (P_WP[ARSN].mtd; DS1 alpha-edged _Edge/_Alp materials → P_WP[ARSN]_e.mtd, DS3's edge variant).</item>
+/// (P_WP[ARSN].mtd; DS1 alpha-edged _Edge/_Alp materials → P_WP[ARSN]_e.mtd, DS3's edge variant). A template whose
+/// material is not P_WP[ARSN] (fist parts with none, the Torch's _em_Glow) gives wp_a_0221's material and layouts.</item>
 /// <item>Nodes and dummies: DS1's own (DS3's Plank Shield keeps DS1's nodes and dummies exactly); dummy ids DS1 lacks
 /// but the template has (DS3's 122 pommel, 300/301 blade SFX line, spear/bow extras) are added from the template,
 /// stretched to the DS1 model's extents on each side of the grip (Echoes' WeaponPorter rule).</item>
 /// <item>Meshes: DS1 vertices as they are (identity frame); palette bone indices resolved to node indices (v20014 parts
-/// have no palette); triangle strips → lists for every face set (LOD and motion-blur sets kept); NormalW 0, two
+/// have no palette); triangle strips → lists for every face set (LOD and motion-blur sets kept); NormalW = the
+/// vertex's node (static; DS3 binds unskinned vertices by it, 0 for dynamic), two
 /// tangents, one white colour, UV0 copied into the second set (as Bonfire's DS2 → DS3 weapons).</item>
 /// <item>Textures (Bonfire's DS1 → DS3 texture rules, Ds3Tex): albedo relabelled sRGB (lossless); DS1 BC5 normal →
 /// BC7 X/Y in R/G; DS1 specular (R intensity, G/B gloss-ish) → DS3 reflectance _r grey = R × 0.30 (calibrated: DS3's
@@ -85,17 +87,30 @@ public static class WeaponModels
         var ds1Tex = Textures(dbnd);
         var tBnd = BND4.Read(templatePath);
         var tFl = FLVER2.Read(tBnd.Files.First(f => f.ID == 200).Bytes);
-        // the two weapon layouts: from the template, or from wp_a_0221 when the template lacks one
-        var donor = tFl.BufferLayouts.Any(l => l.All(m => m.Semantic != FLVER.LayoutSemantic.BoneWeights)) && tFl.BufferLayouts.Any(l => l.Any(m => m.Semantic == FLVER.LayoutSemantic.BoneWeights))
-            ? tFl : FLVER2.Read(BND4.Read(Ds3Part(221)).Files.First(f => f.ID == 200).Bytes);
+        FLVER2? w221 = null;
+        FLVER2 W221() => w221 ??= FLVER2.Read(BND4.Read(Ds3Part(221)).Files.First(f => f.ID == 200).Bytes);
+        // The material: the template's when it is a plain P_WP[ARSN] one (g_Diffuse/g_Bumpmap slots the DS1 textures go
+        // into), else wp_a_0221's. A template part with no materials (fist weapons' empty parts) and a template whose
+        // material is another shader both borrow it: the Torch (wp_a_2300, the Skull Lantern's template) is
+        // P_WP[ARSN]_em_Glow with SAT_Equip_em_snp_* slots, which no DS1 texture maps to, so the lantern was drawn with
+        // the Torch's own texture paths and burn/emissive shader and its own textures went unused (2026-11-17: no
+        // lantern mesh visible in hand in DS3).
+        static bool Arsn(FLVER2 f) => f.Materials.Count > 0 && f.Materials[0].Textures.Any(t => t.ParamName == "g_DiffuseTexture") && f.Materials[0].Textures.Any(t => t.ParamName == "g_BumpmapTexture");
+        var matSrc = Arsn(tFl) ? tFl : W221();
+        if (matSrc != tFl) notes.Add(tFl.Materials.Count == 0 ? "template part has no material (an empty fist part): material, GX list and layouts from wp_a_0221"
+                                                             : $"template material {Path.GetFileName(tFl.Materials[0].MTD)} is not P_WP[ARSN]: material, GX list and layouts from wp_a_0221");
+        // the two weapon layouts: from the template (when its material is used), or from wp_a_0221 (the layouts go with the
+        // material's shader: ARSN's two tangents + colour, not e.g. the Torch's UV1 burn channel)
+        var donor = matSrc == tFl && tFl.BufferLayouts.Any(l => l.All(m => m.Semantic != FLVER.LayoutSemantic.BoneWeights)) && tFl.BufferLayouts.Any(l => l.Any(m => m.Semantic == FLVER.LayoutSemantic.BoneWeights))
+            ? tFl : W221();
         var staticLayout = donor.BufferLayouts.First(l => l.All(m => m.Semantic != FLVER.LayoutSemantic.BoneWeights));
         var dynamicLayout = donor.BufferLayouts.First(l => l.Any(m => m.Semantic == FLVER.LayoutSemantic.BoneWeights));
         int Count(FLVER2.BufferLayout l, FLVER.LayoutSemantic s) => l.Count(m => m.Semantic == s);
-        // a template part with no materials (fist weapons' empty parts) borrows wp_a_0221's material
-        var matSrc = tFl.Materials.Count > 0 ? tFl : FLVER2.Read(BND4.Read(Ds3Part(221)).Files.First(f => f.ID == 200).Bytes);
-        if (matSrc != tFl) notes.Add("template part has no material (an empty fist part): material and GX list from wp_a_0221");
         var tMat = matSrc.Materials[0];
-        int normalW = tFl.Meshes.FirstOrDefault(m => m.Vertices.Count > 0)?.Vertices[0].NormalW ?? 0;
+        // NormalW of a static vertex is the index of the node it hangs on (vanilla DS3 weapon parts: 539 of 559 static
+        // meshes have NormalW = their node; the rest carry per-vertex node indices). It used to be the template's first
+        // vertex's NormalW: the Uchigatana's (wp_a_0500, Iaito's template) is 3, its Case node, which a 3-node DS1 part
+        // does not have, so the Iaito's every vertex pointed past the node list and nothing was drawn (2026-11-17).
 
         var fl = new FLVER2
         {
@@ -169,7 +184,7 @@ public static class WeaponModels
             if (!dyn && sm.Vertices.Any(v => Node(v, 0) != mesh.NodeIndex)) notes.Add($"static mesh on several nodes: kept on node {mesh.NodeIndex}");
             foreach (var v in sm.Vertices)
             {
-                var nv = new FLVER.Vertex(v) { NormalW = normalW };
+                var nv = new FLVER.Vertex(v) { NormalW = dyn ? 0 : Node(v, 0) };
                 var bi = new FLVER.VertexBoneIndices();
                 for (int k = 0; k < 4; k++) bi[k] = Node(v, k);
                 nv.BoneIndices = bi;
