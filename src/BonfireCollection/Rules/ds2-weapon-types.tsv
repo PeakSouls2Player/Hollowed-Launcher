@@ -10,7 +10,7 @@
 60	69	3000000	Thrusting Sword (Estoc)
 62	62	3020000	Rapier
 70	79	12000000	Whip
-90	99	2060000	Twinblade (Lothric Knight Sword until DS3 twinblade mapping)
+90	99	16000000	Twinblade (Sellsword Twinblades: DS3's paired-blade class, moveset 28, Spin Slash; DS2's double-ended model in the right hand, an empty left blade)
 100	109	9000000	Spear
 110	119	9200000	Lance (Pike)
 120	129	4030000	Curved Sword (Scimitar)
@@ -33,7 +33,7 @@
 410	429	20000000	Small Shield (Buckler)
 430	459	20120000	Medium Shield (Kite Shield)
 460	469	22010000	Greatshield
-500	509	2060000	Twinblade variant
+500	509	16000000	Twinblade variant (Sorcerer's Twinblade)
 510	519	2010000	Straight Sword variant
 520	529	6020000	Greatsword variant
 530	539	6040000	Ultra Greatsword variant

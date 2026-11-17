@@ -60,10 +60,20 @@ public static class Ds2WeaponParams
             row["properAgility"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredDexterity"]!.Value));
             row["properMagic"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredIntelligence"]!.Value));
             row["properFaith"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredFaith"]!.Value));
-            // DS2's own base damage: WeaponReinforceParam minimumPhysical = the attack rating at +0 (Bandit's Knife 65);
-            // elemental values there are the infusion bases, so only physical is taken; scaling stays the template's
+            // DS2's own base damage: WeaponReinforceParam minimumPhysical = the attack rating at +0 (Bandit's Knife 65).
+            // Elemental minimums count only where their rate is on (magicRate etc. 100: Moonlight Greatsword magic 152,
+            // Sorcerer's Twinblade magic 67 + dark 67); with the rate 0 they are the infusion bases and stay out. Physical
+            // is taken as before. Until 2026-11-17 only physical was taken, so Sorcerer's Twinblade (physical 0: DS2 deals
+            // its damage as magic and dark) showed 0 for every DS3 attack value. Catalysts (staves, chimes, flames) keep
+            // the template's elements. Scaling stays the template's.
             if (ds2.Params["WeaponReinforceParam"][Convert.ToInt32(r2["weaponReinforceId"]!.Value)] is { } wr)
-                row["atkBasePhysics"]!.Value = (short)Math.Clamp(Convert.ToSingle(wr["minimumPhysical"]!.Value), 0, short.MaxValue);
+            {
+                short Min(string f) => (short)Math.Clamp(Convert.ToSingle(wr["minimum" + f]!.Value), 0, short.MaxValue);
+                row["atkBasePhysics"]!.Value = Min("Physical");
+                if (!Catalyst(type))
+                    foreach (var (ds2Element, ds3Field) in new[] { ("Magic", "atkBaseMagic"), ("Fire", "atkBaseFire"), ("Thunder", "atkBaseThunder"), ("Dark", "atkBaseDark") })
+                        row[ds3Field]!.Value = Convert.ToSingle(wr[ds2Element.ToLowerInvariant() + "Rate"]!.Value) > 0 ? Min(ds2Element) : (short)0;
+            }
             p.Rows.Add(row);
             names[id] = name;
             rowsOut.Add($"{r2.ID}\t{id}\t{m.Kind}\t{name}");
@@ -80,6 +90,10 @@ public static class Ds2WeaponParams
         if (problems.Count > 15) Console.WriteLine($"  ... {problems.Count} problems");
         return 0;
     }
+
+    /// <summary>DS2 catalyst classes (WeaponTypeParam): pyromancy flames 10-11, staves 330-349 and 730-739, chimes 350-359
+    /// and 650-659. Their elemental minimums are spell buffs, not melee damage.</summary>
+    static bool Catalyst(int type) => type is >= 10 and <= 11 or >= 330 and <= 359 or >= 650 and <= 659 or >= 730 and <= 739;
 
     /// <summary>A DS2 row a player can own: Smithbox names NPC-only copies "NPC: �", the phantom ones "Ghost Phantom �",
     /// and DS2 keeps test rows ("Weapon Color Check", "Landing Check", "[�]", dummies).</summary>

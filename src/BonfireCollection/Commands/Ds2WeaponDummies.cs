@@ -51,17 +51,21 @@ public static class Ds2WeaponDummies
             if (row != null) templateOf[ds3] = Convert.ToInt32(row["equipModelId"]!.Value);
         }
 
-        var cache = new Dictionary<int, FLVER2?>();
-        FLVER2? Template(int m)
+        // template model -> its right-hand FLVER (200) and, for DS3's paired weapons (isDualBlade: twinblades, twinaxes ...),
+        // its left-hand FLVER (201)
+        var cache = new Dictionary<int, (FLVER2? Right, FLVER2? Left)>();
+        (FLVER2? Right, FLVER2? Left) Template(int m)
         {
             if (cache.TryGetValue(m, out var f)) return f;
             string p = Path.Combine(Program.DataDir, "parts", $"wp_a_{m:0000}.partsbnd.dcx");
-            return cache[m] = File.Exists(p) ? FLVER2.Read(BND4.Read(p).Files.First(x => x.ID == 200).Bytes) : null;
+            if (!File.Exists(p)) return cache[m] = (null, null);
+            var b = BND4.Read(p);
+            return cache[m] = (FLVER2.Read(b.Files.First(x => x.ID == 200).Bytes), b.Files.FirstOrDefault(x => x.ID == 201) is { } l ? FLVER2.Read(l.Bytes) : null);
         }
-        int done = 0, skipped = 0, turned = 0;
+        int done = 0, skipped = 0, turned = 0, paired = 0;
         foreach (var (ds3, tm) in templateOf)
         {
-            var t = Template(tm);
+            var (t, tLeft) = Template(tm);
             if (t == null) { skipped++; continue; }
             foreach (string suffix in new[] { "", "_l" })
             {
@@ -103,12 +107,70 @@ public static class Ds2WeaponDummies
                 }).ToList();
                 if (!skinned) foreach (var m in fl.Meshes) m.NodeIndex = 0;
                 file.Bytes = fl.Write();
+                // paired template (DS2 twinblades on Sellsword Twinblades, 2026-11-17): DS3 draws file 201 in the left hand
+                // and its moveset hits with that blade's dummies. A DS2 twinblade is one double-ended model held in the
+                // middle (right hand, file 200), so the left blade is drawn as nothing (one zero-area triangle) and carries
+                // the template's left-blade dummies stretched like the right ones: the left-hand swings still hit and
+                // trail. A part whose template is no longer paired loses its 201.
+                bnd.Files.RemoveAll(x => x.ID == 201);
+                if (tLeft != null)
+                {
+                    bnd.Files.Add(new BinderFile(file.Flags, 201, LeftName(file.Name), EmptyLeft(fl, tLeft, k).Write()));
+                    bnd.Files.Sort((a, b) => a.ID.CompareTo(b.ID));
+                    if (suffix == "") paired++;
+                }
                 bnd.Write(path);
             }
             done++;
         }
-        Console.WriteLine($"DS3 weapon dummies on {done} DS2 weapon models ({skipped} without a template model file), {turned} turned to the template's tip");
+        Console.WriteLine($"DS3 weapon dummies on {done} DS2 weapon models ({skipped} without a template model file), {turned} turned to the template's tip, {paired} with an empty left blade (paired template)");
         return 0;
+    }
+
+    /// <summary>The left blade's binder name, like vanilla's: ...\WP_A_1600.flver -> ...\WP_A_1600_1.flver (_L parts:
+    /// WP_A_1600_L.flver -> WP_A_1600_1_L.flver).</summary>
+    static string LeftName(string right)
+    {
+        string dir = right[..(right.LastIndexOf('\\') + 1)], stem = Path.GetFileNameWithoutExtension(right.Replace('\\', '/'));
+        return stem.EndsWith("_L", StringComparison.OrdinalIgnoreCase) ? $"{dir}{stem[..^2]}_1{stem[^2..]}.flver" : $"{dir}{stem}_1.flver";
+    }
+
+    /// <summary>An invisible left blade for a one-model weapon on a paired template: the part's materials and layouts, the
+    /// template left blade's nodes and dummies (stretched by <paramref name="k"/> along -Y as the right ones), one mesh
+    /// holding a single zero-area triangle at the grip.</summary>
+    static FLVER2 EmptyLeft(FLVER2 right, FLVER2 tLeft, float k)
+    {
+        var src = right.Meshes[0];
+        var v = new FLVER.Vertex(src.Vertices[0]) { Position = Vector3.Zero };
+        var mesh = new FLVER2.Mesh
+        {
+            Dynamic = 0, MaterialIndex = src.MaterialIndex, NodeIndex = 0, BoneIndices = new(), FaceSets = new(),
+            VertexBuffers = src.VertexBuffers.Select(b => new FLVER2.VertexBuffer(b.LayoutIndex)).ToList(),
+            Vertices = new() { v, new FLVER.Vertex(v), new FLVER.Vertex(v) },
+        };
+        if (src.Dynamic != 0)   // a skinned part's first layout carries bone data: the static one is the part's other layout
+            mesh.VertexBuffers = new() { new FLVER2.VertexBuffer(right.Meshes.FirstOrDefault(m => m.Dynamic == 0)?.VertexBuffers[0].LayoutIndex ?? 0) };
+        foreach (var x in mesh.Vertices) { x.BoneWeights = new FLVER.VertexBoneWeights(); x.BoneIndices = new FLVER.VertexBoneIndices(); }
+        foreach (var fs in src.FaceSets) mesh.FaceSets.Add(new FLVER2.FaceSet(fs.Flags, false, fs.CullBackfaces, fs.Unk06, new List<int> { 0, 1, 2 }));
+        var left = new FLVER2
+        {
+            Header = new FLVER2.FLVERHeader
+            {
+                BigEndian = right.Header.BigEndian, Version = right.Header.Version, Unicode = right.Header.Unicode, Unk4A = right.Header.Unk4A,
+                Unk4C = right.Header.Unk4C, Unk5C = right.Header.Unk5C, Unk5D = right.Header.Unk5D, Unk68 = right.Header.Unk68,
+                BoundingBoxMin = right.Header.BoundingBoxMin, BoundingBoxMax = right.Header.BoundingBoxMax,
+            },
+            Nodes = tLeft.Nodes.Select(n => new FLVER.Node(n)).ToList(),
+            Dummies = tLeft.Dummies.Select(d => new FLVER.Dummy
+            {
+                ReferenceID = d.ReferenceID, Position = d.Position.Y < 0 ? new Vector3(d.Position.X, d.Position.Y * k, d.Position.Z) : d.Position,
+                Forward = d.Forward, Upward = d.Upward, UseUpwardVector = d.UseUpwardVector, Color = d.Color,
+                ParentBoneIndex = d.ParentBoneIndex, AttachBoneIndex = d.AttachBoneIndex, Flag1 = d.Flag1, Unk30 = d.Unk30, Unk34 = d.Unk34,
+            }).ToList(),
+            GXLists = right.GXLists, Materials = right.Materials, BufferLayouts = right.BufferLayouts, Meshes = new() { mesh },
+        };
+        left.Nodes[0].Name = right.Nodes[0].Name + "_1";
+        return left;
     }
 
     /// <summary>The DS2 business end's Y (cast point 200, else trail tip 161, 5 cm or more off the grip) and the source
@@ -133,12 +195,27 @@ public static class Ds2WeaponDummies
         return f == null ? null : FLVER2.Read(f.Bytes).Dummies.FirstOrDefault(x => x.ReferenceID == 161)?.Position.Y;
     }
 
-    /// <summary>True when the part's vertex Y range matches the DS2 source's turned 180 degrees rather than as it is.</summary>
+    /// <summary>True when the part is the DS2 source turned 180 degrees rather than as it is: by one vertex (the first
+    /// mesh's vertex farthest off the grip, same order as ds2-weapons wrote it) compared with the source's, else by the
+    /// vertex Y range. 2026-11-17: the Y range alone cannot tell a symmetric model (Twinblade, Curved Twinblade: -1.33 to
+    /// +1.33) turned from not, so every rerun turned it again.</summary>
     static bool IsTurned(FLVER2 part, string? ds2Source)
     {
         if (ds2Source == null || !File.Exists(ds2Source)) return false;
-        var f = BND4.Read(ds2Source).Files.FirstOrDefault(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
+        var flvs = BND4.Read(ds2Source).Files.Where(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase)).ToList();
+        var f = flvs.FirstOrDefault();
         if (f == null) return false;
+        // the FLVER ds2-weapons converted: the one named like the binder, else the first
+        string own = Path.GetFileNameWithoutExtension(ds2Source);
+        var conv = FLVER2.Read((flvs.FirstOrDefault(x => Path.GetFileNameWithoutExtension(x.Name.Replace('\\', '/')).Equals(own, StringComparison.OrdinalIgnoreCase)) ?? f).Bytes);
+        if (conv.Meshes.Count > 0 && part.Meshes.Count > 0 && conv.Meshes[0].Vertices.Count == part.Meshes[0].Vertices.Count && conv.Meshes[0].Vertices.Count > 0)
+        {
+            var sv = conv.Meshes[0].Vertices;
+            int i = Enumerable.Range(0, sv.Count).MaxBy(j => MathF.Abs(sv[j].Position.Y) + MathF.Abs(sv[j].Position.Z));
+            Vector3 s = sv[i].Position, v = part.Meshes[0].Vertices[i].Position;
+            float dSame = Vector3.Distance(v, s), dTurned = Vector3.Distance(v, new Vector3(s.X, -s.Y, -s.Z));
+            if (MathF.Min(dSame, dTurned) < 0.001f && MathF.Abs(dSame - dTurned) > 0.001f) return dTurned < dSame;
+        }
         var sys = FLVER2.Read(f.Bytes).Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.Y).ToList();
         var ys = part.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.Y).ToList();
         if (sys.Count == 0 || ys.Count == 0) return false;
@@ -147,18 +224,13 @@ public static class Ds2WeaponDummies
     }
 
     /// <summary>True when the part points its DS2 business end away from the template's tip 100 and is not turned yet
-    /// (its Y range still matches the source's rather than the source's turned).</summary>
+    /// (<see cref="IsTurned"/>).</summary>
     static bool NeedsTurn(FLVER2 template, FLVER2 part, string? ds2Source)
     {
         var tip = template.Dummies.FirstOrDefault(d => d.ReferenceID == 100);
         if (tip == null || MathF.Abs(tip.Position.Y) < 0.05f || Source(ds2Source) is not { } s || MathF.Sign(s.End) == MathF.Sign(tip.Position.Y))
             return false;
-        float sMin = s.MinY, sMax = s.MaxY;
-        var ys = part.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.Y).ToList();
-        if (ys.Count == 0) return false;
-        float pMin = ys.Min(), pMax = ys.Max();
-        float asSource = MathF.Abs(pMin - sMin) + MathF.Abs(pMax - sMax), asTurned = MathF.Abs(pMin + sMax) + MathF.Abs(pMax + sMin);
-        return asSource <= asTurned;
+        return part.Meshes.Any(m => m.Vertices.Count > 0) && !IsTurned(part, ds2Source);
     }
 
     /// <summary>180 degrees about X: (x, y, z) -> (x, -y, -z) for positions, normals, tangents, bitangents and dummies.</summary>
