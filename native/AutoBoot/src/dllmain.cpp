@@ -167,7 +167,7 @@ static void AfterWorldTaps() {
     // pad press it read (difficulty run 8: START read 18-22 times, no menu), while the boot's keys reached its title.
     // real: REAL_<key> (REAL_E, REAL_ESCAPE, REAL_DOWN ...), DSR only: a real key event under the self-test's gate
     // (overlay::RealKeyForTest: DSR in front, nobody at the PC), since DSR's world and menus act on nothing else.
-    struct Tap { std::string name; WORD button; int waitMs; WORD key = 0; bool real = false; unsigned holdMs = 160; };  // waitMs -1 = after_world_gap_ms
+    struct Tap { std::string name; WORD button; int waitMs; WORD key = 0; bool real = false; unsigned holdMs = 160; short sx = 0, sy = 0; };  // waitMs -1 = after_world_gap_ms
     auto Parse = [](const std::string& list) {
         std::vector<Tap> taps;
         for (size_t start = 0; start <= list.size();) {
@@ -191,6 +191,19 @@ static void AfterWorldTaps() {
                 holdMs = tilde == std::string::npos ? 1500u : static_cast<unsigned>(atoi(item.c_str() + tilde + 1));
                 if (tilde != std::string::npos) item.resize(tilde);
                 item.erase(0, 5);
+            }
+            // STICK_<UP|DOWN|LEFT|RIGHT>~ms (2026-11-17): the left stick pushed that way that long (turn / walk the
+            // character, e.g. away from an NPC before the attack presses); default 600 ms
+            if (item.rfind("STICK_", 0) == 0) {
+                size_t tilde = item.find('~');
+                unsigned ms = tilde == std::string::npos ? 600u : static_cast<unsigned>(atoi(item.c_str() + tilde + 1));
+                std::string dir = item.substr(6, tilde == std::string::npos ? std::string::npos : tilde - 6);
+                short sx = dir == "LEFT" ? -32000 : dir == "RIGHT" ? 32000 : 0, sy = dir == "UP" ? 32000 : dir == "DOWN" ? -32000 : 0;
+                if (!sx && !sy) { Log("ignoring unknown after_world stick '%s'", item.c_str()); continue; }
+                Tap t{item, 0, waitMs, 0, false, ms};
+                t.sx = sx; t.sy = sy;
+                taps.push_back(t);
+                continue;
             }
             if (item.rfind("REAL_", 0) == 0) {
                 WORD vk = keyboard::ParseKey(item.substr(5));
@@ -287,7 +300,9 @@ static void AfterWorldTaps() {
                     k1 > k0 ? "" : " (NOT READ: the game did not read its keyboard during the press)");
             } else {
                 std::string why;
+                if (t.sx || t.sy) xinput::SetFakeStick(t.sx, t.sy);
                 int seen = casts::PadTapReads(t.button, &why, true, t.holdMs);
+                if (t.sx || t.sy) xinput::SetFakeStick(0, 0);
                 if (seen > 0) Log("test: tap %s #%d (read %d time(s) by the game)", t.name.c_str(), n, seen);
                 else if (seen == 0) Log("test: tap %s #%d NOT READ (hooked, but the game did not read the pad during the press)", t.name.c_str(), n);
                 else Log("test: tap %s #%d FAILED (%s)", t.name.c_str(), n, why.c_str());
