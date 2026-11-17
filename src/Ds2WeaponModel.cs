@@ -134,8 +134,15 @@ public static class Ds2WeaponModel
         var tVerts = dst.Meshes.SelectMany(m => m.Vertices).ToList();
         Vector3 tMin = tVerts.Count > 0 ? Min(tVerts) : dst.Header.BoundingBoxMin, tMax = tVerts.Count > 0 ? Max(tVerts) : dst.Header.BoundingBoxMax;
         int normalW = tMesh.Vertices.Count > 0 ? tMesh.Vertices[0].NormalW : 127;
-        Vector3 Turn(Vector3 p) => shield ? p : new Vector3(-p.Z, p.Y, p.X);
-        Vector4 Turn4(Vector4 p) => shield ? p : new Vector4(-p.Z, p.Y, p.X, p.W);
+        // 2026-11-17: DS2 models its staves head-up (+Y, cast point 200 near the +Y end: Sorcerer's Staff wp_3800 200 at +0.48
+        // of +0.53) where DS3's run head-down (-Y, head dummy 181: Court Sorcerer's Staff 181 at -0.485 of -0.53). The DS3
+        // staves kept their head at -Y while the template's 200 was stretched to the +Y end, so they were held upside down
+        // and cast from the butt. A DS3 catalyst head (181 below the grip) on a head-up DS2 template (200 in the top half)
+        // is also turned 180 degrees about X: (x, y, z) -> (-z, -y, -x), still a rotation.
+        bool headUp = !shield && tMax.Y > 0.05f && dst.Dummies.Any(d => d.ReferenceID == 200 && d.Position.Y > 0.5f * tMax.Y)
+                      && src.Dummies.Any(d => d.ReferenceID == 181 && d.Position.Y < -0.05f);
+        Vector3 Turn(Vector3 p) => shield ? p : headUp ? new Vector3(-p.Z, -p.Y, -p.X) : new Vector3(-p.Z, p.Y, p.X);
+        Vector4 Turn4(Vector4 p) => shield ? p : headUp ? new Vector4(-p.Z, -p.Y, -p.X, p.W) : new Vector4(-p.Z, p.Y, p.X, p.W);
         var meshes = new List<FLVER2.Mesh>();
         // DS3 keeps a static mesh in the local space of the node its vertices name (v20014: bone index = node index, or
         // through the mesh's palette); DS2's template meshes are in model space, so the node's world transform is baked in

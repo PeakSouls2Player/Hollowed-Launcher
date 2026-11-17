@@ -417,7 +417,16 @@ public static class DsrFromDs2
             if (a == null) notes.Add($"material {m.Name}: no albedo, grey");
             sets.Add((a != null ? DsrWeaponModel.Color(a.Bytes) : DsrWeaponModel.GreyD, n != null ? Normal(n.Bytes) : DsrWeaponModel.FlatN, s != null ? Specular(s.Bytes) : DsrWeaponModel.GreyS));
         }
-        return DsrWeaponModel.Build(src, sets, shield ? p => p : p => new Vector3(p.Z, p.Y, -p.X), templateParts, templateModel, modelId);
+        // 2026-11-17: DS2 models its staves and some chimes head-up (+Y: cast point 200 at +0.39..+1.04) where DSR's catalysts
+        // run head-down (-Y: Sorcerer's Catalyst WP_A_0910 tip 100 at the -0.53 end, glow points 206 along it), so these
+        // were held upside down, tip and glow on the butt. A DS2 model whose business end (200, else trail tip 161) lies
+        // above the grip is also turned 180 degrees about X: (x, y, z) -> (z, -y, x), still a rotation. Catalysts only.
+        var end = src.Dummies.FirstOrDefault(d => d.ReferenceID == 200 && MathF.Abs(d.Position.Y) > 0.05f)
+                  ?? src.Dummies.FirstOrDefault(d => d.ReferenceID == 161 && MathF.Abs(d.Position.Y) > 0.05f);
+        // only on DSR's catalyst templates (WP_A_09xx): DS2 crossbows and twinblades also carry an end above the grip
+        bool headUp = !shield && templateModel / 100 == 9 && end != null && end.Position.Y > 0;
+        if (headUp) notes.Add("turned head-down (DS2 head-up model)");
+        return DsrWeaponModel.Build(src, sets, shield ? p => p : headUp ? p => new Vector3(p.Z, -p.Y, p.X) : p => new Vector3(p.Z, p.Y, -p.X), templateParts, templateModel, modelId);
     }
 
     /// <summary>DS2 DXT5nm (X = A, Y = G) → BC5 (X = R, Y = G).</summary>
