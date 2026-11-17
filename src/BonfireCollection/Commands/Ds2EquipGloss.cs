@@ -69,6 +69,7 @@ public static class Ds2EquipGloss
         var tf = bnd.Files.First(f => f.ID == 100); var ff = bnd.Files.First(f => f.ID == 200);
         var tpf = TPF.Read(tf.Bytes); var fl = FLVER2.Read(ff.Bytes);
         int normals = 0, refl = 0;
+        var reflDone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var t in tpf.Textures)
         {
             byte[] b = null;
@@ -88,11 +89,14 @@ public static class Ds2EquipGloss
             string sp = Spec(Path.GetFileNameWithoutExtension(nt.Path.Replace('\\', '/')));
             if (sp == "") continue;
             string rn = sp + "_refl";
-            if (!tpf.Textures.Any(x => x.Name.Equals(rn, StringComparison.OrdinalIgnoreCase)))
+            // re-encoded on every run (an existing _refl is replaced: the gloss cap of 2026-11-17 must reach parts built before it)
+            if (!reflDone.Contains(rn))
             {
                 var b = Textures.Ds2Reflectance(src[sp].Bytes);
-                tpf.Textures.Add(new TPF.Texture { Name = rn, Format = Textures.TpfFormat(b), Type = TPF.TexType.Texture, Bytes = b });
-                refl++;
+                var have = tpf.Textures.FirstOrDefault(x => x.Name.Equals(rn, StringComparison.OrdinalIgnoreCase));
+                if (have != null) { have.Bytes = b; have.Format = Textures.TpfFormat(b); }
+                else tpf.Textures.Add(new TPF.Texture { Name = rn, Format = Textures.TpfFormat(b), Type = TPF.TexType.Texture, Bytes = b });
+                reflDone.Add(rn); refl++;
             }
             string old = rt.Path ?? "";
             int slash = old.LastIndexOf('\\');

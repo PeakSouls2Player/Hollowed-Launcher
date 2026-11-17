@@ -100,11 +100,17 @@ public static class Textures
 
     /// <summary>A DS2 _s map (R specular intensity) as a DS3 reflectance map: grey 40 + R * 160 / 255 (sRGB; DS2's
     /// shield average R 37 -> 63, vanilla DS3 shields average 64; a matte R 9 -> 46, dielectric). BC1 sRGB, full mips.
-    /// DS2's B (~124 everywhere) is not colour: used as reflectance it gave the blue/purple sheen.</summary>
+    /// DS2's B (~124 everywhere) is not colour: used as reflectance it gave the blue/purple sheen.
+    /// Capped by the texel's gloss (G, which becomes the normal's B): at most 56 + G * 0.6 (G 16 -> 66, 56 -> 89,
+    /// 112 -> 123, 171 -> 158). DS3 never pairs metal-level reflectance with low gloss (vanilla weapons: B 32-63 has
+    /// reflectance p50 50 / p90 86, B 160-191 p50 142); DS2 does (strong intensity on a dull lobe), and in DS3 that
+    /// renders as a rough mirror, the blurred environment painted flat and bright over the albedo: Malformed Claws'
+    /// wrist (R 181, G 56 -> 153 with gloss 56) showed a flat white patch, 2026-11-17. Glossy and ordinary texels
+    /// are unchanged (shield average R 37 G 67: 63, cap 96).</summary>
     public static byte[] Ds2Reflectance(byte[] ds2Spec)
     {
         var img = Dds.Read(ds2Spec).DecodeTop();
-        for (int i = 0; i < img.Pixels.Length; i++) { byte v = (byte)(40 + img.Pixels[i].R * 160 / 255); img.Pixels[i] = new Rgba(v, v, v, 255); }
+        for (int i = 0; i < img.Pixels.Length; i++) { var p = img.Pixels[i]; byte v = (byte)Math.Min(40 + p.R * 160 / 255, 56 + p.G * 3 / 5); img.Pixels[i] = new Rgba(v, v, v, 255); }
         var mips = img.MipChain().Select(m => Bcn.Encode(BcFormat.BC1, m)).ToList();
         return WriteDx10(img.Width, img.Height, mips, BC1_UNORM_SRGB);
     }
