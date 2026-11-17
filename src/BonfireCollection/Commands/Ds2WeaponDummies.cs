@@ -16,8 +16,10 @@ namespace BonfireCollection.Commands;
 /// weapons head-up (+Y: its staves and some chimes, cast point 200 at +0.48..+1.04) where DS3's template of the class points
 /// its tip dummy 100 along -Y, so those were held upside down. A rigid model whose DS2 business end (cast point 200, else
 /// trail tip 161, read from the DS2 source) lies on the other side of the grip from the template's tip 100 is turned 180
-/// degrees about X (y, z -> -y, -z: a rotation, so winding and handedness stay) before its dummies are placed. Skinned
-/// models (whips) keep their bones and are not turned. Rerunnable: the part's far ends are compared with the source's.</para>
+/// degrees about X (y, z -> -y, -z: a rotation, so winding and handedness stay) before its dummies are placed. Whips are
+/// never turned. A skinned model is turned when none of its bones is rotated (2026-11-17, Sunset Staff: rings and sphere
+/// on bones): its bone positions turn with the vertices, so the bind pose still matches them; with a rotated bone it is
+/// left as it is. Rerunnable: the part's far ends are compared with the source's.</para>
 /// </summary>
 public static class Ds2WeaponDummies
 {
@@ -77,7 +79,7 @@ public static class Ds2WeaponDummies
                 string? srcPath = sourceOf.TryGetValue(ds3, out var src) ? Ds2Source(src) : null;
                 // whips (DS2 types 70-79) are left as they are: their chain is not a rigid head-and-handle (checked in game first)
                 bool whip = typeOf.TryGetValue(ds3, out int wt) && wt is >= 70 and <= 79;
-                if (!whip && fl.Meshes.All(m => m.Dynamic == 0) && NeedsTurn(t, fl, srcPath))
+                if (!whip && (fl.Meshes.All(m => m.Dynamic == 0) || UnrotatedBones(fl)) && NeedsTurn(t, fl, srcPath))
                 {
                     Turn(fl);
                     if (suffix == "") turned++;
@@ -278,6 +280,9 @@ public static class Ds2WeaponDummies
         return part.Meshes.Any(m => m.Vertices.Count > 0) && !IsTurned(part, ds2Source);
     }
 
+    /// <summary>True when no bone of the model is rotated or scaled (so turning the bone translations turns the skeleton).</summary>
+    static bool UnrotatedBones(FLVER2 fl) => fl.Nodes.All(n => n.Rotation.Length() < 1e-4f && Vector3.Distance(n.Scale, Vector3.One) < 1e-4f);
+
     /// <summary>180 degrees about X: (x, y, z) -> (x, -y, -z) for positions, normals, tangents, bitangents and dummies.</summary>
     static void Turn(FLVER2 fl)
     {
@@ -292,6 +297,17 @@ public static class Ds2WeaponDummies
                 v.Bitangent = R4(v.Bitangent);
             }
         foreach (var d in fl.Dummies) { d.Position = R3(d.Position); d.Forward = R3(d.Forward); d.Upward = R3(d.Upward); }
+        // bones (skinned models, all unrotated: see UnrotatedBones): a bone's place is the sum of its and its parents'
+        // translations, so turning each translation turns the bind pose with the vertices
+        foreach (var n in fl.Nodes)
+        {
+            n.Translation = R3(n.Translation);
+            if (n.BoundingBoxMin.X <= n.BoundingBoxMax.X)
+            {
+                Vector3 a = R3(n.BoundingBoxMin), b = R3(n.BoundingBoxMax);
+                (n.BoundingBoxMin, n.BoundingBoxMax) = (Vector3.Min(a, b), Vector3.Max(a, b));
+            }
+        }
         var all = fl.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position).ToList();
         if (all.Count > 0) { fl.Header.BoundingBoxMin = all.Aggregate(Vector3.Min); fl.Header.BoundingBoxMax = all.Aggregate(Vector3.Max); }
         foreach (var m in fl.Meshes)
