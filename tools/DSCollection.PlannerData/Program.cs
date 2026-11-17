@@ -293,7 +293,10 @@ foreach (var (id, a) in ds3Armor.OrderBy(k => k.Key))
 {
     if (id < 1_000_000) continue;                                 // DS1 leftovers and naked rows
     if (Ds3Name("armor", id) is not { } name || name.StartsWith('[')) continue;
-    string slot = P.Get(a, "headEquip") != 0 ? "head" : P.Get(a, "bodyEquip") != 0 ? "chest" : P.Get(a, "armEquip") != 0 ? "hands" : "legs";
+    // A row with no equip flag (Man Serpent's Mask 59500000: no mesh, never set up) takes its protectorCategory (0 head .. 3 legs);
+    // it fell through to "legs" before (2026-11-16).
+    string slot = P.Get(a, "headEquip") != 0 ? "head" : P.Get(a, "bodyEquip") != 0 ? "chest" : P.Get(a, "armEquip") != 0 ? "hands"
+        : P.Get(a, "legEquip") != 0 ? "legs" : ((int)P.Get(a, "protectorCategory")) switch { 0 => "head", 1 => "chest", 2 => "hands", _ => "legs" };
     Emit(slot, slot, id, name, [0, 0, 0, 0, 0], P.Get(a, "weight"), Math.Round((1 - P.Get(a, "toughnessDamageCutRate")) * 100, 1), 0, 0, (int)P.Get(a, "iconIdM"));
 }
 foreach (var (id, r) in ds3Rings.OrderBy(k => k.Key))

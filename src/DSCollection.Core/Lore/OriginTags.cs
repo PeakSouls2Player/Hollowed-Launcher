@@ -45,6 +45,9 @@ public static partial class OriginTags
         if (category is ItemCategory.Weapon && GearPorts.WeaponFamily(game, id) is { } wp) return wp.SourceGame;
         if (category is ItemCategory.Armor && GearPorts.Get(game, id) is { IsArmor: true } ap) return ap.SourceGame;
         if (category is ItemCategory.Spell && SpellPorts.Get(game, id) is { } sp) return sp.SourceGame;
+        // GearPort's goods and ring ports (2026-11-16: DSR's ported Lifegem and DS3 rings said "From DS1")
+        if (category is ItemCategory.Goods && GoodsPorts.Get(game, id) is { } gp) return gp.SourceGame;
+        if (category is ItemCategory.Ring && RingPorts.Get(game, id) is { } rp) return rp.SourceGame;
         if (catalog?.Find(game, category, id) is not { IsMod: true } hit) return game;
         var mod = hit.Item.ModFor(game);
         switch (mod.Source)

@@ -89,14 +89,19 @@ public static class CharacterAssets
         });
         _dsrOwn = new(() =>
         {
-            // DSR's own rows on DSR's own parts (the install only): the Codex's DS1 items and armoured NPCs.
+            // DSR's own rows on DSR's own parts: the Codex's DS1 items and armoured NPCs, and the rows GearPort's DSR build adds.
+            // Its GameParam is the install's plus the ported rows, and its parts folder holds their models, so a DSR row
+            // ported from DS2 (Smelter Demon Helm, King's Crown: no DS3 row to route through) draws on its own model, as in
+            // the game. Without GearPort's build, the install alone.
             string install = settings.InstallDirOf(Game.Dsr);
-            string gameParam = Path.Combine(install, "param", "GameParam", "GameParam.parambnd.dcx");
+            string gearPort = Path.Combine(settings.ResolveGearPortOut(), "dsr");
+            string builtParam = Path.Combine(gearPort, "param", "GameParam", "GameParam.parambnd.dcx");
+            string gameParam = File.Exists(builtParam) ? builtParam : Path.Combine(install, "param", "GameParam", "GameParam.parambnd.dcx");
             string paramdefs = Path.Combine(install, "paramdef", "paramdef.paramdefbnd.dcx");
             if (!File.Exists(gameParam) || !File.Exists(paramdefs)) return null;
             try
             {
-                return new Ds3CharacterAssembler([install], new DsrOwnTable(gameParam, paramdefs))
+                return new Ds3CharacterAssembler(gameParam == builtParam ? [gearPort, install] : [install], new DsrOwnTable(gameParam, paramdefs))
                 {
                     FallbackSkeleton = "dsr-c0000",
                     DrawModelZero = true,
@@ -200,7 +205,9 @@ public static class CharacterAssets
             if (body == Game.Ds2 && (draft.Game == Game.Ds2 || ds3HasDs2) && _ds2.Value is { } ds2Own)
             {
                 int? Ds2Id(SlotKind kind) => draft.Game == Game.Ds3 ? FromDs3(kind) : draft[new EquipSlot(kind, 0)]?.Id;
-                int? Part(SlotKind kind, bool armor) => Ds2Id(kind) is int id ? Ds2Part(id, armor) : null;
+                // A ported armour item's own ArmorParam model (GearPort's log: the bare body for a piece with no DS3 mesh), else
+                // the model number DS2's own ids carry.
+                int? Part(SlotKind kind, bool armor) => Ds2Id(kind) is int id ? (armor && ds2Own.Map.PortedItemModel(id) is int pm ? pm : Ds2Part(id, armor)) : null;
                 // A part number alone does not say weapon or shield (DS2 reuses numbers across the two folders).
                 bool Shield(SlotKind kind) => Ds2Id(kind) is int id && Ds2CharacterAssembler.IsShieldItem(id);
                 var own = (Head: Part(SlotKind.Head, true), Chest: Part(SlotKind.Chest, true), Hands: Part(SlotKind.Hands, true), Legs: Part(SlotKind.Legs, true),

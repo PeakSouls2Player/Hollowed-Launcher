@@ -943,6 +943,23 @@ public sealed class DsrSaveWriter : ISaveWriter
     /// <summary>Sort keys (order field high 20 bits) of every used record in every character entry of the input file, by
     /// (type, stored id) and by (type, row). Observed: one key per row on all 6 characters (113 distinct ids), unchanged by
     /// reinforcement (Battle Axe +0 and +3 both 101100).</summary>
+    /// <summary>The param sortId of every row GearPort's DSR build adds (data/ref/dsr-port-sortids.tsv, keyed like
+    /// <see cref="DsrWriterOptions.SortKeys"/>): a ported item no record of the file shows gets its build's key, not 0
+    /// (2026-11-16: the 66 ported rings listed unsorted). Empty when the table is not found.</summary>
+    static readonly Lazy<Dictionary<uint, int>> PortSortIds = new(() =>
+    {
+        var map = new Dictionary<uint, int>();
+        if (RepoPaths.FindUp(Path.Combine("data", "ref", "dsr-port-sortids.tsv"), RepoPaths.Kind.File) is not { } path) return map;
+        foreach (var l in File.ReadLines(path))
+        {
+            if (l.Length == 0 || l[0] == '#') continue;
+            var c = l.Split('\t');
+            if (c.Length >= 3 && uint.TryParse(c[0], out uint nib) && uint.TryParse(c[1], out uint row) && int.TryParse(c[2], out int sort))
+                map[(nib << 28) | row] = sort;
+        }
+        return map;
+    });
+
     Dictionary<(int, int), int> SortKeysFromFile(DsrSaveFile file)
     {
         var map = new Dictionary<(int, int), int>();
@@ -964,9 +981,13 @@ public sealed class DsrSaveWriter : ISaveWriter
 
     int SortKeyFor(Resolved r, Dictionary<(int, int), int> fromFile, Ctx ctx)
     {
-        if (fromFile.TryGetValue((r.Nibble, r.Stored), out int k)) return k;
-        if (fromFile.TryGetValue((r.Nibble + 16, r.Row), out k)) return k;
+        // a key of 0 in the file is an editor's placeholder (DSRSave writes 0): the build's own key wins over it (2026-11-16)
+        if (fromFile.TryGetValue((r.Nibble, r.Stored), out int k) && k != 0) return k;
+        if (fromFile.TryGetValue((r.Nibble + 16, r.Row), out k) && k != 0) return k;
+        if (PortSortIds.Value.TryGetValue(((uint)r.Nibble << 28) | (uint)r.Row, out k)) return k & 0xFFFFF;
+        if (fromFile.ContainsKey((r.Nibble, r.Stored)) || fromFile.ContainsKey((r.Nibble + 16, r.Row))) return 0;
         if (_opt.SortKeys != null && _opt.SortKeys.TryGetValue(((uint)r.Nibble << 28) | (uint)r.Row, out k)) return k & 0xFFFFF;
+        if (PortSortIds.Value.TryGetValue(((uint)r.Nibble << 28) | (uint)r.Row, out k)) return k & 0xFFFFF;
         ctx.Group("sort key unknown, written as 0 like DSRSave's editor (menu order only; needs in-game check)", r.Label);
         return 0;
     }
