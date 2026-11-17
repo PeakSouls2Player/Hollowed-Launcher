@@ -38,7 +38,54 @@ public static class Ds3Icons
     // --reclaim 1 (2026-11-15, spell-look: 0 free cells left after run 22) counts / uses placeholder cells; OFF by default
     static bool ReclaimPlaceholders => Program.Paths.GetValueOrDefault("reclaim") == "1";
 
-    sealed record Job(string Source, int SrcId, int Ds3, bool Armor, string Name, bool Spell = false);
+    /// <summary>Kind "" = weapon / armour / spell by the flags; "goods" (EquipParamGoods) and "ring" (EquipParamAccessory) are
+    /// the goods / ring ports (2026-11-16, out\goods-ports.tsv / ring-ports.tsv rows with to = ds3).</summary>
+    sealed record Job(string Source, int SrcId, int Ds3, bool Armor, string Name, bool Spell = false, string Kind = "");
+
+    // ---- extension rows (2026-11-16, DSCollection dscboot [ds3_icons], docs/research/ds3-icon-sheets.md): icon id 20000 + k
+    // is drawn by dscboot's MakeIconSpec hook from host sheet k / 156, row 12 + (k % 156) / 12, column k % 12 (160 px cells).
+    // The game alone draws no icon for 20000+ (MakeIconSpec: category > 9), so these ids never show another item's picture.
+    public const int ExtBase = 20000, ExtPerHost = 156, ExtFirstRow = 12, ExtHeight = 4096;
+    static readonly int[] ExtHosts = [0, 1, 1000, 1001, 1002, 2000, 3000, 3001, 3002, 3003, 4000, 4001, 5000, 6000, 7000];
+    public static int ExtCount => ExtHosts.Length * ExtPerHost;   // 2340
+    /// <summary>(host sheet key, pixel x, pixel y) of an extension id.</summary>
+    public static (int Key, int X, int Y) ExtCell(int id)
+    {
+        int k = id - ExtBase, c = k % ExtPerHost;
+        return (ExtHosts[k / ExtPerHost], c % Cols * Cell, (ExtFirstRow + c / Cols) * Cell);
+    }
+    static bool IsExt(int id) => id >= ExtBase && id < ExtBase + ExtCount;
+
+    /// <summary>Copies into BC7 DDS <paramref name="enc"/> (encW x encH) every 4 x 4 block of BC7 DDS <paramref name="base"/>
+    /// (baseW x baseH, same width) that lies outside the given 160 px cells; returns the blocks copied (0 = formats differ).
+    /// BC7 blocks are independent, so the kept area decodes to exactly the base's pixels.</summary>
+    static int SpliceBlocks(byte[] enc, int encW, int encH, byte[] base_, int baseW, int baseH, List<(int X, int Y)> newCells)
+    {
+        int eh = BcHeader(enc, encW, encH), bh = BcHeader(base_, baseW, baseH);
+        if (eh == 0 || bh == 0 || encW != baseW) return 0;
+        int bw = encW / 4, rows = Math.Min(encH, baseH) / 4, n = 0;
+        for (int by = 0; by < rows; by++)
+            for (int bx = 0; bx < bw; bx++)
+            {
+                int px = bx * 4, py = by * 4;
+                if (newCells.Any(c => px >= c.X && px < c.X + Cell && py >= c.Y && py < c.Y + Cell)) continue;
+                Buffer.BlockCopy(base_, bh + (by * bw + bx) * 16, enc, eh + (by * bw + bx) * 16, 16); n++;
+            }
+        return n;
+    }
+
+    /// <summary>Header length of a BC7 DDS (magic + header + DX10 header) when its data is exactly one BC7 level of w x h,
+    /// else 0.</summary>
+    static int BcHeader(byte[] dds, int w, int h)
+    {
+        if (dds.Length < 148 || BitConverter.ToUInt32(dds, 0) != 0x20534444) return 0;
+        bool dx10 = BitConverter.ToUInt32(dds, 84) == 0x30315844;   // "DX10"
+        if (!dx10) return 0;
+        uint fmt = BitConverter.ToUInt32(dds, 128);
+        if (fmt is not (97 or 98 or 99)) return 0;                     // BC7_TYPELESS / UNORM / UNORM_SRGB
+        int head = 148, data = (w + 3) / 4 * ((h + 3) / 4) * 16;
+        return dds.Length >= head + data ? head : 0;
+    }
 
     public static int Run()
     {
@@ -76,6 +123,18 @@ public static class Ds3Icons
             foreach (var c in File.ReadAllLines(sp).Skip(1).Select(l => l.Split('\t')).Where(c => c.Length > 3 && c[3] == "ok"))
                 if (int.TryParse(c[0], out int a) && int.TryParse(c[2], out int b)) jobs.Add(new(src, a, b, false, c[1], Spell: true));
         }
+        // goods and rings (2026-11-16): GearPort's goods / ring ports into DS3 (out\goods-ports.tsv, out\ring-ports.tsv: to = ds3,
+        // result ok; toId = the DS3 EquipParamGoods / EquipParamAccessory row), after everything else so earlier ids stay
+        string gpOut = Path.GetFullPath(Path.Combine(outDs3, ".."));
+        foreach (var (file, kind) in new[] { ("goods-ports.tsv", "goods"), ("ring-ports.tsv", "ring") })
+        {
+            string fp = Path.Combine(gpOut, file);
+            if (!File.Exists(fp)) { Console.WriteLine($"{file} not found under {gpOut}: no {kind} icons"); continue; }
+            var lines = File.ReadAllLines(fp).Select(l => l.Split('\t')).ToList();
+            int C(string c) => Array.IndexOf(lines[0], c);
+            foreach (var c in lines.Skip(1).Where(c => c.Length > C("result") && c[C("to")] == "ds3" && c[C("result")] == "ok" && (c[C("from")] is "ds2" or "dsr")))
+                if (int.TryParse(c[C("fromId")], out int a) && int.TryParse(c[C("toId")], out int b)) jobs.Add(new(c[C("from")], a, b, false, c[C("name")], Kind: kind));
+        }
         if (Program.Paths.GetValueOrDefault("only") == "spells") jobs.RemoveAll(j => !j.Spell);
 
         // ---- DSR sources: the "Icon" sprites and their atlases
@@ -93,6 +152,7 @@ public static class Ds3Icons
         }
         else Console.WriteLine($"DS1-origin icons skipped: no DSR GameParam / menu.drb under '{dsr}'");
 
+        SoulsFormats.PARAM? ds2Items = null;
         Image? Source(Job j, out string why)
         {
             why = "";
@@ -101,12 +161,21 @@ public static class Ds3Icons
                 string src = Path.Combine(ds2Icons, $"ic_{(j.Armor ? j.SrcId + 10_000_000 : j.SrcId):D10}.tpf");
                 // a weapon variant row (Majestic Greatsword 1831000, Old Mirrah Greatsword 1911000) has no icon file of its own:
                 // the base weapon's (1830000, 1910000) is the picture the game shows
-                if (!File.Exists(src) && !j.Armor && !j.Spell) src = Path.Combine(ds2Icons, $"ic_{j.SrcId - j.SrcId % 10000:D10}.tpf");
+                if (!File.Exists(src) && !j.Armor && !j.Spell && j.Kind == "") src = Path.Combine(ds2Icons, $"ic_{j.SrcId - j.SrcId % 10000:D10}.tpf");
+                // as DsrIcons: a ring's +1 / +2 row uses the base ring's file; goods whose picture is another id's (boss souls)
+                // name it in ItemParam iconId
+                if (!File.Exists(src) && j.Kind == "ring") src = Path.Combine(ds2Icons, $"ic_{j.SrcId - j.SrcId % 1000:D10}.tpf");
+                if (!File.Exists(src) && j.Kind == "goods")
+                {
+                    ds2Items ??= GameParams.LoadDs2(Program.Paths["ds2-reg"], Program.Paths["smithbox"])["ItemParam"];
+                    if (ds2Items[j.SrcId] is { } it) src = Path.Combine(ds2Icons, $"ic_{I(it, "iconId"):D10}.tpf");
+                }
                 if (!File.Exists(src)) { why = "no DS2 icon"; return null; }
                 return Dds.Read(TPF.Read(src).Textures[0].Bytes).DecodeTop();
             }
             if (dsrParams == null || drb == null) { why = "no DSR data"; return null; }
-            var row = (j.Spell ? dsrParams["Magic"] : j.Armor ? dsrParams["EquipParamProtector"] : dsrParams["EquipParamWeapon"])[j.SrcId];
+            var row = (j.Kind == "goods" ? dsrParams["EquipParamGoods"] : j.Kind == "ring" ? dsrParams["EquipParamAccessory"]
+                : j.Spell ? dsrParams["Magic"] : j.Armor ? dsrParams["EquipParamProtector"] : dsrParams["EquipParamWeapon"])[j.SrcId];
             int id = row == null ? -1 : j.Spell ? I(row, "iconId") : j.Armor ? (I(row, "iconIdM") > 0 ? I(row, "iconIdM") : I(row, "iconIdF")) : I(row, "iconId");
             if (!(sprites.TryGetValue($"EquIcon_{id:D4}", out var sp) || sprites.TryGetValue($"EquIcon_{id}", out sp)) || sp.TextureIndex < 0
                 || !atlases.TryGetValue(drb.Textures[sp.TextureIndex].Name, out var atlas)) { why = $"no DSR icon sprite (iconId {id})"; return null; }
@@ -189,10 +258,50 @@ public static class Ds3Icons
         var shell = TPF.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(ds3Menu, "knowledge", "menu_knowledge_00001.tpf.dcx")), out var shellComp).ToArray());
         var cells = new Image?[jobs.Count]; var log = new string?[jobs.Count]; var ids = new int[jobs.Count];
         int n = 0; var seen = new Dictionary<string, int>();
+        var acc = reg["EquipParamAccessory"];
+        PARAM.Row? RowOf(Job j) => j.Kind == "ring" ? acc[j.Ds3] : j.Spell || j.Kind == "goods" ? goods[j.Ds3] : j.Armor ? pro[j.Ds3] : wep[j.Ds3];
+        void SetIcon(Job j, int id)
+        {
+            if (j.Kind == "ring") Set(acc[j.Ds3]!, "iconId", id);
+            else if (j.Spell || j.Kind == "goods") Set(goods[j.Ds3]!, "iconId", id);
+            else if (j.Armor) { var r = pro[j.Ds3]; Set(r, "iconIdM", id); Set(r, "iconIdF", id); }
+            else foreach (var r in wep.Rows.Where(r => r.ID >= j.Ds3 && r.ID < j.Ds3 + 10000)) Set(r, "iconId", id);
+        }
+        // --ext-rows 1 (default; 0 = off): items left without a free stock cell get extension ids (see ExtCell)
+        bool extOn = Program.Paths.GetValueOrDefault("ext-rows") != "0";
+        // with --common-base (an installed 01_common whose cells match the params), a port whose row already holds its own
+        // icon id (one no row of the pre-port regulation uses, so not its template's) keeps it: the cell is in the base
+        // sheet already. Reruns therefore only add; ids never move.
+        bool incremental = Program.Paths.ContainsKey("common-base");
+        var templateIds = new HashSet<int>();
+        if (incremental)
+        {
+            var before = GameParams.LoadDs3(Program.Paths["ds3-reg"], Program.Paths["smithbox"]);
+            foreach (var (pn, p) in before.Params)
+                foreach (var r in p.Rows)
+                    foreach (var c in r.Cells.Where(c => c.Def.InternalName.Contains("icon", StringComparison.OrdinalIgnoreCase)))
+                        if (c.Value is IConvertible v && v is not float && v is not double && v is not string) templateIds.Add(Convert.ToInt32(v));
+        }
+        var keptExt = new HashSet<int>(); int nextExt = ExtBase; int extUsed = 0;
+        var kept = new bool[jobs.Count];
+        if (incremental)
+            for (int k = 0; k < jobs.Count; k++)
+            {
+                var j = jobs[k]; var row = RowOf(j);
+                if (row == null) continue;
+                int cur = j.Armor && j.Kind == "" && !j.Spell ? I(row, "iconIdM") : I(row, "iconId");
+                if (cur > 0 && !templateIds.Contains(cur) && (cur < 10000 || IsExt(cur)))
+                {
+                    kept[k] = true; ids[k] = cur;
+                    if (IsExt(cur)) keptExt.Add(cur);
+                    log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{cur}\t{j.Name}\tok (kept: its own icon is installed)";
+                }
+            }
         for (int k = 0; k < jobs.Count; k++)
         {
             var j = jobs[k];
-            bool hasRow = j.Spell ? goods[j.Ds3] != null : j.Armor ? pro[j.Ds3] != null : wep[j.Ds3] != null;
+            if (kept[k]) continue;
+            bool hasRow = RowOf(j) != null;
             if (!hasRow) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno DS3 row"; continue; }
             var img = Source(j, out var why);
             if (img == null) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\t{why}: template's kept"; continue; }
@@ -202,28 +311,30 @@ public static class Ds3Icons
             if (seen.TryGetValue(key, out int shared))
             {
                 ids[k] = shared;
-                if (j.Spell) Set(goods[j.Ds3]!, "iconId", shared);
-                else if (j.Armor) { var r = pro[j.Ds3]; Set(r, "iconIdM", shared); Set(r, "iconIdF", shared); }
-                else foreach (var r in wep.Rows.Where(r => r.ID >= j.Ds3 && r.ID < j.Ds3 + 10000)) Set(r, "iconId", shared);
+                SetIcon(j, shared);
                 log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{shared}\t{j.Name}\tok (shares an identical picture)";
                 continue;
             }
-            if (n >= freeIds.Count) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno free icon cell left: template's kept"; continue; }
-            ids[k] = freeIds[n++];
+            if (n < freeIds.Count) ids[k] = freeIds[n++];
+            else if (extOn)
+            {
+                while (nextExt < ExtBase + ExtCount && keptExt.Contains(nextExt)) nextExt++;
+                if (nextExt >= ExtBase + ExtCount) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno free icon cell left (extension rows full too): template's kept"; continue; }
+                ids[k] = nextExt++; extUsed++;
+            }
+            else { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno free icon cell left: template's kept"; continue; }
             seen[key] = ids[k];
             cells[k] = fitted;
             var know = Fit(img, 512);
             var tpf = new TPF { Platform = shell.Platform, Encoding = shell.Encoding, Flag2 = shell.Flag2 };
             tpf.Textures.Add(new TPF.Texture($"MENU_Knowledge_{ids[k]:D5}", 102, shell.Textures[0].Flags1, Dds.Encode(know, BcFormat.BC7, mipmaps: false), shell.Platform) { Type = shell.Textures[0].Type, Mipmaps = 1 });
             File.WriteAllBytes(Path.Combine(outDir, "menu", "knowledge", $"menu_knowledge_{ids[k]:D5}.tpf.dcx"), DCX.Compress(tpf.Write(), shellComp));
-            if (j.Spell) Set(goods[j.Ds3]!, "iconId", ids[k]);
-            else if (j.Armor) { var r = pro[j.Ds3]; Set(r, "iconIdM", ids[k]); Set(r, "iconIdF", ids[k]); }
-            else foreach (var r in wep.Rows.Where(r => r.ID >= j.Ds3 && r.ID < j.Ds3 + 10000)) Set(r, "iconId", ids[k]);
-            log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{ids[k]}\t{j.Name}\tok";
+            SetIcon(j, ids[k]);
+            log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{ids[k]}\t{j.Name}\tok{(IsExt(ids[k]) ? " (extension row)" : "")}";
         }
 
         // ---- the cells, drawn into the vanilla sheets (a short sheet is extended downwards, its vanilla rows unchanged)
-        var bySheet = Enumerable.Range(0, jobs.Count).Where(k => cells[k] != null).GroupBy(k => (ids[k] / 1000) * 1000 + (ids[k] % 1000) / PerSheet);
+        var bySheet = Enumerable.Range(0, jobs.Count).Where(k => cells[k] != null && !IsExt(ids[k])).GroupBy(k => (ids[k] / 1000) * 1000 + (ids[k] % 1000) / PerSheet);
         var t0 = common.Textures.First(t => t.Name == "MENU_Icon_01000");
         int sheets = 0;
         foreach (var g in bySheet.OrderBy(g => g.Key))
@@ -241,15 +352,63 @@ public static class Ds3Icons
                 for (int y = 0; y < Cell; y++) for (int x = 0; x < Cell; x++) sheet[ox + x, oy + y] = cell[x, y];
             }
             string name = $"MENU_Icon_{g.Key:D5}";
+            byte[] encS = Dds.Encode(sheet, BcFormat.BC7, mipmaps: false);
+            // every block outside the new cells keeps the base texture's BC7 bytes (no lossy re-encode of existing icons)
+            var newRects = g.Select(k => { int c = (ids[k] % 1000) % PerSheet; return ((c % Cols) * Cell, (c / Cols) * Cell); }).ToList();
+            var baseBytesS = common.Textures.First(t => t.Name == name).Bytes;
+            int copiedS = SpliceBlocks(encS, 2048, height, baseBytesS, vanilla.Width, vanilla.Height, newRects);
+            var backS = Dds.Read(encS).DecodeTop(); long diffS = 0;
+            for (int y = 0; y < vanilla.Height; y++) for (int x = 0; x < Math.Min(2048, vanilla.Width); x++)
+            {
+                if (newRects.Any(c => x >= c.Item1 && x < c.Item1 + Cell && y >= c.Item2 && y < c.Item2 + Cell)) continue;
+                var p = backS[x, y]; var q = vanilla[x, y]; if (p.R != q.R || p.G != q.G || p.B != q.B || p.A != q.A) diffS++;
+            }
+            Console.WriteLine($"stock cells: {name} {g.Count()} new cells, {copiedS} base blocks kept byte for byte, {diffS} pixels outside them differ");
             common.Textures.RemoveAll(t => t.Name == name);
-            common.Textures.Add(new TPF.Texture(name, 102, t0.Flags1, Dds.Encode(sheet, BcFormat.BC7, mipmaps: false), common.Platform) { Type = t0.Type, Mipmaps = 1 });
+            common.Textures.Add(new TPF.Texture(name, 102, t0.Flags1, encS, common.Platform) { Type = t0.Type, Mipmaps = 1 });
+            sheets++;
+        }
+        // ---- extension rows: each host sheet with an extension cell becomes 2048 x 4096. Rows 0-11 (y < 1920) keep the base
+        // texture's BC7 blocks byte for byte (copied, not re-encoded); rows 12-24 hold the new cells.
+        var extLog = new List<string>();
+        foreach (var g in Enumerable.Range(0, jobs.Count).Where(k => cells[k] != null && IsExt(ids[k])).GroupBy(k => ExtCell(ids[k]).Key).OrderBy(g => g.Key))
+        {
+            string name = $"MENU_Icon_{g.Key:D5}";
+            var baseTex = common.Textures.First(t => t.Name == name);
+            byte[] baseBytes = baseTex.Bytes;
+            var baseImg = Dds.Read(baseBytes).DecodeTop();
+            var sheet = new Image(2048, ExtHeight);
+            for (int y = 0; y < Math.Min(baseImg.Height, ExtFirstRow * Cell); y++) for (int x = 0; x < Math.Min(2048, baseImg.Width); x++) sheet[x, y] = baseImg[x, y];
+            // a kept extension cell of an earlier run (base already 4096 tall): keep its pixels too
+            if (baseImg.Height >= ExtHeight && baseImg.Width == 2048)
+                for (int y = ExtFirstRow * Cell; y < ExtHeight; y++) for (int x = 0; x < 2048; x++) sheet[x, y] = baseImg[x, y];
+            foreach (int k in g)
+            {
+                var (_, ox, oy) = ExtCell(ids[k]);
+                for (int y = 0; y < Cell; y++) for (int x = 0; x < Cell; x++) sheet[ox + x, oy + y] = cells[k]![x, y];
+            }
+            byte[] enc = Dds.Encode(sheet, BcFormat.BC7, mipmaps: false);
+            // splice: every base block outside the new cells (rows 0-11, and a kept extension cell of an earlier run)
+            var extRects = g.Select(k => { var (_, ox, oy) = ExtCell(ids[k]); return (ox, oy); }).ToList();
+            bool spliced = SpliceBlocks(enc, 2048, ExtHeight, baseBytes, baseImg.Width, baseImg.Height, extRects) > 0;
+            common.Textures.Remove(baseTex);
+            common.Textures.Add(new TPF.Texture(name, baseTex.Format, baseTex.Flags1, enc, common.Platform) { Type = baseTex.Type, Mipmaps = 1 });
+            // check: rows 0-11 decode to exactly the base's pixels
+            var back = Dds.Read(enc).DecodeTop();
+            long diff = 0;
+            for (int y = 0; y < Math.Min(baseImg.Height, ExtFirstRow * Cell); y++) for (int x = 0; x < Math.Min(2048, baseImg.Width); x++)
+            { var p = back[x, y]; var q = baseImg[x, y]; if (p.R != q.R || p.G != q.G || p.B != q.B || p.A != q.A) diff++; }
+            extLog.Add($"{name}\t{baseImg.Width}x{baseImg.Height} -> 2048x{ExtHeight}\t{g.Count()} new cells\trows 0-11 {(spliced ? "blocks copied" : "RE-ENCODED")}, {diff} pixels differ");
+            Console.WriteLine($"extension: {extLog[^1]}");
             sheets++;
         }
         File.WriteAllBytes(Path.Combine(outDir, "menu", "01_common.tpf.dcx"), DCX.Compress(common.Write(), commonComp));
+        if (extLog.Count > 0) File.WriteAllLines(Path.Combine(outDir, "ds3-icons-ext.tsv"), new[] { "sheet\tsize\tcells\trows 0-11" }.Concat(extLog));
 
-        reg.Save("EquipParamWeapon"); reg.Save("EquipParamProtector"); reg.Save("EquipParamGoods");
+        reg.Save("EquipParamWeapon"); reg.Save("EquipParamProtector"); reg.Save("EquipParamGoods"); reg.Save("EquipParamAccessory");
         File.WriteAllLines(Path.Combine(outDir, "ds3-icons.tsv"), new[] { "source\tsrcItem\tds3Row\ticonId\tname\tresult" }.Concat(log.Where(l => l != null).Select(l => l!)));
         int ok = log.Count(l => l != null && l.Contains("\tok")), sharedN = log.Count(l => l != null && l.Contains("identical picture"));
+        Console.WriteLine($"extension rows: {extUsed} new cells, {keptExt.Count} kept; {kept.Count(x => x)} items kept their installed icon");
         Console.WriteLine($"DS3 icons: {ok} of {jobs.Count} items ({jobs.Count(j => j.Source == "ds2")} DS2, {jobs.Count(j => j.Source == "dsr")} DS1), {sheets} grid sheets changed, {sharedN} sharing an identical picture, {n} of {freeIds.Count} free cells used ({free.Count(x => x.Rank < 2)} inside the sheets' current heights) -> {outDir}");
         return 0;
     }
