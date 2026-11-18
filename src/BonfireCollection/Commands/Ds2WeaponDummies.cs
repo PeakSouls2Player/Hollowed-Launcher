@@ -12,14 +12,14 @@ namespace BonfireCollection.Commands;
 /// axis (-Y) from the template's blade length to the DS2 blade's (DS2 trail tip 161, else the model's far end):
 /// the hits land along the DS2 blade. The template's node list (root, dummy, Dummy_SFX parents) replaces DS2's.
 /// Run after ds2-weapons; reads the vanilla regulation for template models.
-/// <para>Orientation (run 22, 2026-11-16, Michael: "the upside down staffs is unique to ds2 staffs in ds3"): DS2 models some
-/// weapons head-up (+Y: its staves and some chimes, cast point 200 at +0.48..+1.04) where DS3's template of the class points
-/// its tip dummy 100 along -Y, so those were held upside down. A rigid model whose DS2 business end (cast point 200, else
-/// trail tip 161, read from the DS2 source) lies on the other side of the grip from the template's tip 100 is turned 180
-/// degrees about X (y, z -> -y, -z: a rotation, so winding and handedness stay) before its dummies are placed. Whips are
-/// never turned. A skinned model is turned when none of its bones is rotated (2026-11-17, Sunset Staff: rings and sphere
-/// on bones): its bone positions turn with the vertices, so the bind pose still matches them; with a rotated bone it is
-/// left as it is. Rerunnable: the part's far ends are compared with the source's.</para>
+/// <para>Orientation (2026-11-17): every part is turned from DS2's frame into DS3's before its dummies are placed: by its
+/// DS2 attach dummy 1 for weapons (swords a quarter about Y, fists and claws, staves and bows each by their own frame),
+/// a quarter about Z for shields (see <see cref="Frame"/>), then, as the run-22 staff rule (Michael: "the upside down
+/// staffs is unique to ds2 staffs in ds3"), half a turn about X when the DS2 business end (cast point 200, else trail tip
+/// 161) would still lie on the other side of the grip from the template's tip 100. Rotations only, so winding and
+/// handedness stay; a skinned model's bones turn with it. Whips are never turned. Rerunnable: the part's vertices are
+/// compared with the source's under no turn, the old half turn, and the target turn. The frames found are written to
+/// ds2-weapon-frames.tsv next to the parts.</para>
 /// </summary>
 public static class Ds2WeaponDummies
 {
@@ -46,7 +46,7 @@ public static class Ds2WeaponDummies
         // part's file 201 alone is no sign of it: DS3 swords, katanas, greatswords and curved swords carry their sheath
         // there (wp_a_0201/0500/0602/0403 _1), so DS2 swords on those templates got an "empty left blade" they must not have.
         var dual = new HashSet<int>();
-        // DS3 models whose template is a fist or claw (wepmotionCategory 42: Caestus, Claw ...), see FistMap
+        // DS3 models whose template is a fist or claw (wepmotionCategory 42: Caestus, Claw ...), see FistFrameName
         var fistClass = new HashSet<int>();
         foreach (var r in ds2.Params["WeaponParam"].Rows.OrderBy(r => r.ID))
         {
@@ -75,7 +75,10 @@ public static class Ds2WeaponDummies
             var b = BND4.Read(p);
             return cache[m] = (FLVER2.Read(b.Files.First(x => x.ID == 200).Bytes), b.Files.FirstOrDefault(x => x.ID == 201) is { } l ? FLVER2.Read(l.Bytes) : null);
         }
-        int done = 0, skipped = 0, turned = 0, paired = 0, fists = 0;
+        int done = 0, skipped = 0, turned = 0, paired = 0;
+        // ds2-weapon-frames.tsv (written next to the parts): each part's DS2 frame, its turn into DS3's and what it was
+        var report = new List<string> { "# ds2-weapon-dummies: DS2 frame -> DS3 per part (see Frame)", "part\tkind\tds2Model\tds2Type\ttemplateModel\tds2Frame\ttarget\tds2NodeTurn\tbefore" };
+        var unsure = new List<string>();
         foreach (var (ds3, tm) in templateOf)
         {
             var (t, tLeft) = Template(tm);
@@ -88,27 +91,51 @@ public static class Ds2WeaponDummies
                 var bnd = BND4.Read(path);
                 var file = bnd.Files.First(x => x.ID == 200);
                 var fl = FLVER2.Read(file.Bytes);
-                string? srcPath = sourceOf.TryGetValue(ds3, out var src) ? Ds2Source(src) : null;
+                (string Kind, int Id) src = sourceOf[ds3];
+                string? srcPath = Ds2Source(src);
+                var source = ConvertedSource(srcPath);
                 // whips (DS2 types 70-79) are left as they are: their chain is not a rigid head-and-handle (checked in game first)
                 bool whip = typeOf.TryGetValue(ds3, out int wt) && wt is >= 70 and <= 79;
-                if (!whip && (fl.Meshes.All(m => m.Dynamic == 0) || UnrotatedBones(fl)) && NeedsTurn(t, fl, srcPath))
+                bool shield = src.Kind == "shield";
+                // DS2's frame -> DS3's (see Frame), with the staff rule's 180-degree head turn on top when the DS2 business end
+                // would still lie on the other side of the grip from the template's tip
+                var target = Matrix4x4.Identity; string frame = whip ? "whip" : "-";
+                if (!whip && source != null)
                 {
-                    Turn(fl);
+                    (target, frame) = Frame(source, shield);
+                    if (!shield && HeadOpposite(t, source, target)) { target *= R180X; frame += "+head"; }
+                    // a skinned part's bones turn with it (MapGeometry); one posed more than slightly is turned too, as DS3
+                    // never poses DS2's bones (see NearlyUnrotatedBones), but its bind pose no longer matches its bones' frames
+                    if (fl.Meshes.Any(m => m.Dynamic != 0) && !NearlyUnrotatedBones(fl) && suffix == "")
+                        unsure.Add($"wp_a_{ds3:0000} ({src.Kind} {src.Id}): skinned with posed bones (over 3 degrees), turned with its vertices");
+                }
+                // a static DS2 mesh is drawn through its node's rotation (DS2 builds some models on their side and stands them
+                // up by it: Butcher's Knife wp_2090, node 0 turned -90 degrees about Y, its header box the turned one), while
+                // the part takes the template's unturned nodes: each mesh's vertices go through their DS2 node's rotation first
+                var nodeTurn = Enumerable.Range(0, fl.Meshes.Count).Select(i => source != null && i < source.Meshes.Count ? NodeRotation(source, source.Meshes[i]) : Matrix4x4.Identity).ToArray();
+                // the part as it stands: DS2's own vertices (first run, and the live parts before 2026-11-17), the old staff
+                // rule's half turn, or already the target (a rerun), judged on the vertices
+                var current = Current(fl, source, nodeTurn, target);
+                if (current is "none" or "head")
+                {
+                    var was = current == "head" ? R180X : Matrix4x4.Identity;
+                    MapGeometry(fl, i => Matrix4x4.Transpose(was) * nodeTurn[i] * target, Matrix4x4.Transpose(was) * target);
                     if (suffix == "") turned++;
                 }
-                // fists and claws (2026-11-17, Michael: "the bone fists should look like they're being worn"): see FistMap
-                bool fist = fistClass.Contains(ds3) && fl.Meshes.All(m => m.Dynamic == 0) && FistFrame(srcPath);
-                if (fist && !FistTurned(fl, srcPath))
-                {
-                    MapGeometry(fl, FistMap);
-                    if (suffix == "") fists++;
-                }
+                else if (current == null && suffix == "" && fl.Meshes.Any(m => m.Vertices.Count > 0))
+                    unsure.Add($"wp_a_{ds3:0000} ({src.Kind} {src.Id}): matches no known turn of its DS2 source, left as it is");
+                bool stood = nodeTurn.Any(n => !Same(n, Matrix4x4.Identity));
+                if (suffix == "") report.Add($"wp_a_{ds3:0000}\t{src.Kind}\t{src.Id}\t{(typeOf.TryGetValue(ds3, out int ty0) ? ty0 : -1)}\t{tm}\t{frame}\t{MapName(target)}\t{(stood ? "node-turned " + string.Join(",", nodeTurn.Select(MapName).Distinct()) : "-")}\t{current ?? "?"}");
+                // fists and claws (2026-11-17, Michael: "the bone fists should look like they're being worn"): DS2's fist
+                // frame (see Frame); their dummies and left hand below
+                bool fist = fistClass.Contains(ds3) && fl.Meshes.All(m => m.Dynamic == 0) && frame == FistFrameName;
                 // blade lengths along -Y from the grip: template = its farthest dummy, DS2 = trail tip 161 / model end. The first
-                // run reads 161 off the part (ds2-weapons keeps DS2's dummies); a rerun, after the template's dummies replaced it,
-                // reads it from the DS2 source (turned with the part), so a rerun places the dummies as the first run did.
+                // run reads 161 off the part (ds2-weapons keeps DS2's dummies, turned with the part above); a rerun, after the
+                // template's dummies replaced it, reads it from the DS2 source turned the same way, so a rerun places the
+                // dummies as the first run did.
                 float tLen = BladeLength(t);
                 float? tipY = fl.Dummies.FirstOrDefault(d => d.ReferenceID == 161)?.Position.Y;
-                if (tipY == null && Tip161(srcPath) is float s161) tipY = IsTurned(fl, srcPath) ? -s161 : s161;
+                if (tipY == null && source?.Dummies.FirstOrDefault(d => d.ReferenceID == 161) is { } s161) tipY = Vector3.Transform(s161.Position, target).Y;
                 float dLen = tipY is float ty && ty < -0.05f ? -ty : -fl.Header.BoundingBoxMin.Y;
                 if (dLen < 0.05f) dLen = fl.Header.BoundingBoxMax.Y;   // modelled pointing +Y
                 float k = tLen > 0.05f && dLen > 0.05f ? dLen / tLen : 1;
@@ -136,7 +163,7 @@ public static class Ds2WeaponDummies
                 // template's distance past it; the hit dummies stay stretched along the whole staff.
                 if (t.Dummies.FirstOrDefault(d => d.ReferenceID == 181) is { } t181 && t181.Position.Y < -0.05f && Cast200(srcPath) is Vector3 c200)
                 {
-                    var cast = IsTurned(fl, srcPath) ? new Vector3(c200.X, -c200.Y, -c200.Z) : c200;
+                    var cast = Vector3.Transform(c200, target);
                     if (cast.Y < -0.05f)
                         foreach (var d in fl.Dummies)
                             if (d.ReferenceID == 181) d.Position = cast;
@@ -170,7 +197,9 @@ public static class Ds2WeaponDummies
             }
             done++;
         }
-        Console.WriteLine($"DS3 weapon dummies on {done} DS2 weapon models ({skipped} without a template model file), {turned} turned to the template's tip, {fists} fists/claws turned from DS2's fist frame, {paired} with a left model (paired template)");
+        Console.WriteLine($"DS3 weapon dummies on {done} DS2 weapon models ({skipped} without a template model file), {turned} turned from DS2's frame to DS3's, {paired} with a left model (paired template)");
+        File.WriteAllLines(Path.Combine(Program.BuildDir, "parts", "ds2-weapon-frames.tsv"), report);
+        foreach (var u in unsure) Console.WriteLine("  unsure: " + u);
         return 0;
     }
 
@@ -245,7 +274,7 @@ public static class Ds2WeaponDummies
     }
 
     /// <summary>
-    /// DS2's fist frame -> DS3's: (x, y, z) -> (z, -x, -y), a rotation. DS2 hangs a weapon on the hand by its dummy 1; on
+    /// DS2's fist frame (the name <see cref="Frame"/> gives it) -> DS3's is (x, y, z) -> (z, -x, -y). DS2 hangs a weapon on the hand by its dummy 1; on
     /// swords, daggers ... it points forward -X with up +Y, on every fist and claw (wp_3400-3530, 5660, 6430, 6440) forward
     /// -Y with up -X, so those models are built a quarter turn about Z from the swords: knuckles and claws toward -Z, the
     /// grip across X, the back of the hand toward -Y. DS3's fists lie knuckles and claws toward -X, the grip along Y and
@@ -255,16 +284,114 @@ public static class Ds2WeaponDummies
     /// had been copied as they were, so in DS3 their knuckles faced the back of the hand and the claws stuck out of it
     /// sideways, in one hand only.
     /// </summary>
-    static Vector3 FistMap(Vector3 v) => new(v.Z, -v.X, -v.Y);
+    const string FistFrameName = "-Y/-X";
 
-    /// <summary>True when the DS2 source's dummy 1 (the attach point) is in the fist frame (forward -Y, up -X, snapped to the
-    /// nearest axes).</summary>
-    static bool FistFrame(string? ds2Source)
+    /// <summary>
+    /// DS2's frame -> DS3's for one DS2 model, as a rotation (row-vector matrix: v' = v * M), and the DS2 frame's name.
+    /// <para>DS2 hangs a weapon on the hand by its dummy 1, and builds each model around it: on swords, daggers, axes,
+    /// spears, chimes and bows it points forward -X with up +Y (blade toward -Y, edge across Z), on fists and claws forward
+    /// -Y with up -X (above), on staves and greatbows forward +X with up -Y (head toward +Y) ... DS3 and DSR build every
+    /// weapon one way: grip along Y, blade toward -Y, edge and knuckles across X (dagger wp_a_0200 wide across X). So DS2's
+    /// dummy 1 is brought onto the sword frame (forward -X, up +Y, snapped to the nearest axes) and the sword frame turned a
+    /// quarter about Y, (x, y, z) -> (z, y, -x). Observed (2026-11-17, every DS1 model DS2 reuses): DSR's vanilla part is
+    /// DS2's vertex for vertex under this map for daggers, swords, greatswords, katanas, axes, halberds, hammers, bows
+    /// (sword frame: Dagger WP_A_0100, Broadsword 0301, Claymore 0602, Uchigatana 0502, Battle Axe 0700, Halberd 0802,
+    /// Short Bow 1300; bow frame +X/-Y: Composite Bow 1401, Black Bow 1402; fists: Caestus 1000). Two DS1 reuses differ
+    /// by a half turn about the grip (Rapier 0300: round; Sorcerer's Catalyst 0910 against DS2's Sorcerer's Staff, which
+    /// faces its head the other way): the rule is kept for them. In game (everyitem mc04-m001): the unturned DS2
+    /// Butcher's Knife showed the flat of the cleaver where a DS3 axe is edge-on.</para>
+    /// <para>Shields hang on dummy 1 another way (it points along the arm, +Z, up +X on small and medium shields, -X on
+    /// greatshields, and the shapes follow neither): DS2 builds every shield face toward -Z with its long end toward -Y,
+    /// DS3 face toward -Z with its long end toward -X (Kite Shield wp_a_2011 -0.46 / +0.35, greatshields 2101-2130), so
+    /// unturned DS2 kite shields and greatshields were held sideways in DS3's guard (everyitem v011). Shields turn a
+    /// quarter about Z, (x, y, z) -> (y, -x, z): long end to -X, face kept.</para>
+    /// </summary>
+    static (Matrix4x4 Map, string Frame) Frame(FLVER2 source, bool shield)
     {
-        var d = ConvertedSource(ds2Source)?.Dummies.FirstOrDefault(x => x.ReferenceID == 1);
-        if (d == null) return false;
-        static Vector3 Snap(Vector3 v) { var a = Vector3.Abs(v); return a.X >= a.Y && a.X >= a.Z ? new(MathF.Sign(v.X), 0, 0) : a.Y >= a.Z ? new(0, MathF.Sign(v.Y), 0) : new(0, 0, MathF.Sign(v.Z)); }
-        return Snap(d.Forward) == -Vector3.UnitY && Snap(d.Upward) == -Vector3.UnitX;
+        if (shield) return (Rows(new(0, -1, 0), new(1, 0, 0), new(0, 0, 1)), "shield");
+        var d = source.Dummies.FirstOrDefault(x => x.ReferenceID == 1);
+        if (d == null) return (SwordToDs3, "none(sword)");
+        Vector3 f = Snap(d.Forward), u = Snap(d.Upward);
+        if (MathF.Abs(Vector3.Dot(f, u)) > 0.5f) return (SwordToDs3, "degenerate(sword)");
+        var s = Vector3.Cross(f, u);
+        // DS2 point -> sword frame: (-(v.f), v.u, -(v.s)); the matrix rows are the images of x, y, z
+        var toSword = Rows(new(-f.X, u.X, -s.X), new(-f.Y, u.Y, -s.Y), new(-f.Z, u.Z, -s.Z));
+        return (toSword * SwordToDs3, $"{Ax(d.Forward)}/{Ax(d.Upward)}");
+    }
+
+    /// <summary>DS2's sword frame -> DS3's: (x, y, z) -> (z, y, -x).</summary>
+    static readonly Matrix4x4 SwordToDs3 = Rows(new(0, 0, -1), new(0, 1, 0), new(1, 0, 0));
+
+    /// <summary>180 degrees about X: (x, y, z) -> (x, -y, -z), the staff rule's head turn.</summary>
+    static readonly Matrix4x4 R180X = Rows(new(1, 0, 0), new(0, -1, 0), new(0, 0, -1));
+
+    /// <summary>A rotation from the images of the X, Y and Z axes.</summary>
+    static Matrix4x4 Rows(Vector3 x, Vector3 y, Vector3 z) => new(x.X, x.Y, x.Z, 0, y.X, y.Y, y.Z, 0, z.X, z.Y, z.Z, 0, 0, 0, 0, 1);
+
+    static Vector3 Snap(Vector3 v) { var a = Vector3.Abs(v); return a.X >= a.Y && a.X >= a.Z ? new(MathF.Sign(v.X), 0, 0) : a.Y >= a.Z ? new(0, MathF.Sign(v.Y), 0) : new(0, 0, MathF.Sign(v.Z)); }
+
+    static string Ax(Vector3 v) { var s = Snap(v); return (s.X + s.Y + s.Z < 0 ? "-" : "+") + (s.X != 0 ? "X" : s.Y != 0 ? "Y" : "Z"); }
+
+    static bool Same(Matrix4x4 a, Matrix4x4 b) =>
+        MathF.Abs(a.M11 - b.M11) + MathF.Abs(a.M12 - b.M12) + MathF.Abs(a.M13 - b.M13) + MathF.Abs(a.M21 - b.M21) + MathF.Abs(a.M22 - b.M22)
+        + MathF.Abs(a.M23 - b.M23) + MathF.Abs(a.M31 - b.M31) + MathF.Abs(a.M32 - b.M32) + MathF.Abs(a.M33 - b.M33) < 1e-3f;
+
+    /// <summary>A map as "(x', y', z')" in the source's coordinates, e.g. (z, y, -x).</summary>
+    static string MapName(Matrix4x4 m)
+    {
+        static string C(float a, float b, float c) => a > 0.5f ? "x" : a < -0.5f ? "-x" : b > 0.5f ? "y" : b < -0.5f ? "-y" : c > 0.5f ? "z" : c < -0.5f ? "-z" : "?";
+        return $"({C(m.M11, m.M21, m.M31)}, {C(m.M12, m.M22, m.M32)}, {C(m.M13, m.M23, m.M33)})";
+    }
+
+    /// <summary>True when the template points its tip 100 along Y (5 cm or more) and the DS2 business end (cast point 200,
+    /// else trail tip 161, 5 cm or more off the grip in the source) lands on the other side of the grip under
+    /// <paramref name="map"/>: the staff rule (71be2a3, 077f721; Michael, run 22: "the upside down staffs is unique to ds2
+    /// staffs in ds3"), now on the frame-turned model.</summary>
+    static bool HeadOpposite(FLVER2 template, FLVER2 source, Matrix4x4 map)
+    {
+        var tip = template.Dummies.FirstOrDefault(d => d.ReferenceID == 100);
+        if (tip == null || MathF.Abs(tip.Position.Y) < 0.05f) return false;
+        var end = source.Dummies.FirstOrDefault(x => x.ReferenceID == 200 && MathF.Abs(x.Position.Y) > 0.05f)
+                  ?? source.Dummies.FirstOrDefault(x => x.ReferenceID == 161 && MathF.Abs(x.Position.Y) > 0.05f);
+        if (end == null) return false;
+        float y = Vector3.Transform(end.Position, map).Y;
+        return MathF.Abs(y) > 0.02f && MathF.Sign(y) != MathF.Sign(tip.Position.Y);
+    }
+
+    /// <summary>How the part's vertices stand against the DS2 source's (every vertex of every mesh, within 1 mm): "none"
+    /// (as DS2 stores them), "head" (the old staff rule's half turn about X), "target" (each mesh through its node turn and
+    /// <paramref name="target"/>), or null when none fits.</summary>
+    static string? Current(FLVER2 part, FLVER2? source, Matrix4x4[] nodeTurn, Matrix4x4 target)
+    {
+        if (source == null || part.Meshes.Count != source.Meshes.Count || part.Meshes.All(m => m.Vertices.Count == 0)) return null;
+        bool Fits(Func<int, Matrix4x4> map)
+        {
+            for (int m = 0; m < part.Meshes.Count; m++)
+            {
+                var pv = part.Meshes[m].Vertices; var sv = source.Meshes[m].Vertices;
+                if (pv.Count != sv.Count) return false;
+                var c = map(m);
+                for (int i = 0; i < pv.Count; i++) if (Vector3.Distance(pv[i].Position, Vector3.Transform(sv[i].Position, c)) > 1e-3f) return false;
+            }
+            return true;
+        }
+        return Fits(m => nodeTurn[m] * target) ? "target" : Fits(_ => Matrix4x4.Identity) ? "none" : Fits(_ => R180X) ? "head" : null;
+    }
+
+    /// <summary>The rotation of a static mesh's node in the model (its own and its parents', without translation); a
+    /// skinned mesh's vertices are already in the model's space: identity.</summary>
+    static Matrix4x4 NodeRotation(FLVER2 fl, FLVER2.Mesh mesh)
+    {
+        if (mesh.Dynamic != 0 || mesh.NodeIndex < 0 || mesh.NodeIndex >= fl.Nodes.Count) return Matrix4x4.Identity;
+        var m = Matrix4x4.Identity;
+        for (int i = mesh.NodeIndex, guard = 0; i >= 0 && i < fl.Nodes.Count && guard < 64; i = fl.Nodes[i].ParentIndex, guard++)
+        {
+            var n = fl.Nodes[i];
+            m *= Matrix4x4.CreateRotationX(n.Rotation.X) * Matrix4x4.CreateRotationZ(n.Rotation.Z) * Matrix4x4.CreateRotationY(n.Rotation.Y);
+        }
+        // snap a near quarter-turn matrix (the rotations are stored as floats: -1.5707964) to exact values
+        static float S(float v) => MathF.Abs(v) < 1e-5f ? 0 : MathF.Abs(MathF.Abs(v) - 1) < 1e-5f ? MathF.Sign(v) : v;
+        return new Matrix4x4(S(m.M11), S(m.M12), S(m.M13), 0, S(m.M21), S(m.M22), S(m.M23), 0, S(m.M31), S(m.M32), S(m.M33), 0, 0, 0, 0, 1);
     }
 
     /// <summary>The FLVER ds2-weapons converted from a DS2 binder: the one named like the binder, else the first; or null.</summary>
@@ -277,33 +404,44 @@ public static class Ds2WeaponDummies
         return FLVER2.Read((flvs.FirstOrDefault(x => Path.GetFileNameWithoutExtension(x.Name.Replace('\\', '/')).Equals(own, StringComparison.OrdinalIgnoreCase)) ?? flvs[0]).Bytes);
     }
 
-    /// <summary>True when the part's vertices are the DS2 source's under <see cref="FistMap"/> (rerunnable: a part turned by
-    /// an earlier run is not turned again). Compared on the first mesh's vertex farthest from the grip.</summary>
-    static bool FistTurned(FLVER2 part, string? ds2Source)
+    /// <summary>A rotation applied to a part: vertex positions, normals, tangents, bitangents, dummies, node translations and
+    /// boxes (a skinned part's bones: unrotated or slightly posed, see <see cref="NearlyUnrotatedBones"/>, its bind pose turns with the
+    /// vertices), then the header and mesh bounds. <paramref name="meshMap"/> gives each mesh's rotation (its own DS2 node
+    /// turn included), <paramref name="m"/> the one for dummies and nodes.</summary>
+    static void MapGeometry(FLVER2 fl, Func<int, Matrix4x4> meshMap, Matrix4x4 m)
     {
-        var src = ConvertedSource(ds2Source);
-        if (src == null || src.Meshes.Count == 0 || part.Meshes.Count == 0 || src.Meshes[0].Vertices.Count != part.Meshes[0].Vertices.Count || part.Meshes[0].Vertices.Count == 0) return false;
-        var sv = src.Meshes[0].Vertices;
-        int i = Enumerable.Range(0, sv.Count).MaxBy(j => sv[j].Position.Length());
-        Vector3 s = sv[i].Position, v = part.Meshes[0].Vertices[i].Position;
-        return Vector3.Distance(v, FistMap(s)) < 1e-4f && Vector3.Distance(v, s) > 1e-4f;
-    }
-
-    /// <summary>A rotation applied to a static part: vertex positions, normals, tangents, bitangents, dummies, then the
-    /// bounds (<see cref="Bounds"/>).</summary>
-    static void MapGeometry(FLVER2 fl, Func<Vector3, Vector3> f)
-    {
-        Vector4 F4(Vector4 v) { var r = f(new Vector3(v.X, v.Y, v.Z)); return new Vector4(r, v.W); }
-        foreach (var m in fl.Meshes)
-            foreach (var v in m.Vertices)
+        Vector3 F(Vector3 v) => Vector3.Transform(v, m);
+        for (int mi = 0; mi < fl.Meshes.Count; mi++)
+        {
+            var mm = meshMap(mi);
+            Vector3 G(Vector3 v) => Vector3.Transform(v, mm);
+            Vector4 G4(Vector4 v) => new(G(new Vector3(v.X, v.Y, v.Z)), v.W);
+            foreach (var v in fl.Meshes[mi].Vertices)
             {
-                v.Position = f(v.Position);
-                v.Normal = f(v.Normal);
-                for (int i = 0; i < v.Tangents.Count; i++) v.Tangents[i] = F4(v.Tangents[i]);
-                v.Bitangent = F4(v.Bitangent);
+                v.Position = G(v.Position);
+                v.Normal = G(v.Normal);
+                for (int i = 0; i < v.Tangents.Count; i++) v.Tangents[i] = G4(v.Tangents[i]);
+                v.Bitangent = G4(v.Bitangent);
             }
-        foreach (var d in fl.Dummies) { d.Position = f(d.Position); d.Forward = f(d.Forward); d.Upward = f(d.Upward); }
-        Bounds(fl);
+        }
+        foreach (var d in fl.Dummies) { d.Position = F(d.Position); d.Forward = F(d.Forward); d.Upward = F(d.Upward); }
+        foreach (var n in fl.Nodes)
+        {
+            n.Translation = F(n.Translation);
+            if (n.BoundingBoxMin.X <= n.BoundingBoxMax.X)
+            {
+                Vector3 a = F(n.BoundingBoxMin), b = F(n.BoundingBoxMax);
+                (n.BoundingBoxMin, n.BoundingBoxMax) = (Vector3.Min(a, b), Vector3.Max(a, b));
+            }
+        }
+        var all = fl.Meshes.SelectMany(x => x.Vertices).Select(v => v.Position).ToList();
+        if (all.Count > 0) { fl.Header.BoundingBoxMin = all.Aggregate(Vector3.Min); fl.Header.BoundingBoxMax = all.Aggregate(Vector3.Max); }
+        foreach (var mesh in fl.Meshes)
+            if (mesh.BoundingBox != null && mesh.Vertices.Count > 0)
+            {
+                mesh.BoundingBox.Min = mesh.Vertices.Select(v => v.Position).Aggregate(Vector3.Min);
+                mesh.BoundingBox.Max = mesh.Vertices.Select(v => v.Position).Aggregate(Vector3.Max);
+            }
     }
 
     /// <summary>Header, mesh and root node bounds from the vertices.</summary>
@@ -362,20 +500,6 @@ public static class Ds2WeaponDummies
         return left;
     }
 
-    /// <summary>The DS2 business end's Y (cast point 200, else trail tip 161, 5 cm or more off the grip) and the source
-    /// model's vertex Y range, or null.</summary>
-    static (float End, float MinY, float MaxY)? Source(string? ds2Source)
-    {
-        if (ds2Source == null || !File.Exists(ds2Source)) return null;
-        var f = BND4.Read(ds2Source).Files.FirstOrDefault(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
-        if (f == null) return null;
-        var fl = FLVER2.Read(f.Bytes);
-        var end = fl.Dummies.FirstOrDefault(x => x.ReferenceID == 200 && MathF.Abs(x.Position.Y) > 0.05f)
-                  ?? fl.Dummies.FirstOrDefault(x => x.ReferenceID == 161 && MathF.Abs(x.Position.Y) > 0.05f);
-        var ys = fl.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.Y).ToList();
-        return end == null || ys.Count == 0 ? null : (end.Position.Y, ys.Min(), ys.Max());
-    }
-
     /// <summary>The DS2 source's cast point 200 (catalysts), 5 cm or more off the grip, as in the source, or null.</summary>
     static Vector3? Cast200(string? ds2Source)
     {
@@ -384,87 +508,9 @@ public static class Ds2WeaponDummies
         return f == null ? null : FLVER2.Read(f.Bytes).Dummies.FirstOrDefault(x => x.ReferenceID == 200 && MathF.Abs(x.Position.Y) > 0.05f)?.Position;
     }
 
-    /// <summary>The DS2 source's trail tip 161 Y, or null.</summary>
-    static float? Tip161(string? ds2Source)
-    {
-        if (ds2Source == null || !File.Exists(ds2Source)) return null;
-        var f = BND4.Read(ds2Source).Files.FirstOrDefault(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase));
-        return f == null ? null : FLVER2.Read(f.Bytes).Dummies.FirstOrDefault(x => x.ReferenceID == 161)?.Position.Y;
-    }
 
-    /// <summary>True when the part is the DS2 source turned 180 degrees rather than as it is: by one vertex (the first
-    /// mesh's vertex farthest off the grip, same order as ds2-weapons wrote it) compared with the source's, else by the
-    /// vertex Y range. 2026-11-17: the Y range alone cannot tell a symmetric model (Twinblade, Curved Twinblade: -1.33 to
-    /// +1.33) turned from not, so every rerun turned it again.</summary>
-    static bool IsTurned(FLVER2 part, string? ds2Source)
-    {
-        if (ds2Source == null || !File.Exists(ds2Source)) return false;
-        var flvs = BND4.Read(ds2Source).Files.Where(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase)).ToList();
-        var f = flvs.FirstOrDefault();
-        if (f == null) return false;
-        // the FLVER ds2-weapons converted: the one named like the binder, else the first
-        string own = Path.GetFileNameWithoutExtension(ds2Source);
-        var conv = FLVER2.Read((flvs.FirstOrDefault(x => Path.GetFileNameWithoutExtension(x.Name.Replace('\\', '/')).Equals(own, StringComparison.OrdinalIgnoreCase)) ?? f).Bytes);
-        if (conv.Meshes.Count > 0 && part.Meshes.Count > 0 && conv.Meshes[0].Vertices.Count == part.Meshes[0].Vertices.Count && conv.Meshes[0].Vertices.Count > 0)
-        {
-            var sv = conv.Meshes[0].Vertices;
-            int i = Enumerable.Range(0, sv.Count).MaxBy(j => MathF.Abs(sv[j].Position.Y) + MathF.Abs(sv[j].Position.Z));
-            Vector3 s = sv[i].Position, v = part.Meshes[0].Vertices[i].Position;
-            float dSame = Vector3.Distance(v, s), dTurned = Vector3.Distance(v, new Vector3(s.X, -s.Y, -s.Z));
-            if (MathF.Min(dSame, dTurned) < 0.001f && MathF.Abs(dSame - dTurned) > 0.001f) return dTurned < dSame;
-        }
-        var sys = FLVER2.Read(f.Bytes).Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.Y).ToList();
-        var ys = part.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.Y).ToList();
-        if (sys.Count == 0 || ys.Count == 0) return false;
-        float asSource = MathF.Abs(ys.Min() - sys.Min()) + MathF.Abs(ys.Max() - sys.Max()), asTurned = MathF.Abs(ys.Min() + sys.Max()) + MathF.Abs(ys.Max() + sys.Min());
-        return asTurned < asSource;
-    }
-
-    /// <summary>True when the part points its DS2 business end away from the template's tip 100 and is not turned yet
-    /// (<see cref="IsTurned"/>).</summary>
-    static bool NeedsTurn(FLVER2 template, FLVER2 part, string? ds2Source)
-    {
-        var tip = template.Dummies.FirstOrDefault(d => d.ReferenceID == 100);
-        if (tip == null || MathF.Abs(tip.Position.Y) < 0.05f || Source(ds2Source) is not { } s || MathF.Sign(s.End) == MathF.Sign(tip.Position.Y))
-            return false;
-        return part.Meshes.Any(m => m.Vertices.Count > 0) && !IsTurned(part, ds2Source);
-    }
-
-    /// <summary>True when no bone of the model is rotated or scaled (so turning the bone translations turns the skeleton).</summary>
-    static bool UnrotatedBones(FLVER2 fl) => fl.Nodes.All(n => n.Rotation.Length() < 1e-4f && Vector3.Distance(n.Scale, Vector3.One) < 1e-4f);
-
-    /// <summary>180 degrees about X: (x, y, z) -> (x, -y, -z) for positions, normals, tangents, bitangents and dummies.</summary>
-    static void Turn(FLVER2 fl)
-    {
-        static Vector3 R3(Vector3 v) => new(v.X, -v.Y, -v.Z);
-        static Vector4 R4(Vector4 v) => new(v.X, -v.Y, -v.Z, v.W);
-        foreach (var m in fl.Meshes)
-            foreach (var v in m.Vertices)
-            {
-                v.Position = R3(v.Position);
-                v.Normal = R3(v.Normal);
-                for (int i = 0; i < v.Tangents.Count; i++) v.Tangents[i] = R4(v.Tangents[i]);
-                v.Bitangent = R4(v.Bitangent);
-            }
-        foreach (var d in fl.Dummies) { d.Position = R3(d.Position); d.Forward = R3(d.Forward); d.Upward = R3(d.Upward); }
-        // bones (skinned models, all unrotated: see UnrotatedBones): a bone's place is the sum of its and its parents'
-        // translations, so turning each translation turns the bind pose with the vertices
-        foreach (var n in fl.Nodes)
-        {
-            n.Translation = R3(n.Translation);
-            if (n.BoundingBoxMin.X <= n.BoundingBoxMax.X)
-            {
-                Vector3 a = R3(n.BoundingBoxMin), b = R3(n.BoundingBoxMax);
-                (n.BoundingBoxMin, n.BoundingBoxMax) = (Vector3.Min(a, b), Vector3.Max(a, b));
-            }
-        }
-        var all = fl.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position).ToList();
-        if (all.Count > 0) { fl.Header.BoundingBoxMin = all.Aggregate(Vector3.Min); fl.Header.BoundingBoxMax = all.Aggregate(Vector3.Max); }
-        foreach (var m in fl.Meshes)
-            if (m.BoundingBox != null && m.Vertices.Count > 0)
-            {
-                m.BoundingBox.Min = m.Vertices.Select(v => v.Position).Aggregate(Vector3.Min);
-                m.BoundingBox.Max = m.Vertices.Select(v => v.Position).Aggregate(Vector3.Max);
-            }
-    }
+    /// <summary>True when every bone is unrotated but for a slight pose (under 0.05 rad, 3 degrees; DS2 bows: limbs bent by
+    /// 0.0003-0.023) and unscaled (within 0.1%). Turned as unrotated, such a bind pose is off by that slight angle; DS3 never
+    /// poses DS2's bones (no DS3 animation names them: Bow_Grip, Bow_UpperLimb01 ...), so the model draws as its vertices lie.</summary>
+    static bool NearlyUnrotatedBones(FLVER2 fl) => fl.Nodes.All(n => MathF.Max(MathF.Abs(n.Rotation.X), MathF.Max(MathF.Abs(n.Rotation.Y), MathF.Abs(n.Rotation.Z))) < 0.05f && Vector3.Distance(n.Scale, Vector3.One) < 1e-3f);
 }
