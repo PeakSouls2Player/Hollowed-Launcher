@@ -260,8 +260,10 @@ public sealed class LauncherSettings
             .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
+    // 2026-11-18: the Collection's live DS2 pack first (what the game loads). Its DS1 gear ports (e.g. Eastern Leggings
+    // 24028103, 326 rows) drew blank in the preview: only GearPort's DS2 output and vanilla data were searched.
     public static readonly string[] DefaultDs2ModelDirs =
-        [@"C:\Modding\GearPort\out\ds2\pack\gamedata\model", @"C:\Modding\BonfireCollection\data\ds2\model"];
+        [@"C:\Modding\Ds2Collection\pack\gamedata\model", @"C:\Modding\GearPort\out\ds2\pack\gamedata\model", @"C:\Modding\BonfireCollection\data\ds2\model"];
     public const string DefaultGearPortOut = @"C:\Modding\GearPort\out";
 
     public IReadOnlyList<string> ResolveDs2ModelDirs() =>
