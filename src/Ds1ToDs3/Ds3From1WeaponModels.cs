@@ -70,7 +70,9 @@ public static class WeaponModels
             try
             {
                 var notes = new List<string> { $"binder {why}" };
-                var bnd = Convert(Path.Combine(Ds3From1.Dsr, "parts", $"WP_A_{ds1Model:0000}.partsbnd.dcx"), $"WP_A_{ds1Model:0000}", Ds3Part(tModel), name, notes);
+                // a paired fist template (isDualBlade, fist moveset 42: Caestus, Claw) draws file 201 in the left hand
+                bool leftFist = Cells.I(tRow, "isDualBlade") != 0 && Cells.I(tRow, "wepmotionCategory") == 42;
+                var bnd = Convert(Path.Combine(Ds3From1.Dsr, "parts", $"WP_A_{ds1Model:0000}.partsbnd.dcx"), $"WP_A_{ds1Model:0000}", Ds3Part(tModel), name, notes, leftFist);
                 bnd.Write(outPath, Dcx);
                 bnd.Write(outPath.Replace(".partsbnd", "_l.partsbnd"), Dcx);   // twin last: it marks the part complete
                 log.Add($"{c[map["ds1Id"]]}\t{c[map["name"]]}\t{name}\tok\t{string.Join("; ", notes)}");
@@ -87,7 +89,7 @@ public static class WeaponModels
     public static string Ds3Part(int model) => Path.Combine(Ds3From1.Ds3Parts, $"wp_a_{model:0000}.partsbnd.dcx");
 
     /// <summary>One DS1 weapon part → a DS3 weapon part binder (see the class notes).</summary>
-    public static BND4 Convert(string ds1Path, string ds1Name, string templatePath, string name, List<string> notes)
+    public static BND4 Convert(string ds1Path, string ds1Name, string templatePath, string name, List<string> notes, bool leftFist = false)
     {
         var dbnd = BND3.Read(ds1Path);
         var src = FLVER2.Read(dbnd.Files.First(f => f.ID == 200 || f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)).Bytes);
@@ -246,6 +248,15 @@ public static class WeaponModels
         string root = $@"N:\FDP\data\INTERROOT_win64\parts\Weapon\{name}";
         outBnd.Files.Add(new BinderFile(Binder.FileFlags.Flag1, 100, $@"{root}\{name}.tpf", tpf.Write()));
         outBnd.Files.Add(new BinderFile(Binder.FileFlags.Flag1, 200, $@"{root}\{name}.flver", fl.Write()));
+        // 2026-11-17 (Michael: "The bone fists should look like they're being worn as the player's hands"): DS3's paired fists
+        // draw file 201 in the left hand (vanilla Caestus wp_a_1101_1: the right model mirrored in Z). DS1 has one fist model
+        // per hand, so the Dragon Bone Fist (on Caestus) had no 201: its left hand was bare. The left fist is now the right
+        // one mirrored (FistFrame.MirrorZ). Paired non-fist templates (twinblades) are left alone: no DS1 port lands there.
+        if (leftFist && tBnd.Files.Any(f => f.ID == 201))
+        {
+            outBnd.Files.Add(new BinderFile(Binder.FileFlags.Flag1, 201, $@"{root}\{name}_1.flver", FistFrame.MirrorZ(fl).Write()));
+            notes.Add("left fist (201) = the right one mirrored in Z");
+        }
         notes.Add($"{fl.Meshes.Count} meshes, {verts.Count} vertices, {fl.Materials.Count} materials, {tpf.Textures.Count} textures");
         return outBnd;
     }

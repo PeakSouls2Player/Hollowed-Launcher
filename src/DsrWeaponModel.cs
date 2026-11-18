@@ -60,10 +60,21 @@ public static class DsrWeaponModel
     /// <summary>Geometry of <paramref name="src"/> (turned into DSR's frame by <paramref name="turn"/>) and one DSR texture
     /// set per source material (albedo, BC5 normal, specular colour) on the DSR template part.</summary>
     public static byte[] Build(FLVER2 src, List<((byte[] Bytes, byte Format) D, byte[] N, (byte[] Bytes, byte Format) S)> sets, Func<Vector3, Vector3> turn,
-                               string templateParts, int templateModel, int modelId)
+                               string templateParts, int templateModel, int modelId, bool keepOuterDummies = false)
     {
         string tName = $"WP_A_{templateModel:D4}", nName = $"WP_A_{modelId:D4}";
         var bnd = BND3.Read(templateParts);
+        // 2026-11-17: a template part with no texture and no mesh (DSR's bare Fists WP_A_1005, Dark Hand WP_A_1004) has nothing
+        // to build on: Demon's Fist (template Fists) failed ("Sequence contains no matching element") and kept the empty
+        // Fists model, so DSR drew no fist at all. Such a template gives way to the Caestus part WP_A_1000 (same fist class).
+        if (!bnd.Files.Any(f => f.ID == 100 || f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase))
+            || !bnd.Files.Where(f => FLVER2.Is(f.Bytes)).Any(f => FLVER2.Read(f.Bytes).Meshes.Any(m => m.Vertices.Count > 0)))
+        {
+            string caestus = Path.Combine(Path.GetDirectoryName(templateParts)!, "WP_A_1000.partsbnd.dcx");
+            bnd = BND3.Read(caestus); tName = "WP_A_1000";
+        }
+        // DSR's fist parts (WP_A_1000-1005) carry their reach dummy 120 past the fist; claws on them stretched it 1.7-1.8 m out
+        if (tName.StartsWith("WP_A_10", StringComparison.OrdinalIgnoreCase) && tName.Length == 9) keepOuterDummies = true;
         var tpfFile = bnd.Files.First(f => f.ID == 100 || f.Name.EndsWith(".tpf", StringComparison.OrdinalIgnoreCase));
         var tpf = TPF.Read(tpfFile.Bytes);
         TPF.Texture Like(string suffix) => tpf.Textures.FirstOrDefault(t => t.Name.Equals(tName + suffix, StringComparison.OrdinalIgnoreCase)) ?? tpf.Textures[0];
@@ -80,7 +91,7 @@ public static class DsrWeaponModel
         foreach (var f in bnd.Files)
         {
             if (f == tpfFile) f.Bytes = tpf.Write();
-            else if (FLVER2.Is(f.Bytes)) f.Bytes = ConvertFlver(src, FLVER2.Read(f.Bytes), tName, nName, Math.Max(1, sets.Count), turn).Write();
+            else if (FLVER2.Is(f.Bytes)) f.Bytes = ConvertFlver(src, FLVER2.Read(f.Bytes), tName, nName, Math.Max(1, sets.Count), turn, keepOuterDummies).Write();
             f.Name = f.Name.Replace(tName, nName, StringComparison.OrdinalIgnoreCase);
         }
         return bnd.Write();
@@ -118,7 +129,7 @@ public static class DsrWeaponModel
         return Dds.Encode(img, BcFormat.BC5);
     }
 
-    static FLVER2 ConvertFlver(FLVER2 src, FLVER2 dst, string tName, string nName, int materialCount, Func<Vector3, Vector3> turn)
+    static FLVER2 ConvertFlver(FLVER2 src, FLVER2 dst, string tName, string nName, int materialCount, Func<Vector3, Vector3> turn, bool keepOuterDummies = false)
     {
         var tMat = dst.Materials[0];
         dst.Materials = new();
@@ -240,8 +251,13 @@ public static class DsrWeaponModel
             if (p >= 0) return oldMax > 1e-4f ? p * newMax / oldMax : p;
             return oldMin < -1e-4f ? p * newMin / oldMin : p;
         }
+        // keepOuterDummies (DS2 fists/claws on the Caestus template): a dummy past the template mesh (Caestus' 120, 16 cm in
+        // front of the knuckles) keeps its distance past the new end rather than scaling with it: claws reaching 0.55 m would
+        // otherwise put it 1.7 m out (DSR's own Claw has it 22 cm short of the claw tips)
+        float Axis(float p, float oldMin, float oldMax, float newMin, float newMax) =>
+            keepOuterDummies && p > oldMax ? p - oldMax + newMax : keepOuterDummies && p < oldMin ? p - oldMin + newMin : Stretch(p, oldMin, oldMax, newMin, newMax);
         foreach (var d in dst.Dummies)
-            d.Position = new Vector3(Stretch(d.Position.X, tMin.X, tMax.X, min.X, max.X), Stretch(d.Position.Y, tMin.Y, tMax.Y, min.Y, max.Y), Stretch(d.Position.Z, tMin.Z, tMax.Z, min.Z, max.Z));
+            d.Position = new Vector3(Axis(d.Position.X, tMin.X, tMax.X, min.X, max.X), Axis(d.Position.Y, tMin.Y, tMax.Y, min.Y, max.Y), Axis(d.Position.Z, tMin.Z, tMax.Z, min.Z, max.Z));
         return dst;
     }
 
@@ -266,9 +282,16 @@ public static class DsrModelCmd
         {
             string p = DsrWeapons.OutDsr(file); if (!File.Exists(p)) continue;
             var lines = File.ReadAllLines(p); var h = lines[0].Split('\t');
-            int cM = Array.IndexOf(h, "dsrModel"), cS = Array.IndexOf(h, srcCol), cT = Array.IndexOf(h, "templateModel"), cN = Array.IndexOf(h, "name"), cR = Array.IndexOf(h, "result");
+            int cM = Array.IndexOf(h, "dsrModel"), cS = Array.IndexOf(h, srcCol), cT = Array.IndexOf(h, "templateModel"), cN = Array.IndexOf(h, "name"), cR = Array.IndexOf(h, "result"), cI = Array.IndexOf(h, "dsrId");
             foreach (var l in lines.Skip(1).Select(l => l.Split('\t')))
-                if (int.TryParse(l[cM], out int m) && int.TryParse(l[cS], out int s) && int.TryParse(l[cT], out int t) && l[cR] == "ok") rows.TryAdd(m, (ds2, s, t, l[cN]));
+                if (int.TryParse(l[cM], out int m) && int.TryParse(l[cS], out int s) && int.TryParse(l[cT], out int t) && l[cR] == "ok")
+                {
+                    // a row whose model failed kept the template's model (dsrModel = templateModel, e.g. Demon's Fist on the bare
+                    // Fists WP_A_1005): its own part goes by its family, as the full run numbers it (ModelBase + k)
+                    if (m == t && int.TryParse(l[cI], out int fam))
+                        m = ds2 ? DsrFromDs2.ModelBase + (fam - DsrFromDs2.FamilyBase) / 1000 : DsrWeapons.ModelBase + (fam - DsrWeapons.FamilyBase) / 1000;
+                    rows.TryAdd(m, (ds2, s, t, l[cN]));
+                }
         }
         int rc = 0;
         foreach (var ms in a[2..])

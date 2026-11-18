@@ -426,7 +426,13 @@ public static class DsrFromDs2
         // only on DSR's catalyst templates (WP_A_09xx): DS2 crossbows and twinblades also carry an end above the grip
         bool headUp = !shield && templateModel / 100 == 9 && end != null && end.Position.Y > 0;
         if (headUp) notes.Add("turned head-down (DS2 head-up model)");
-        return DsrWeaponModel.Build(src, sets, shield ? p => p : headUp ? p => new Vector3(p.Z, -p.Y, p.X) : p => new Vector3(p.Z, p.Y, -p.X), templateParts, templateModel, modelId);
+        // 2026-11-17 (Michael: "The bone fists should look like they're being worn as the player's hands"): DS2 fists and claws
+        // are modelled in their own frame (attach dummy 1 forward -Y, up -X; FistFrame), so the sword turn laid them a quarter
+        // turn off: knuckles/claws pointing out of the back of the hand instead of forward. They take (x, y, z) -> (z, -x, -y),
+        // which maps DS2's Caestus onto DSR's exactly; dummies past the template's mesh keep their distance beyond it.
+        bool fist = !shield && !headUp && FistFrame.IsDs2Fist(src);
+        if (fist) notes.Add("DS2 fist frame: knuckles forward (z, -x, -y)");
+        return DsrWeaponModel.Build(src, sets, shield ? p => p : headUp ? p => new Vector3(p.Z, -p.Y, p.X) : fist ? FistFrame.FromDs2 : p => new Vector3(p.Z, p.Y, -p.X), templateParts, templateModel, modelId, fist);
     }
 
     /// <summary>DS2 DXT5nm (X = A, Y = G) → BC5 (X = R, Y = G).</summary>

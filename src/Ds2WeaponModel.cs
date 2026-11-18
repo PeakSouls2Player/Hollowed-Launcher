@@ -142,8 +142,13 @@ public static class Ds2WeaponModel
         // is also turned 180 degrees about X: (x, y, z) -> (-z, -y, -x), still a rotation.
         bool headUp = !shield && tMax.Y > 0.05f && dst.Dummies.Any(d => d.ReferenceID == 200 && d.Position.Y > 0.5f * tMax.Y)
                       && src.Dummies.Any(d => d.ReferenceID == 181 && d.Position.Y < -0.05f) && src.Dummies.Any(d => d.ReferenceID == 185);
-        Vector3 Turn(Vector3 p) => shield ? p : headUp ? new Vector3(-p.Z, -p.Y, -p.X) : new Vector3(-p.Z, p.Y, p.X);
-        Vector4 Turn4(Vector4 p) => shield ? p : headUp ? new Vector4(-p.Z, -p.Y, -p.X, p.W) : new Vector4(-p.Z, p.Y, p.X, p.W);
+        // 2026-11-17 (Michael: "The bone fists should look like they're being worn as the player's hands"): DS2's fist and claw
+        // templates (Caestus wp_3500, Manikin Claws wp_3430) are modelled in DS2's fist frame (attach dummy 1 forward -Y, up
+        // -X; FistFrame), not its sword frame, so the sword turn left DS3 fists a quarter turn off on the hand (knuckles and
+        // claws out of the back of the hand). On such a template DS3 geometry takes (x, y, z) -> (-y, -z, x).
+        bool fist = !shield && !headUp && FistFrame.IsDs2Fist(dst);
+        Vector3 Turn(Vector3 p) => shield ? p : headUp ? new Vector3(-p.Z, -p.Y, -p.X) : fist ? FistFrame.ToDs2(p) : new Vector3(-p.Z, p.Y, p.X);
+        Vector4 Turn4(Vector4 p) => shield ? p : new Vector4(Turn(new Vector3(p.X, p.Y, p.Z)), p.W);
         var meshes = new List<FLVER2.Mesh>();
         // DS3 keeps a static mesh in the local space of the node its vertices name (v20014: bone index = node index, or
         // through the mesh's palette); DS2's template meshes are in model space, so the node's world transform is baked in

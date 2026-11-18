@@ -7,12 +7,12 @@ namespace GearPort;
 public static class ConverterVersions
 {
     // local time of the last output-changing edit of each converter
-    public static readonly DateTime Ds2WeaponModel = new(2026, 11, 17, 17, 55, 0);   // DS3 staves turned head-up on DS2 staff templates (was: 11-13 mips (Dds.EnsureMips), own-name texture refs, SAT params, skinned meshes, FaceSet.Unk06 = palette count)
+    public static readonly DateTime Ds2WeaponModel = new(2026, 11, 17, 20, 50, 0);   // DS3 fists on DS2 fist templates in the fist frame (was: 11-17 17:55 DS3 staves turned head-up on DS2 staff templates; 11-13 mips (Dds.EnsureMips), own-name texture refs, SAT params, skinned meshes, FaceSet.Unk06 = palette count)
     public static readonly DateTime Ds2Armor = new(2026, 11, 16, 17, 40, 0);         // face bones to Head, SysTex holeblack interiors (was: 11-13 mips, other-gender TPF, same-role fallback, shared fills)
-    public static readonly DateTime DsrWeaponModel = new(2026, 11, 17, 17, 40, 0);   // own texture names exactly NAME+role (was: 11-13 mips, WP_ texture refs renamed by role, bow/crossbow skin weights, skinned verts not re-transformed)
+    public static readonly DateTime DsrWeaponModel = new(2026, 11, 17, 20, 50, 0);   // empty fist templates give way to Caestus WP_A_1000 (was: 11-17 17:40 own texture names exactly NAME+role; 11-13 mips, WP_ texture refs renamed by role, bow/crossbow skin weights, skinned verts not re-transformed)
     public static readonly DateTime DsrArmor = new(2026, 11, 13, 20, 20, 0);         // mips, old-style g_* params, other-gender TPF, own-texture fallback, chainmail tiling
     public static readonly DateTime DsrFromDs2 = new(2026, 11, 13, 21, 5, 0);       // mips (shares DsrArmor.Core / DsrWeaponModel; its weapon parts also go by DsrWeaponModel's stamp), other-gender DS2 TPF, DS2 common skin
-    public static readonly DateTime DsrFromDs2Weapons = new(2026, 11, 17, 17, 55, 0); // DS2 staves/chimes turned head-down on DSR catalyst templates (weapon parts only; armour keeps DsrFromDs2)
+    public static readonly DateTime DsrFromDs2Weapons = new(2026, 11, 17, 20, 50, 0); // DS2 fists in the fist frame (was: 11-17 17:55 DS2 staves/chimes turned head-down on DSR catalyst templates; weapon parts only, armour keeps DsrFromDs2)
 
     static readonly object gate = new();
     static readonly List<string> stale = new();
