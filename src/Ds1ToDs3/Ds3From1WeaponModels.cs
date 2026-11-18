@@ -19,7 +19,8 @@ namespace GearPort.Ds1ToDs3;
 /// material is not P_WP[ARSN] (fist parts with none, the Torch's _em_Glow) gives wp_a_0221's material and layouts.</item>
 /// <item>Nodes and dummies: DS1's own (DS3's Plank Shield keeps DS1's nodes and dummies exactly); dummy ids DS1 lacks
 /// but the template has (DS3's 122 pommel, 300/301 blade SFX line, spear/bow extras) are added from the template,
-/// stretched to the DS1 model's extents on each side of the grip (Echoes' WeaponPorter rule).</item>
+/// stretched to the DS1 model's extents on each side of the grip (Echoes' WeaponPorter rule); effect ids (200-299) the
+/// template carries are the template's alone (<see cref="TemplateSfx"/>: the Torch's fire dummy 206).</item>
 /// <item>Meshes: DS1 vertices as they are (identity frame); palette bone indices resolved to node indices (v20014 parts
 /// have no palette); triangle strips → lists for every face set (LOD and motion-blur sets kept); NormalW = the
 /// vertex's node (static; DS3 binds unskinned vertices by it, 0 for dynamic), two
@@ -41,6 +42,11 @@ public static class WeaponModels
         var map = new Ds3From1.Table(Map.WeaponsTsv);
         var ds3 = Ds3From1.LoadDs3();
         var jobs = map.Rows.Where(c => c[map["result"]] == "new" && int.Parse(c[map["ds3Model"]]) is int m && (m >= Ids.WeaponModelBase && m < Ids.WeaponModelBase + 300 || m >= Ids.ShieldModelBase && m < Ids.ShieldModelBase + 200)).ToList();
+        // --only 5054,5019: those DS3 models alone; --parts-out DIR: written there instead of out\ds3\parts (a staging
+        // folder). Either one leaves out\ds3\models.tsv as it is (the run's log lines go to the console).
+        var only = Program.Paths.TryGetValue("only", out var o) ? o.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet() : null;
+        if (only != null) jobs = jobs.Where(c => only.Contains(c[map["ds3Model"]])).ToList();
+        string partsDir = Program.Paths.TryGetValue("parts-out", out var po) ? Directory.CreateDirectory(po).FullName : PartsDir;
         // templates with a DS3 part in the data, per wepmotionCategory
         var available = ds3["EquipParamWeapon"].Rows.Where(Map.Ds3BaseWeapon)
             .Select(r => (Motion: Cells.I(r, "wepmotionCategory"), Model: Cells.I(r, "equipModelId")))
@@ -50,7 +56,7 @@ public static class WeaponModels
         Parallel.ForEach(jobs, new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount }, c =>
         {
             int model = int.Parse(c[map["ds3Model"]]), ds1Model = int.Parse(c[map["ds1Model"]]);
-            string name = $"WP_A_{model:0000}", outPath = Path.Combine(PartsDir, name.ToLowerInvariant() + ".partsbnd.dcx");
+            string name = $"WP_A_{model:0000}", outPath = Path.Combine(partsDir, name.ToLowerInvariant() + ".partsbnd.dcx");
             if (Program.Resume && File.Exists(outPath.Replace(".partsbnd", "_l.partsbnd"))) { log.Add($"{c[map["ds1Id"]]}\t{c[map["name"]]}\t{name}\tok\tkept from an earlier run"); Interlocked.Increment(ref kept); return; }
             if (Program.OutOfTime) { Interlocked.Increment(ref pending); return; }
             var tRow = ds3["EquipParamWeapon"][int.Parse(c[map["templateId"]])]!;
@@ -72,8 +78,9 @@ public static class WeaponModels
             }
             catch (Exception e) { log.Add($"{c[map["ds1Id"]]}\t{c[map["name"]]}\t{name}\tFAILED\t{e.GetType().Name}: {e.Message} @ {e.StackTrace?.Split('\n').FirstOrDefault(l => l.Contains("Ds1ToDs3"))?.Trim()}"); Interlocked.Increment(ref failed); }
         });
-        File.WriteAllLines(Path.Combine(Ds3From1.OutDir, "models.tsv"), new[] { "ds1Id\tname\tpart\tresult\tnotes" }.Concat(log.OrderBy(l => l)));
-        Console.WriteLine($"DS1 weapon models → DS3 parts: {ok} converted, {kept} kept, {failed} failed{(pending > 0 ? $", {pending} left for the next run" : "")} → {PartsDir}");
+        if (only == null && partsDir == PartsDir) File.WriteAllLines(Path.Combine(Ds3From1.OutDir, "models.tsv"), new[] { "ds1Id\tname\tpart\tresult\tnotes" }.Concat(log.OrderBy(l => l)));
+        else foreach (var l in log.OrderBy(l => l)) Console.WriteLine("  " + l);
+        Console.WriteLine($"DS1 weapon models → DS3 parts: {ok} converted, {kept} kept, {failed} failed{(pending > 0 ? $", {pending} left for the next run" : "")} → {partsDir}");
         return pending > 0 ? 3 : failed > 0 ? 2 : 0;
     }
 
@@ -120,7 +127,7 @@ public static class WeaponModels
                 Unk5D = tFl.Header.Unk5D, Unk68 = tFl.Header.Unk68,
             },
             Nodes = src.Nodes.Select(n => new FLVER.Node(n) { Name = n.Name.Equals(ds1Name, StringComparison.OrdinalIgnoreCase) ? name : n.Name }).ToList(),
-            Dummies = src.Dummies.Select(d => new FLVER.Dummy(d)).ToList(),
+            Dummies = src.Dummies.Where(d => !TemplateSfx(tFl, d.ReferenceID)).Select(d => new FLVER.Dummy(d)).ToList(),
             GXLists = matSrc.GXLists, BufferLayouts = [staticLayout, dynamicLayout], Materials = new(), Meshes = new(),
         };
 
@@ -218,7 +225,9 @@ public static class WeaponModels
         Vector3 tMax = tVerts.Count > 0 ? tVerts.Aggregate(new Vector3(float.MinValue), (x, v) => Vector3.Max(x, v.Position)) : tFl.Header.BoundingBoxMax;
         static float Stretch(float p, float oldMin, float oldMax, float newMin, float newMax) =>
             p >= 0 ? (oldMax > 1e-4f ? p * newMax / oldMax : p) : (oldMin < -1e-4f ? p * newMin / oldMin : p);
-        var have = src.Dummies.Select(d => d.ReferenceID).ToHashSet();
+        var have = fl.Dummies.Select(d => d.ReferenceID).ToHashSet();
+        var dropped = src.Dummies.Where(d => TemplateSfx(tFl, d.ReferenceID)).GroupBy(d => d.ReferenceID).Select(g => $"{g.Key} x{g.Count()}").ToList();
+        if (dropped.Count > 0) notes.Add($"DS1 SFX dummies the template also uses replaced by the template's: {string.Join(", ", dropped)}");
         short parent = src.Dummies.FirstOrDefault(d => d.ReferenceID == 100)?.ParentBoneIndex ?? (short)0;
         var added = new List<short>();
         foreach (var d in tFl.Dummies.Where(d => !have.Contains(d.ReferenceID)))
@@ -240,6 +249,15 @@ public static class WeaponModels
         notes.Add($"{fl.Meshes.Count} meshes, {verts.Count} vertices, {fl.Materials.Count} materials, {tpf.Textures.Count} textures");
         return outBnd;
     }
+
+    /// <summary>True for an effect dummy id (200-299) the DS3 template part carries: in DS3 that id is where the template's
+    /// moveset/effects put their SFX (the Torch's fire on its one 206 at the head), so the DS1 part's own dummies of that id
+    /// (made for DS1's effect) go and the template's come in, stretched like any other missing template dummy.
+    /// 2026-11-17 (everyitem fx1, Skull Lantern 60540000 "flame and light work but no lantern in the hand"): the DS1
+    /// lantern's four 206s (its glow points, inside the skull 12-15 cm off the grip) each got the Torch's whole fire, so
+    /// four torch flames sat on the skull and hid it; with the template's one 206 the flame rides the handle's end (the
+    /// torch's head side) and the skull hangs clear of it.</summary>
+    static bool TemplateSfx(FLVER2 template, short id) => id is >= 200 and <= 299 && template.Dummies.Any(d => d.ReferenceID == id);
 
     /// <summary>The textures of a DS1 parts binder by name (full DDS files).</summary>
     public static Dictionary<string, byte[]> Textures(IBinder bnd)
