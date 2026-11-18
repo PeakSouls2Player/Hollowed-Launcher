@@ -46,6 +46,8 @@ public static class Ds2WeaponDummies
         // part's file 201 alone is no sign of it: DS3 swords, katanas, greatswords and curved swords carry their sheath
         // there (wp_a_0201/0500/0602/0403 _1), so DS2 swords on those templates got an "empty left blade" they must not have.
         var dual = new HashSet<int>();
+        // DS3 models whose template is a fist or claw (wepmotionCategory 42: Caestus, Claw ...), see FistMap
+        var fistClass = new HashSet<int>();
         foreach (var r in ds2.Params["WeaponParam"].Rows.OrderBy(r => r.ID))
         {
             int model = Convert.ToInt32(r["weaponModelId"]!.Value), type = Convert.ToInt32(r["weaponTypeId"]!.Value);
@@ -54,7 +56,12 @@ public static class Ds2WeaponDummies
             typeOf[ds3] = type;
             var t = types.FirstOrDefault(x => type >= x.From && type <= x.To);
             var row = t.Template == 0 ? null : ew.Rows.FirstOrDefault(x => x.ID == t.Template);
-            if (row != null) { templateOf[ds3] = Convert.ToInt32(row["equipModelId"]!.Value); if (Convert.ToInt32(row["isDualBlade"]!.Value) != 0) dual.Add(ds3); }
+            if (row != null)
+            {
+                templateOf[ds3] = Convert.ToInt32(row["equipModelId"]!.Value);
+                if (Convert.ToInt32(row["isDualBlade"]!.Value) != 0) dual.Add(ds3);
+                if (Convert.ToInt32(row["wepmotionCategory"]!.Value) == 42) fistClass.Add(ds3);
+            }
         }
 
         // template model -> its right-hand FLVER (200) and, for DS3's paired weapons (isDualBlade: twinblades, twinaxes ...),
@@ -68,7 +75,7 @@ public static class Ds2WeaponDummies
             var b = BND4.Read(p);
             return cache[m] = (FLVER2.Read(b.Files.First(x => x.ID == 200).Bytes), b.Files.FirstOrDefault(x => x.ID == 201) is { } l ? FLVER2.Read(l.Bytes) : null);
         }
-        int done = 0, skipped = 0, turned = 0, paired = 0;
+        int done = 0, skipped = 0, turned = 0, paired = 0, fists = 0;
         foreach (var (ds3, tm) in templateOf)
         {
             var (t, tLeft) = Template(tm);
@@ -89,6 +96,13 @@ public static class Ds2WeaponDummies
                     Turn(fl);
                     if (suffix == "") turned++;
                 }
+                // fists and claws (2026-11-17, Michael: "the bone fists should look like they're being worn"): see FistMap
+                bool fist = fistClass.Contains(ds3) && fl.Meshes.All(m => m.Dynamic == 0) && FistFrame(srcPath);
+                if (fist && !FistTurned(fl, srcPath))
+                {
+                    MapGeometry(fl, FistMap);
+                    if (suffix == "") fists++;
+                }
                 // blade lengths along -Y from the grip: template = its farthest dummy, DS2 = trail tip 161 / model end. The first
                 // run reads 161 off the part (ds2-weapons keeps DS2's dummies); a rerun, after the template's dummies replaced it,
                 // reads it from the DS2 source (turned with the part), so a rerun places the dummies as the first run did.
@@ -106,9 +120,13 @@ public static class Ds2WeaponDummies
                     fl.Nodes = t.Nodes.Select(n => new FLVER.Node(n)).ToList();
                     fl.Nodes[0].Name = root.Name;
                 }
+                // a fist's or claw's dummies run forward from the knuckles (-X), not along the grip: stretched along -X
+                // from the template's reach to the part's
+                float kx = fist ? ReachX(fl) / Math.Max(0.01f, ReachX(t)) : 1;
+                Vector3 Place(FLVER.Dummy d) => fist ? StretchX(d.Position, kx) : Stretch(d, tLen, k);
                 fl.Dummies = t.Dummies.Select(d => new FLVER.Dummy
                 {
-                    ReferenceID = d.ReferenceID, Position = Stretch(d, tLen, k),
+                    ReferenceID = d.ReferenceID, Position = Place(d),
                     Forward = d.Forward, Upward = d.Upward, UseUpwardVector = d.UseUpwardVector, Color = d.Color,
                     ParentBoneIndex = skinned ? (short)0 : d.ParentBoneIndex, AttachBoneIndex = skinned ? (short)-1 : d.AttachBoneIndex, Flag1 = d.Flag1, Unk30 = d.Unk30, Unk34 = d.Unk34,
                 }).ToList();
@@ -131,6 +149,7 @@ public static class Ds2WeaponDummies
                 // (-2.21, 1.20, 0.61), which put DS2 greatshields (wp_a_5656-5658) 2.6 m off the hand; the built parts had it
                 // cleared outside this step (2026-11-17: a rebuild from HEAD brought it back)
                 if (!skinned && fl.Nodes.Count > 0 && fl.Nodes[0].Translation.Length() > 0.1f) fl.Nodes[0].Translation = Vector3.Zero;
+                if (fist) Bounds(fl);
                 file.Bytes = fl.Write();
                 // paired template (DS2 twinblades on Sellsword Twinblades, 2026-11-17): DS3 draws file 201 in the left hand
                 // and its moveset hits with that blade's dummies. A DS2 twinblade is one double-ended model held in the
@@ -140,7 +159,10 @@ public static class Ds2WeaponDummies
                 bnd.Files.RemoveAll(x => x.ID == 201);
                 if (tLeft != null)
                 {
-                    bnd.Files.Add(new BinderFile(file.Flags, 201, LeftName(file.Name), EmptyLeft(fl, tLeft, tLen, k).Write()));
+                    // a fist or claw is worn on both hands: the left one is the right one mirrored, as DS3's own (Caestus
+                    // wp_a_1101_1 = wp_a_1101 with z -> -z); a twinblade's left blade stays empty (see above)
+                    var left = fist ? MirrorLeft(fl, tLeft, kx) : EmptyLeft(fl, tLeft, tLen, k);
+                    bnd.Files.Add(new BinderFile(file.Flags, 201, LeftName(file.Name), left.Write()));
                     bnd.Files.Sort((a, b) => a.ID.CompareTo(b.ID));
                     if (suffix == "") paired++;
                 }
@@ -148,7 +170,7 @@ public static class Ds2WeaponDummies
             }
             done++;
         }
-        Console.WriteLine($"DS3 weapon dummies on {done} DS2 weapon models ({skipped} without a template model file), {turned} turned to the template's tip, {paired} with an empty left blade (paired template)");
+        Console.WriteLine($"DS3 weapon dummies on {done} DS2 weapon models ({skipped} without a template model file), {turned} turned to the template's tip, {fists} fists/claws turned from DS2's fist frame, {paired} with a left model (paired template)");
         return 0;
     }
 
@@ -219,6 +241,124 @@ public static class Ds2WeaponDummies
             GXLists = right.GXLists, Materials = right.Materials, BufferLayouts = right.BufferLayouts, Meshes = new() { mesh },
         };
         left.Nodes[0].Name = right.Nodes[0].Name + "_1";
+        return left;
+    }
+
+    /// <summary>
+    /// DS2's fist frame -> DS3's: (x, y, z) -> (z, -x, -y), a rotation. DS2 hangs a weapon on the hand by its dummy 1; on
+    /// swords, daggers ... it points forward -X with up +Y, on every fist and claw (wp_3400-3530, 5660, 6430, 6440) forward
+    /// -Y with up -X, so those models are built a quarter turn about Z from the swords: knuckles and claws toward -Z, the
+    /// grip across X, the back of the hand toward -Y. DS3's fists lie knuckles and claws toward -X, the grip along Y and
+    /// the back of the hand toward -Z (Caestus wp_a_1101, Claw wp_a_1100). Observed: DSR's Caestus WP_A_1000 is DS2's
+    /// wp_3500 vertex for vertex under this map, DS3's Manikin Claws wp_a_1102 has DS2 wp_3430's extents under it.
+    /// 2026-11-17 (everyitem, Bone Fist 41770000 / Claws / Malformed Claws held "as an object"): the DS2 fists and claws
+    /// had been copied as they were, so in DS3 their knuckles faced the back of the hand and the claws stuck out of it
+    /// sideways, in one hand only.
+    /// </summary>
+    static Vector3 FistMap(Vector3 v) => new(v.Z, -v.X, -v.Y);
+
+    /// <summary>True when the DS2 source's dummy 1 (the attach point) is in the fist frame (forward -Y, up -X, snapped to the
+    /// nearest axes).</summary>
+    static bool FistFrame(string? ds2Source)
+    {
+        var d = ConvertedSource(ds2Source)?.Dummies.FirstOrDefault(x => x.ReferenceID == 1);
+        if (d == null) return false;
+        static Vector3 Snap(Vector3 v) { var a = Vector3.Abs(v); return a.X >= a.Y && a.X >= a.Z ? new(MathF.Sign(v.X), 0, 0) : a.Y >= a.Z ? new(0, MathF.Sign(v.Y), 0) : new(0, 0, MathF.Sign(v.Z)); }
+        return Snap(d.Forward) == -Vector3.UnitY && Snap(d.Upward) == -Vector3.UnitX;
+    }
+
+    /// <summary>The FLVER ds2-weapons converted from a DS2 binder: the one named like the binder, else the first; or null.</summary>
+    static FLVER2? ConvertedSource(string? ds2Source)
+    {
+        if (ds2Source == null || !File.Exists(ds2Source)) return null;
+        var flvs = BND4.Read(ds2Source).Files.Where(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase)).ToList();
+        if (flvs.Count == 0) return null;
+        string own = Path.GetFileNameWithoutExtension(ds2Source);
+        return FLVER2.Read((flvs.FirstOrDefault(x => Path.GetFileNameWithoutExtension(x.Name.Replace('\\', '/')).Equals(own, StringComparison.OrdinalIgnoreCase)) ?? flvs[0]).Bytes);
+    }
+
+    /// <summary>True when the part's vertices are the DS2 source's under <see cref="FistMap"/> (rerunnable: a part turned by
+    /// an earlier run is not turned again). Compared on the first mesh's vertex farthest from the grip.</summary>
+    static bool FistTurned(FLVER2 part, string? ds2Source)
+    {
+        var src = ConvertedSource(ds2Source);
+        if (src == null || src.Meshes.Count == 0 || part.Meshes.Count == 0 || src.Meshes[0].Vertices.Count != part.Meshes[0].Vertices.Count || part.Meshes[0].Vertices.Count == 0) return false;
+        var sv = src.Meshes[0].Vertices;
+        int i = Enumerable.Range(0, sv.Count).MaxBy(j => sv[j].Position.Length());
+        Vector3 s = sv[i].Position, v = part.Meshes[0].Vertices[i].Position;
+        return Vector3.Distance(v, FistMap(s)) < 1e-4f && Vector3.Distance(v, s) > 1e-4f;
+    }
+
+    /// <summary>A rotation applied to a static part: vertex positions, normals, tangents, bitangents, dummies, then the
+    /// bounds (<see cref="Bounds"/>).</summary>
+    static void MapGeometry(FLVER2 fl, Func<Vector3, Vector3> f)
+    {
+        Vector4 F4(Vector4 v) { var r = f(new Vector3(v.X, v.Y, v.Z)); return new Vector4(r, v.W); }
+        foreach (var m in fl.Meshes)
+            foreach (var v in m.Vertices)
+            {
+                v.Position = f(v.Position);
+                v.Normal = f(v.Normal);
+                for (int i = 0; i < v.Tangents.Count; i++) v.Tangents[i] = F4(v.Tangents[i]);
+                v.Bitangent = F4(v.Bitangent);
+            }
+        foreach (var d in fl.Dummies) { d.Position = f(d.Position); d.Forward = f(d.Forward); d.Upward = f(d.Upward); }
+        Bounds(fl);
+    }
+
+    /// <summary>Header, mesh and root node bounds from the vertices.</summary>
+    static void Bounds(FLVER2 fl)
+    {
+        var all = fl.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position).ToList();
+        if (all.Count == 0) return;
+        fl.Header.BoundingBoxMin = all.Aggregate(Vector3.Min); fl.Header.BoundingBoxMax = all.Aggregate(Vector3.Max);
+        foreach (var m in fl.Meshes)
+            if (m.BoundingBox != null && m.Vertices.Count > 0)
+            {
+                m.BoundingBox.Min = m.Vertices.Select(v => v.Position).Aggregate(Vector3.Min);
+                m.BoundingBox.Max = m.Vertices.Select(v => v.Position).Aggregate(Vector3.Max);
+            }
+        if (fl.Nodes.Count > 0) { fl.Nodes[0].BoundingBoxMin = fl.Header.BoundingBoxMin; fl.Nodes[0].BoundingBoxMax = fl.Header.BoundingBoxMax; }
+    }
+
+    /// <summary>How far a fist or claw reaches forward of the grip (-X): its farthest vertex.</summary>
+    static float ReachX(FLVER2 fl)
+    {
+        var xs = fl.Meshes.SelectMany(m => m.Vertices).Select(v => v.Position.X).ToList();
+        return xs.Count == 0 ? 0 : -xs.Min();
+    }
+
+    /// <summary>A fist template dummy on the part: forward of the grip (-X) stretched by <paramref name="kx"/>, else as it is.</summary>
+    static Vector3 StretchX(Vector3 p, float kx) => p.X < 0 ? new Vector3(p.X * kx, p.Y, p.Z) : p;
+
+    /// <summary>The left fist or claw: the right one mirrored (z -> -z: positions, normals, tangents with their handedness
+    /// w, triangle winding), as DS3's own left fists are, with the template left model's nodes and dummies (stretched like
+    /// the right ones).</summary>
+    static FLVER2 MirrorLeft(FLVER2 right, FLVER2 tLeft, float kx)
+    {
+        var left = FLVER2.Read(right.Write());
+        static Vector3 M3(Vector3 v) => new(v.X, v.Y, -v.Z);
+        static Vector4 M4(Vector4 v) => new(v.X, v.Y, -v.Z, -v.W);
+        foreach (var m in left.Meshes)
+        {
+            foreach (var v in m.Vertices)
+            {
+                v.Position = M3(v.Position); v.Normal = M3(v.Normal); v.Bitangent = M4(v.Bitangent);
+                for (int i = 0; i < v.Tangents.Count; i++) v.Tangents[i] = M4(v.Tangents[i]);
+            }
+            foreach (var fs in m.FaceSets)
+                for (int i = 0; i + 2 < fs.Indices.Count; i += 3) (fs.Indices[i + 1], fs.Indices[i + 2]) = (fs.Indices[i + 2], fs.Indices[i + 1]);
+        }
+        left.Nodes = tLeft.Nodes.Select(n => new FLVER.Node(n)).ToList();
+        left.Nodes[0].Name = right.Nodes[0].Name + "_1";
+        left.Dummies = tLeft.Dummies.Select(d => new FLVER.Dummy
+        {
+            ReferenceID = d.ReferenceID, Position = StretchX(d.Position, kx),
+            Forward = d.Forward, Upward = d.Upward, UseUpwardVector = d.UseUpwardVector, Color = d.Color,
+            ParentBoneIndex = d.ParentBoneIndex, AttachBoneIndex = d.AttachBoneIndex, Flag1 = d.Flag1, Unk30 = d.Unk30, Unk34 = d.Unk34,
+        }).ToList();
+        foreach (var m in left.Meshes) m.NodeIndex = 0;
+        Bounds(left);
         return left;
     }
 
