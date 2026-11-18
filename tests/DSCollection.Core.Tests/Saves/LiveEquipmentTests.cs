@@ -62,8 +62,8 @@ public sealed class LiveEquipmentTests
     [Fact]
     public void Ds2_armour_reads_as_the_item_id_whichever_way_memory_holds_it()
     {
-        // L1 R1 L2 R2 L3 R3, head chest arms legs, rings 1-4
-        uint[] ids = [11000000, 1000000, 3400000, 3400000, 3400000, 3400000, 11010100, 21010101, 11001102, 21001103, 40010000, 0, E, 40020000];
+        // L1 R1 L2 R2 L3 R3, head chest arms legs, 2 ammo, 4 unknown, rings 1-4 (16-19)
+        uint[] ids = [11000000, 1000000, 3400000, 3400000, 3400000, 3400000, 11010100, 21010101, 11001102, 21001103, 0, 0, E, E, E, E, 40010000, 0, E, 40020000];
         var lo = LiveEquipment.ToLoadout(Game.Ds2, ids)!;
         Assert.Equal([1000000, null, null], lo.RightHand);
         Assert.Equal([11000000, null, null], lo.LeftHand);   // a shield (11M) in a hand stays a shield

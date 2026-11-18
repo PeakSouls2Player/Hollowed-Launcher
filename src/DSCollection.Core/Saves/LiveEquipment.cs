@@ -15,7 +15,7 @@ public static class LiveEquipment
 {
     static readonly Lazy<DsrItemNames> DsrNames = new(() => new DsrItemNames());
 
-    public const int DsrSlots = 20, Ds3Slots = 22, Ds2Slots = 14;
+    public const int DsrSlots = 20, Ds3Slots = 22, Ds2Slots = 20;
 
     /// <summary>Null when the message has too few ids for the game.</summary>
     public static Loadout? ToLoadout(Game game, IReadOnlyList<uint> ids, int?[]? spells = null, DsrItemNames? dsrNames = null) => game switch
@@ -57,7 +57,8 @@ public static class LiveEquipment
             [Eq(17), Eq(18), Eq(19), Eq(20)], spells);
     }
 
-    // Ds2SaveReader.ReadLoadout: hands L1 R1 L2 R2 L3 R3, head chest arms legs, rings 1-4. Armour may be held as the
+    // Memory records: hands L1 R1 L2 R2 L3 R3 at 0-5, head chest arms legs at 6-9, ammo at 10-11, 12-15 unknown,
+    // rings 1-4 at 16-19 (real DS2 memory read 2026-11-18). Armour may be held as the
     // ArmorParam id (the save's, 11M-14M) or the ItemParam id (+10M); either reads as the ItemParam id.
     static Loadout Ds2(IReadOnlyList<uint> ids, int?[] spells)
     {
@@ -80,7 +81,7 @@ public static class LiveEquipment
             return Ds2ItemNames.Categorize(v) == ItemCategory.Ring ? v : null;
         }
         return new Loadout([Hand(1), Hand(3), Hand(5)], [Hand(0), Hand(2), Hand(4)],
-            Armor(6), Armor(7), Armor(8), Armor(9), [Ring(10), Ring(11), Ring(12), Ring(13)], spells);
+            Armor(6), Armor(7), Armor(8), Armor(9), [Ring(16), Ring(17), Ring(18), Ring(19)], spells);
     }
 
     /// <summary>Same equipment (spells aside, which the message does not carry).</summary>

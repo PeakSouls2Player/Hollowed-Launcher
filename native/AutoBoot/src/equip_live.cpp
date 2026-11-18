@@ -17,7 +17,8 @@ constexpr const char* kDsrGameDataPattern = "48 8B 05 ?? ?? ?? ?? 48 8B 48 10 48
 constexpr uintptr_t kDsrInventory = 0x280, kDsrInvCount = 0x130, kDsrInvSplit = 0x140, kDsrInvFirst = 0x150,
                     kDsrInvRest = 0x158, kDsrInvEntry = 0x1c;
 // Where the equip array is looked for in PlayerGameData (the save's frame puts it at 0x304 - 0x4C = 0x2B8; the
-// search covers the whole object's first 4 KB in case memory and save frames differ there).
+// search covers the whole object's first 4 KB in case memory and save frames differ there). The real game has the
+// array at PlayerGameData+0x324 (real DSR run 2026-11-17).
 constexpr size_t kDsrScanFrom = 0x100, kDsrScanTo = 0xF00, kDsrScanBytes = 0x1000;
 
 // DS3: GameDataMan (casts.cpp's pattern), PlayerGameData +0x32C: 22 equipped ids.
@@ -28,7 +29,7 @@ constexpr int kDs3Slots = 22;
 // DS2: GameManagerImp (games.cpp's pattern), +0xD0 PlayerCtrl, +0x86C the equipment records.
 constexpr const char* kDs2GameManagerPattern = "48 8b 35 ? ? ? ? 48 8b e9 48 85 f6";
 constexpr uintptr_t kDs2PlayerCtrl = 0xD0, kDs2Equip = 0x86C, kDs2Record = 0x14;
-constexpr int kDs2Slots = 14, kDs2Logged = 24;
+constexpr int kDs2Slots = 20, kDs2Logged = 32;
 
 constexpr uint32_t kEmpty = 0xFFFFFFFFu;
 
@@ -152,7 +153,8 @@ bool ReadDs2(uint32_t* ids, std::string& why) {
     for (int k = 6; k < 10; k++)
         if (ids[k] == 0 || ids[k] == kEmpty) { why = "armour slot empty"; return false; }
     if (!g_loggedRaw) {
-        // The rings' records (after legs) are not in DS2S-META: log the raw records once so a real run can confirm them.
+        // Log the raw records once. Real DS2 2026-11-18: 0-5 hands, 6-9 armour, 10-11 ammo, 12-15 unknown,
+        // 16-19 rings, 20-29 quick items, 30+ spells.
         std::string raw;
         for (int i = 0; i < kDs2Logged; i++) {
             uint32_t w[5];
@@ -186,7 +188,7 @@ bool Poll(GameId game, ULONGLONG now, bool playerLoaded, std::vector<std::string
     g_lastRead = now;
     if (!Statics(game, now)) return false;
 
-    uint32_t ids[kDs3Slots] = {};
+    uint32_t ids[kDs3Slots > kDs2Slots ? kDs3Slots : kDs2Slots] = {};
     int count = game == GameId::Dsr ? kDsrSlots : game == GameId::Ds3 ? kDs3Slots : kDs2Slots;
     std::string why;
     bool ok = game == GameId::Dsr ? ReadDsr(now, ids, why) : game == GameId::Ds3 ? ReadDs3(ids, why) : ReadDs2(ids, why);

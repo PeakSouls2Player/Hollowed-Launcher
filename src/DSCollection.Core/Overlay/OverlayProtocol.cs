@@ -44,7 +44,7 @@ public abstract record OverlayEvent
     /// <summary>
     /// "equip" &lt;game&gt; &lt;ids&gt;: what the player has equipped right now, read from the game's memory and sent on every
     /// change (dscboot equip_live.h). Ids are the game's raw equip ids in its save's own slot order (DSR 20, DS3 22,
-    /// DS2 14: L1 R1 L2 R2 L3 R3, head chest arms legs, rings 1-4); <see cref="Saves.LiveEquipment"/> reads them.
+    /// DS2 20: L1 R1 L2 R2 L3 R3, head chest arms legs, 2 ammo, 4 unknown, rings 1-4); <see cref="Saves.LiveEquipment"/> reads them.
     /// </summary>
     public sealed record Equipped(Game Game, IReadOnlyList<uint> Ids) : OverlayEvent;
     /// <summary>
