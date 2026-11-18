@@ -25,22 +25,22 @@ public partial class InventoryScreen : IPadHints, IPadActions, IPadTabs
     {
         if (FocusedSlot(focus) is EquipSlot slot)
         {
-            hints.Add(PadButton.A, _mode == PlayMode.Classic ? "Look" : "Change");
-            if (_draft?[slot] != null && _mode != PlayMode.Classic) hints.Add(PadButton.X, "Remove");
+            hints.Add(PadButton.A, OwnView ? "Look" : "Change");
+            if (_draft?[slot] != null && !OwnView) hints.Add(PadButton.X, "Remove");
         }
         else if (focus is ItemTile && _itemGrid.IsAncestorOf(focus))
         {
-            hints.Add(PadButton.A, _selectedSlot != null && _mode != PlayMode.Classic ? "Equip" : "Select");
+            hints.Add(PadButton.A, _selectedSlot != null && !OwnView ? "Equip" : "Select");
             if (!_inspect.Disabled) hints.Add(PadButton.Y, "Inspect");
         }
-        if (_tab == Tab.Status) hints.Add(PadButton.Y, _mode == PlayMode.Classic ? "Next game" : "Change body");
+        if (_tab == Tab.Status && _live == null) hints.Add(PadButton.Y, _mode == PlayMode.Classic ? "Next game" : "Change body");
         hints.Add(PadButton.RStick, "Turn");
     }
 
     public bool PadAction(PadButton button)
     {
         var focus = GetViewport().GuiGetFocusOwner();
-        if (button == PadButton.X && _mode != PlayMode.Classic && FocusedSlot(focus) is EquipSlot slot && _draft?[slot] != null)
+        if (button == PadButton.X && !OwnView && FocusedSlot(focus) is EquipSlot slot && _draft?[slot] != null)
         {
             _draft.Unequip(slot);
             return true;
@@ -60,6 +60,8 @@ public partial class InventoryScreen : IPadHints, IPadActions, IPadTabs
 
     void StepBody(int dir)
     {
+        // Over a running game the figure is that game's character on its own body.
+        if (_live != null) return;
         if (_current == null && _mode != PlayMode.Classic) return;
         // Classic: the next game's own character, in the switcher's order.
         if (_mode == PlayMode.Classic)

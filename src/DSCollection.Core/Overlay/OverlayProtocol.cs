@@ -42,6 +42,12 @@ public abstract record OverlayEvent
     /// </summary>
     public sealed record Where(Game Game, int LastBonfire, int MapId) : OverlayEvent;
     /// <summary>
+    /// "equip" &lt;game&gt; &lt;ids&gt;: what the player has equipped right now, read from the game's memory and sent on every
+    /// change (dscboot equip_live.h). Ids are the game's raw equip ids in its save's own slot order (DSR 20, DS3 22,
+    /// DS2 14: L1 R1 L2 R2 L3 R3, head chest arms legs, rings 1-4); <see cref="Saves.LiveEquipment"/> reads them.
+    /// </summary>
+    public sealed record Equipped(Game Game, IReadOnlyList<uint> Ids) : OverlayEvent;
+    /// <summary>
     /// Self-test only (dscboot [selftest] launcher_entry = 1): press <paramref name="Value"/> in the launcher as the player
     /// would. Kind "key" (a Godot key name: Escape, F1), "pad" (B, Back) or "action" (back_to_game). The launcher acts on it
     /// only with DSC_SELFTEST=1.
@@ -74,6 +80,17 @@ public static class OverlayProtocol
         _ => null,
     };
 
+    static List<uint>? ParseIds(string field)
+    {
+        var ids = new List<uint>();
+        foreach (var part in field.Split(',', StringSplitOptions.TrimEntries))
+        {
+            if (!uint.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id)) return null;
+            ids.Add(id);
+        }
+        return ids;
+    }
+
     /// <summary>Parses one line from the overlay; null for anything unknown or malformed.</summary>
     public static OverlayEvent? Parse(string line)
     {
@@ -96,6 +113,8 @@ public static class OverlayProtocol
             case "travel" when ParseGame(At(1)) is { } target
                                && int.TryParse(At(2), NumberStyles.Integer, CultureInfo.InvariantCulture, out var bonfire) && bonfire >= 0:
                 return new OverlayEvent.TravelRequested(target, bonfire);
+            case "equip" when ParseGame(At(1)) is { } equipGame && ParseIds(At(2)) is { Count: > 0 } ids:
+                return new OverlayEvent.Equipped(equipGame, ids);
             case "open_launcher":
                 return new OverlayEvent.OpenLauncher();
             case "open_codex":

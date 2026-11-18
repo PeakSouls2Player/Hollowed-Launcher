@@ -24,6 +24,12 @@ public sealed class LoadoutDraft
 
     public event Action<EquipSlot>? Changed;
 
+    /// <summary>
+    /// The player changed a slot since the draft was made from the save. Only an edited draft goes along with a launch
+    /// (InventoryScreen.RequestFor): an untouched one is just the save as last read, possibly older than the game played since.
+    /// </summary>
+    public bool Edited { get; private set; }
+
     public LoadoutDraft(GameCharacter character, EquipmentRules rules)
     {
         Game = character.Game;
@@ -89,6 +95,7 @@ public sealed class LoadoutDraft
             Changed?.Invoke(from);
         }
         _equipped[slot] = item;
+        Edited = true;
         Changed?.Invoke(slot);
         return true;
     }
@@ -98,6 +105,7 @@ public sealed class LoadoutDraft
         if (_equipped.TryGetValue(slot, out var it) && it != null)
         {
             _equipped[slot] = null;
+            Edited = true;
             Changed?.Invoke(slot);
         }
     }

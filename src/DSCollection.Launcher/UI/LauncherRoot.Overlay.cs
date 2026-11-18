@@ -204,6 +204,10 @@ public partial class LauncherRoot
             case OverlayEvent.Hello hello:
                 GD.Print($"Overlay: {hello.Game} connected (pid {hello.ProcessId}, calls {string.Join(",", hello.Calls)})");
                 break;
+            case OverlayEvent.Equipped equipped:
+                // What the player has on in the running game, on every change: Equipment shows it live.
+                _inventory.ShowLive(equipped.Game, equipped.Ids);
+                break;
             case OverlayEvent.LauncherOverlayRequested request:
                 GD.Print($"Overlay: the game asks for the launcher ({request.Width}x{request.Height}, embedded: {Embedded}, in game: {_inGame})");
                 PerfProbe.OverlayOpening(Embedded ? "embedded" : "window over the game");

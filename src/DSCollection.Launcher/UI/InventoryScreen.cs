@@ -1,4 +1,5 @@
 using DSCollection.Core.Model;
+using DSCollection.Core.Saves;
 using DSCollection.Core.Stats;
 using DSCollection.Launcher.Model;
 using DSCollection.Launcher.Model.Inventory;
@@ -25,7 +26,10 @@ namespace DSCollection.Launcher.UI;
 public partial class InventoryScreen : Control
 {
     // Cross Mode: the one character, DS3's. Classic Mode: the game whose own character the switcher shows.
-    Game Home => _mode == PlayMode.Classic ? _classicGame : Game.Ds3;
+    // Over a running game (LiveEquip): that game's own character, as it is equipped right now.
+    Game Home => _live ?? (_mode == PlayMode.Classic ? _classicGame : Game.Ds3);
+    /// <summary>A game's own character is shown, read-only: Classic Mode, or over a running game (<see cref="ShowLive"/>).</summary>
+    bool OwnView => _mode == PlayMode.Classic || _live != null;
 
     // Classic Mode (each game its own characters): a game switcher, the game's own save, nothing editable.
     PlayMode _mode;
@@ -72,6 +76,12 @@ public partial class InventoryScreen : Control
     IReadOnlyList<LoadedCharacter> _characters = [];
     LoadedCharacter? _current;
     LoadoutDraft? _draft;
+    // Over a running game: which game, its character as its save holds it, the equip ids it last sent, and the Cross
+    // Mode character the page showed before (Travel's requests still name it).
+    Game? _live;
+    LoadedCharacter? _liveBase, _beforeLive;
+    IReadOnlyList<uint>? _liveIds;
+    Loadout? _liveGear;
     EquipSlot? _selectedSlot;
     Tab _tab = Tab.Status;
     Sort _sort = Sort.Name;
@@ -105,7 +115,7 @@ public partial class InventoryScreen : Control
     /// The loadout being edited (DS3's one character), shared with the Inventory page's Equip: both change this draft,
     /// and Travel takes it along. Null until a character is read.
     /// </summary>
-    public LoadoutDraft? Draft => _mode == PlayMode.Classic ? null : _draft;
+    public LoadoutDraft? Draft => OwnView ? null : _draft;
 
     /// <summary>Fires when the draft is replaced (another character read) or one of its slots changes.</summary>
     public event Action? DraftChanged;
@@ -134,22 +144,25 @@ public partial class InventoryScreen : Control
 
     void ApplyModeChrome()
     {
-        bool classic = _mode == PlayMode.Classic;
-        ModeStyle.PaintInfo(_modeInfo, _mode, classic
+        bool classic = _mode == PlayMode.Classic, own = OwnView;
+        ModeStyle.PaintInfo(_modeInfo, _mode, _live is Game live
+            ? $"Live from {GameInfo.Of(live).Name}: what your character has on in the game right now. Change it in the game's own menu; it shows here at once and travels with you."
+            : classic
             ? "Each of the three games keeps its own characters. Shown as their saves hold them; nothing here changes them."
             : "One character shared across all three games. Changes here travel with it.");
-        _gameRow.Visible = classic;
+        _gameRow.Visible = classic && _live == null;
         // Its holder too: an empty holder kept 18 px at the top that the note at the foot of the column needs.
-        if (_gameRow.GetParent() is Control holder) holder.Visible = classic;
+        if (_gameRow.GetParent() is Control holder) holder.Visible = classic && _live == null;
         _gameRow.Select(_classicGame);
         _gameRow.SetAccent(ModeStyle.Of(_mode));
-        _otherSave.Visible = !classic;
-        _presentationRow.Visible = !classic;
+        _otherSave.Visible = !own;
+        _presentationRow.Visible = !own;
+        if (_live != null) _characterPicker.Visible = false;
         _characterPicker.TooltipText = classic ? $"{ModeStyle.Short(_classicGame)}'s default character in Classic Mode (every page shows it; also in Settings)" : "Character slot in your DS3 save";
-        _equip.Visible = _unequip.Visible = !classic;
-        if (_loadouts.GetParent() is Control loadouts) loadouts.Visible = !classic;
+        _equip.Visible = _unequip.Visible = !own;
+        if (_loadouts.GetParent() is Control loadouts) loadouts.Visible = !own;
         // Back in Cross Mode the shared character is drawn on the body last chosen below the stage.
-        if (!classic && _presentation.FirstOrDefault(kv => kv.Value.ButtonPressed) is { Value: not null, Key: var shown } && shown != _view.Presentation) SetPresentation(shown);
+        if (!own && _presentation.FirstOrDefault(kv => kv.Value.ButtonPressed) is { Value: not null, Key: var shown } && shown != _view.Presentation) SetPresentation(shown);
         UpdateGameButtons();
     }
 
@@ -434,6 +447,14 @@ public partial class InventoryScreen : Control
 
     void LoadCharacters()
     {
+        // Over a running game the page stays on it: its save is read again, its live gear put back on.
+        if (_live is Game liveGame && _liveIds is { } liveIds)
+        {
+            _liveBase = null;
+            _liveGear = null;
+            ShowLive(liveGame, liveIds);
+            return;
+        }
         if (_mode == PlayMode.Classic)
         {
             LoadClassicCharacters();
@@ -592,9 +613,9 @@ public partial class InventoryScreen : Control
         if (_draft != null && System.Environment.GetEnvironmentVariable("DSC_BARE_HEAD") == "1") _draft.Unequip(new EquipSlot(SlotKind.Head, 0));
         if (_draft != null) _draft.Changed += OnDraftChanged;
         // Saved loadouts belong to the shared character: none in Classic.
-        _loadouts.Bind(_mode == PlayMode.Classic ? null : _draft);
+        _loadouts.Bind(OwnView ? null : _draft);
         // Classic: each game's own character on its own game's body.
-        if (_mode == PlayMode.Classic && c != null) SetPresentation(c.Character.Game);
+        if (OwnView && c != null) SetPresentation(c.Character.Game);
         _selectedSlot = null;
         _highlighted = null;
         if (c == null)
@@ -612,7 +633,7 @@ public partial class InventoryScreen : Control
         }
         BuildEquipment(c);
         // Whose body the character is drawn on means nothing without a character.
-        if (_presentationRow != null) _presentationRow.Visible = c != null && _mode != PlayMode.Classic;
+        if (_presentationRow != null) _presentationRow.Visible = c != null && !OwnView;
         DraftChanged?.Invoke();
         ShowTab(Tab.Status, null);
         RefreshStatus();
@@ -655,7 +676,7 @@ public partial class InventoryScreen : Control
                     tile.MouseEntered += () => HoverSlot(s);
                     tile.GuiInput += e =>
                     {
-                        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && _mode != PlayMode.Classic) _draft?.Unequip(s);
+                        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && !OwnView) _draft?.Unequip(s);
                     };
                     _slotTiles[slot] = tile;
                     tiles.AddChild(tile);
@@ -859,7 +880,7 @@ public partial class InventoryScreen : Control
 
     void EquipItem(InventoryItem item)
     {
-        if (_draft == null || _mode == PlayMode.Classic || _selectedSlot is not EquipSlot slot) return;
+        if (_draft == null || OwnView || _selectedSlot is not EquipSlot slot) return;
         if (!_draft.Equip(slot, item)) return;
         RefreshPreview();
         // Back to the slot, as in the game.
@@ -1078,8 +1099,8 @@ public partial class InventoryScreen : Control
         _statusBody.AddChild(attrs);
 
         // The shared character as the other worlds see it: Cross Mode only (Classic characters are each their own).
-        if (_mode != PlayMode.Classic) _statusBody.AddChild(Ui.Margin(Ui.Label("IN THE OTHER WORLDS", "Caption"), 0, 10, 0, 0));
-        foreach (var g in GameInfo.All.Where(g => g.Game != Home && _mode != PlayMode.Classic))
+        if (!OwnView) _statusBody.AddChild(Ui.Margin(Ui.Label("IN THE OTHER WORLDS", "Caption"), 0, 10, 0, 0));
+        foreach (var g in GameInfo.All.Where(g => g.Game != Home && !OwnView))
         {
             if (!sheet.Games.TryGetValue(g.Game, out var view)) continue;
             var row = Ui.HBox(12);
@@ -1158,10 +1179,17 @@ public partial class InventoryScreen : Control
     {
         // Classic plays the game's own save as it is: no character, no loadout goes along.
         if (_mode == PlayMode.Classic) return new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, null);
-        if (_current != null && game == Home)
-            return new LaunchRequest(game, _current.SavePath, _current.Character.Slot, _draft?.ToLoadout());
-        if (_current != null)
-            return new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, _draft?.ToLoadout());
+        // Over a running game the page shows that game's character, which nobody edits here: the request is the Cross
+        // Mode one, with no loadout (the save writer writes the master's own, read back from the game just played).
+        var current = _live != null ? _beforeLive : _current;
+        // Only a loadout the player changed here goes along. An untouched draft is the save as this page last read it,
+        // which can be older than what was played since (gear changed in DSR, then Travel to DS3 put the old gear back
+        // on: Michael, 2026-11-18).
+        var edited = _live == null && _draft is { Edited: true } d ? d.ToLoadout() : null;
+        if (current != null && game == Game.Ds3)
+            return new LaunchRequest(game, current.SavePath, current.Character.Slot, edited);
+        if (current != null)
+            return new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, edited);
         return new LaunchRequest(game, _settings.For(game).SavePath, _settings.For(game).Slot, null);
     }
 
@@ -1189,12 +1217,87 @@ public partial class InventoryScreen : Control
     }
 
     /// <summary>
+    /// Where a game's own character is for the live view: Collection, the save and slot the launcher last wrote for it
+    /// (its sync record); set by the root. Classic Mode uses <see cref="ClassicSaveOf"/> / <see cref="ClassicSlotOf"/>.
+    /// </summary>
+    public Func<Game, (string Path, int Slot)?> LiveSlotOf { get; set; } = _ => null;
+
+    /// <summary>The game whose live equipment the page shows, or null.</summary>
+    public Game? LiveGame => _live;
+
+    /// <summary>
+    /// What the player has equipped in the running game right now (the overlay's "equip" message, sent on every change).
+    /// The page shows that game's own character, from its save, wearing exactly this, read-only (the game holds the save);
+    /// it stays live until <see cref="EndLive"/>. Michael, 2026-11-18: the overlay must read what is equipped at all times.
+    /// </summary>
+    public void ShowLive(Game game, IReadOnlyList<uint> ids)
+    {
+        if (_name == null) return;
+        if (_live != game || _liveBase == null)
+        {
+            string? path = null;
+            int? slot = null;
+            try
+            {
+                if (_mode == PlayMode.Classic) { path = ClassicSaveOf(game); slot = ClassicSlotOf(game); }
+                else if (LiveSlotOf(game) is { } where) { path = where.Path; slot = where.Slot; }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { GD.Print($"Equipment: live: {ex.Message}"); }
+            if (path == null || !File.Exists(path)) { GD.Print($"Equipment: live {game}: no save known for it; the page stays as it was"); return; }
+            var read = _loader.Load(game, path);
+            var c = slot is int s ? read.Characters.FirstOrDefault(x => x.Character.Slot == s) : read.Characters.FirstOrDefault();
+            if (c == null) { GD.Print($"Equipment: live {game}: slot {slot} not in {path}; the page stays as it was"); return; }
+            if (_live == null) _beforeLive = _current;
+            _liveBase = c;
+            _liveGear = null;
+        }
+        var gear = LiveEquipment.ToLoadout(game, ids, _liveBase.Character.Equipped?.Spells);
+        if (gear == null) return;
+        _liveIds = ids;
+        if (_live == game && LiveEquipment.SameGear(gear, _liveGear)) return;
+        bool entering = _live != game;
+        _live = game;
+        _liveGear = gear;
+        GD.Print($"Equipment: live {game}: R {string.Join(",", gear.RightHand)} L {string.Join(",", gear.LeftHand)} head {gear.Head} chest {gear.Chest} hands {gear.Hands} legs {gear.Legs} rings {string.Join(",", gear.Rings)}");
+        if (entering) ApplyModeChrome();
+        // The same tab and selection stay when only a piece changed.
+        var tab = _tab;
+        ShowCharacter(_liveBase with { Character = _liveBase.Character with { Equipped = gear } });
+        if (_live != null) _characterPicker.Visible = false;
+        if (!entering && tab != Tab.Status) ShowTab(tab, null);
+        SetStatus($"Live from {GameInfo.Of(game).Name}");
+    }
+
+    /// <summary>The game is gone (its save read back): the page shows the shared character again, read afresh.</summary>
+    public void EndLive()
+    {
+        if (_live == null) return;
+        _live = null;
+        _liveBase = _beforeLive = null;
+        _liveIds = null;
+        _liveGear = null;
+        ApplyModeChrome();
+        LoadCharacters();
+    }
+
+    /// <summary>
+    /// A game session ended and its save was read back. Over no game any more: the live view ends. Either way an
+    /// untouched draft is read again, so the page (and what Travel takes along) is never older than the saves.
+    /// </summary>
+    public void SessionEnded(bool gameStillRunning)
+    {
+        if (_name == null || gameStillRunning) return;
+        if (_live != null) { EndLive(); return; }
+        if (_draft is not { Edited: true }) LoadCharacters();
+    }
+
+    /// <summary>
     /// Over a running game the figure stands on that game's body (Dark Souls II's over DS2), as the player sees it there;
     /// the save read stays the same, and LT / RT still switch the body. Classic Mode shows each game's own character.
     /// </summary>
     public void ShowBodyOf(Game game)
     {
-        if (_mode == PlayMode.Classic || !_presentation.TryGetValue(game, out var button) || _view.Presentation == game) return;
+        if (OwnView || !_presentation.TryGetValue(game, out var button) || _view.Presentation == game) return;
         foreach (var (g, b) in _presentation) b.SetPressedNoSignal(g == game);
         SetPresentation(game);
     }
