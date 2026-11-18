@@ -205,11 +205,15 @@ public static class CharacterAssets
             if (body == Game.Ds2 && (draft.Game == Game.Ds2 || ds3HasDs2) && _ds2.Value is { } ds2Own)
             {
                 int? Ds2Id(SlotKind kind) => draft.Game == Game.Ds3 ? FromDs3(kind) : draft[new EquipSlot(kind, 0)]?.Id;
-                // A ported armour item's own ArmorParam model (GearPort's log: the bare body for a piece with no DS3 mesh), else
-                // the model number DS2's own ids carry.
-                int? Part(SlotKind kind, bool armor) => Ds2Id(kind) is int id ? (armor && ds2Own.Map.PortedItemModel(id) is int pm ? pm : Ds2Part(id, armor)) : null;
+                // The item's own model as the live pack's params give it (a DS1 port's number is not its id's: Dragon Greatsword
+                // 7354000 is wp_6354), else a ported armour item's own ArmorParam model (GearPort's log: the bare body for a piece
+                // with no DS3 mesh), else the model number DS2's own ids carry.
+                var models = await Task.Run(() => CodexModelAssets.Ds2Items.Value).ConfigureAwait(false);
+                int? Part(SlotKind kind, bool armor) => Ds2Id(kind) is not int id ? null
+                    : models.Of(id) is { } m && m.IsHeld != armor ? m.Model
+                    : armor && ds2Own.Map.PortedItemModel(id) is int pm ? pm : Ds2Part(id, armor);
                 // A part number alone does not say weapon or shield (DS2 reuses numbers across the two folders).
-                bool Shield(SlotKind kind) => Ds2Id(kind) is int id && Ds2CharacterAssembler.IsShieldItem(id);
+                bool Shield(SlotKind kind) => Ds2Id(kind) is int id && (Ds2CharacterAssembler.IsShieldItem(id) || models.Of(id)?.Slot == Core.Games.Ds2.Ds2ItemModel.Shield);
                 var own = (Head: Part(SlotKind.Head, true), Chest: Part(SlotKind.Chest, true), Hands: Part(SlotKind.Hands, true), Legs: Part(SlotKind.Legs, true),
                     Right: Part(SlotKind.RightHand, false), Left: Part(SlotKind.LeftHand, false));
                 var mine = await Task.Run(() => ds2Own.Assemble(own.Head, own.Chest, own.Hands, own.Legs, own.Right, own.Left, bodyPose, look,

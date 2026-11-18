@@ -14,6 +14,14 @@ public sealed class Ds2ParamTables
 {
     public required IReadOnlyDictionary<int, float> Durability { get; init; }
 
+    /// <summary>
+    /// Each weapon's and armour piece's own part model number by ItemParam id: WeaponParam.weaponModelId (wp_/sd_XXXX_m),
+    /// ArmorParam.modelId (hd_/bd_/am_/lg_XXXX_m), shields told by weaponCategory 3 (their numbers are shared with weapons), with the armour slot from the ArmorParam row's last digit. The regulation's
+    /// own rows, so the Collection's ports (DS1 gear: Eastern Leggings 24028103 is lg_4028, Dragon Greatsword 7354000 is
+    /// wp_6354; DS3 gear: Storyteller's Staff 9145000 is wp_7945) carry the models the game loads.
+    /// </summary>
+    public IReadOnlyDictionary<int, Ds2ItemModel> Models { get; init; } = new Dictionary<int, Ds2ItemModel>();
+
     /// <summary>The regulations tried by <see cref="Default"/>, in order.</summary>
     public static readonly string[] DefaultRegulations =
     [
@@ -65,8 +73,18 @@ public sealed class Ds2ParamTables
                 foreach (var (field, rows) in links)
                     if ((int)Num(item, field) is int link and >= 0 && rows.TryGetValue(link, out var target) && Num(target, "durability") is var d and > 0 and < 10000)
                     { dur[id] = (float)d; break; }
+            var models = new Dictionary<int, Ds2ItemModel>();
+            var weapons = links[0].Item2;
+            var armor = links[1].Item2;
+            foreach (var (id, item) in items)
+            {
+                if ((int)Num(item, "weaponParamId") is int w and >= 0 && weapons.TryGetValue(w, out var weapon) && (int)Num(weapon, "weaponModelId") is var wm and > 0)
+                    models[id] = new Ds2ItemModel(wm, (int)Num(weapon, "weaponCategory") == 3 ? Ds2ItemModel.Shield : Ds2ItemModel.Held);
+                else if ((int)Num(item, "armorParamId") is int a and >= 0 && armor.TryGetValue(a, out var piece) && (int)Num(piece, "modelId") is var am and > 0)
+                    models[id] = new Ds2ItemModel(am, Ds2ItemModel.SlotOfArmorRow(a));
+            }
             if (dur.Count == 0) { why = $"no durability read: {items.Count} ItemParam rows, {string.Join(", ", links.Select(l => $"{l.Item1} {l.Item2.Count}"))}; {string.Join("; ", miss)}"; return null; }
-            return new Ds2ParamTables { Durability = dur };
+            return new Ds2ParamTables { Durability = dur, Models = models };
         }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException or EndOfStreamException or FormatException or OverflowException or InvalidCastException or NotSupportedException or ArgumentException or KeyNotFoundException)
         { why = $"{ex.GetType().Name}: {ex.Message}"; return null; }
@@ -112,4 +130,20 @@ public sealed class Ds2ParamTables
             }
         return null;
     }
+}
+
+/// <summary>
+/// A DS2 item's own part: its model number and armour slot ("head", "chest", "hands", "legs"), <see cref="Held"/> for weapons
+/// (and shields where the source does not tell them apart), <see cref="Shield"/> for shields.
+/// </summary>
+public readonly record struct Ds2ItemModel(int Model, string Slot)
+{
+    public const string Held = "-";
+    public const string Shield = "shield";
+
+    /// <summary>A weapon or shield (parts\weapon, parts\shield), not armour.</summary>
+    public bool IsHeld => Slot is Held or Shield;
+
+    /// <summary>An ArmorParam row's slot by its last digit (0 head, 1 chest, 2 hands, else legs), as data/codex/ds2-item-models.tsv has it.</summary>
+    public static string SlotOfArmorRow(int row) => (row % 10) switch { 0 => "head", 1 => "chest", 2 => "hands", _ => "legs" };
 }

@@ -240,23 +240,32 @@ public static class CodexModelAssets
 
     /// <summary>
     /// A DS1 or DS2 item's own part, as its own game draws it: DSR's EquipParam model, DS2's part model number
-    /// (data/codex/ds2-item-models.tsv). Null for DS3 items and when the game's files lack it.
+    /// (<see cref="Ds2Items"/>: the live pack's params, then data/codex/ds2-item-models.tsv). Null for DS3 items and when the game's files lack it.
     /// </summary>
     static async Task<PartModel?> OwnItemAsync(Game game, ItemCategory category, int id)
     {
         if (game == Game.Dsr) return await CharacterAssets.DsrItemPartAsync(category, id).ConfigureAwait(false);
-        if (game != Game.Ds2 || !Ds2Items.Value.TryGetValue(id, out var m) || m.Model <= 0) return null;
-        if (m.Slot == "-")
+        if (game != Game.Ds2) return null;
+        if (await Task.Run(() => Ds2Items.Value.Of(id)).ConfigureAwait(false) is not { } m) return null;
+        // A shield's number may also be a weapon's (Loyce Shield's 1290 is a sword's wp_1290): a shield looks in parts\shield first.
+        if (m.IsHeld && (m.Slot == Core.Games.Ds2.Ds2ItemModel.Shield || Ds2CharacterAssembler.IsShieldItem(id)))
+            return await CharacterAssets.Ds2PartAsync("shield", $"sd_{m.Model:D4}_m").ConfigureAwait(false)
+                   ?? await CharacterAssets.Ds2PartAsync("weapon", $"wp_{m.Model:D4}_m").ConfigureAwait(false);
+        if (m.IsHeld)
             return await CharacterAssets.Ds2PartAsync("weapon", $"wp_{m.Model:D4}_m").ConfigureAwait(false)
                    ?? await CharacterAssets.Ds2PartAsync("shield", $"sd_{m.Model:D4}_m").ConfigureAwait(false);
         var (folder, prefix) = m.Slot switch { "head" => ("head", "hd"), "chest" => ("body", "bd"), "hands" => ("arm", "am"), _ => ("leg", "lg") };
         return await CharacterAssets.Ds2PartAsync(folder, $"{prefix}_{m.Model:D4}_m").ConfigureAwait(false);
     }
 
-    /// <summary>data/codex/ds2-item-models.tsv: DS2 item id to its part model number and armor slot ("-" for weapons).</summary>
-    static readonly Lazy<Dictionary<int, (int Model, string Slot)>> Ds2Items = new(() =>
-        Rows(Path.Combine("data", "codex", "ds2-item-models.tsv"), "category").Where(f => f.Length >= 4 && int.TryParse(f[1], out _) && int.TryParse(f[2], out _))
-            .GroupBy(f => int.Parse(f[1])).ToDictionary(g => g.Key, g => (int.Parse(g.First()[2]), g.First()[3])));
+    /// <summary>
+    /// DS2 item id to its part model number and armor slot ("-" for weapons, "shield" for shields): the regulations the Inventory reads (the
+    /// Collection's live DS2 pack first, so its DS1 and DS3 gear ports draw their own models), then
+    /// data/codex/ds2-item-models.tsv (vanilla DS2). Read once, off the main thread.
+    /// </summary>
+    internal static readonly Lazy<Ds2ItemModels> Ds2Items = new(() => Ds2ItemModels.Read(LauncherSettings.Load().ResolveDs2ItemSources().Regulations,
+            DataFiles.FindUp(Path.Combine("data", "ref", "paramdefs", "DS2S")), DataFiles.FindUp(Path.Combine("data", "codex", "ds2-item-models.tsv"))),
+        LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>data/codex/ds2-npc-gear.tsv: an NpcPlayerStatusParam row's gear as part model numbers.</summary>
     static readonly Lazy<Dictionary<int, HumanFigure>> Ds2Npcs = new(() =>
@@ -379,11 +388,12 @@ public static class CodexModelAssets
     /// </summary>
     public static async Task<AssembledCharacter?> ArmorSetAsync(CodexModelSource.ArmorSet set)
     {
+        var ds2 = set.Game == Game.Ds2 ? await Task.Run(() => Ds2Items.Value).ConfigureAwait(false) : null;
         int? Piece(int slot)
         {
             var e = set.Pieces.FirstOrDefault(p => ArmorSlot(set.Game, p.Id) == slot);
             if (e == null) return null;
-            return set.Game == Game.Ds2 ? (Ds2Items.Value.TryGetValue(e.Id, out var m) && m.Model > 0 ? m.Model : null) : e.Id;
+            return ds2 != null ? ds2.Of(e.Id)?.Model : e.Id;
         }
         var figure = new HumanFigure(set.Name, Piece(0), Piece(1), Piece(2), Piece(3), null, null);
         if (set.Game == Game.Ds2) return await CharacterAssets.AssembleFiguresAsync(Game.Ds2, [figure]).ConfigureAwait(false);
