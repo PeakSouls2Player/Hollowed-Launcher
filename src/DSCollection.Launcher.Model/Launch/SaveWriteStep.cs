@@ -1355,9 +1355,15 @@ public static class LoadoutMapper
             var rec = held.FirstOrDefault(i => i.Id == v && SameKind(kind, i.Category) && !takenRec.Contains(i));
             if (rec == null) { notes.Add($"loadout {name}: id {v} is not in the slot's inventory; left empty"); return null; }
             takenRec.Add(rec);
+            // Never an entry in the shared Bottomless Box (SharedBox): one put there is not worn anywhere.
             var w = link.WrittenItems.FirstOrDefault(x => !usedW.Contains(x) && x.Category == rec.Category && x.Id == rec.Id && x.Upgrade == rec.Upgrade &&
-                string.Equals(x.Infusion, rec.Infusion, StringComparison.OrdinalIgnoreCase) && ch.Item(x.Uid) != null)
-                ?? link.WrittenItems.FirstOrDefault(x => !usedW.Contains(x) && x.Category == rec.Category && x.Id == rec.Id && ch.Item(x.Uid) != null);
+                string.Equals(x.Infusion, rec.Infusion, StringComparison.OrdinalIgnoreCase) && ch.Item(x.Uid) is { InBox: false })
+                ?? link.WrittenItems.FirstOrDefault(x => !usedW.Contains(x) && x.Category == rec.Category && x.Id == rec.Id && ch.Item(x.Uid) is { InBox: false });
+            if (w == null && link.WrittenItems.Any(x => x.Category == rec.Category && x.Id == rec.Id && ch.Item(x.Uid) is { InBox: true }))
+            {
+                notes.Add($"loadout {name}: id {v} is in the Bottomless Box; left empty");
+                return null;
+            }
             if (w == null) return null;   // game-bound or unknown: the plan equips it from the edited loadout
             usedW.Add(w);
             return w.Uid;

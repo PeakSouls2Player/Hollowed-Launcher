@@ -1,3 +1,4 @@
+using DSCollection.Launcher.Model.Inventory;
 using System.Diagnostics;
 using DSCollection.Core.Common;
 using DSCollection.Core.Launch;
@@ -311,6 +312,7 @@ public partial class LauncherRoot : Control
         // Character > Inventory: everything carried in all three worlds; Equip changes the Equipment tab's loadout.
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);
         carried.Loadout = _inventory;
+        carried.Box = new SharedBoxService(_characters);
         carried.SetMode(_settings.PlayMode);
         _carried = carried;
         carried.WikiRequested += (meta, game) => { GoToPage("Codex"); _codex.FollowLink(meta, game); };

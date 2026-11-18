@@ -202,6 +202,7 @@ public sealed class Migrator
         var slotOwnItems = new List<NativeItem>();
         SoulConversion? conversion = null;
         long soulsAdded = 0;
+        int inBox = 0;
 
         if (existingTarget != null)
         {
@@ -292,6 +293,8 @@ public sealed class Migrator
             var pool = new List<(LauncherItem E, CatalogItem Item)>();
             foreach (var e in ch.Inventory)
             {
+                // The shared Bottomless Box: carried by the master, never in the held inventory (SharedBox).
+                if (e.InBox) { inBox++; continue; }
                 var item = _catalog[e.Key];
                 if (item == null) { vaulted.Add(new VaultEntry { Uid = e.Uid, Key = e.Key, Reason = "catalog key not found (catalog changed?)" }); lossy.Add(new("vault", e.Key, "not in the item catalog; kept on the master")); continue; }
                 if (item.Standard is { Rule: StandardRule.Value } && e.Native.Game != target && !StandardTargets(item, target, options).Any())
@@ -416,6 +419,8 @@ public sealed class Migrator
 
             // 2b. Room: DSR's inventory array has a fixed number of records. A character that does not fit keeps its most
             //     needed items in the slot and the rest in the DSR vault (Held), as for items with no DSR version.
+            if (inBox > 0) notes.Add($"{inBox} item(s) in the shared Bottomless Box are not written to the held inventory ({SharedBox.Where(target)})");
+
             if (target == Game.Dsr && items.Count > DsrRecordBudget)
                 TrimToRecordBudget(ch, target, items, written, writtenItems, keptIndexOfInventory, conversion, vaulted, lossy);
 
@@ -910,7 +915,7 @@ public sealed class Migrator
                 var e = ch.Item(u);
                 var item = e == null ? null : _catalog[e.Key];
                 if (e == null || item == null) { lossy.Add(new("equipment", null, $"{name}: item {u} is missing")); }
-                else if (!written.TryGetValue(u, out int idx)) lossy.Add(new("equipment", e.Key, $"{name}: {item.Name} is in the {target} vault; slot left empty"));
+                else if (!written.TryGetValue(u, out int idx)) lossy.Add(new("equipment", e.Key, e.InBox ? $"{name}: {item.Name} is in the Bottomless Box; slot left empty" : $"{name}: {item.Name} is in the {target} vault; slot left empty"));
                 else if (!fits(item) || (name.StartsWith("Ring", StringComparison.Ordinal) && items[idx].Category != ItemCategory.Ring && e.Native.Game != target))
                     lossy.Add(new("equipment", e.Key, $"{name}: {item.Name} does not fit this slot in {target}; slot left empty"));
                 else if (!used.Add(idx)) lossy.Add(new("equipment", e.Key, $"{name}: {item.Name} is already equipped in another slot"));
@@ -1046,10 +1051,25 @@ public sealed class Migrator
             var uidOf = AbsorbInventory(ch, game, afterPlay, link, notes, snapshot: link.WrittenItems);
             soulsLent = link.Conversion?.SoulsAdded ?? 0;
             var loadout = LoadoutFrom(game, afterPlay, uidOf, link, ch, keepOtherGames: true);
-            // Equipment changed in game is a change of the master: the revision moves, so the other games' slots are stale
-            // and get written over with it, not read back. 2026-11-08: Michael put the Knight Helm and Armor on in DS2 (no
-            // souls or items changed); the revision stayed 1, DSR's slot still looked current, and its read-back before the
-            // DSR launch put DSR's old bare-headed loadout back over the new one before writing it.
+            // A boxed item the slot has equipped. Put in the box from the launcher or the overlay after this slot was last
+            // written or read: that move is newer than the slot's loadout, so the item stays in the box and the slot is left
+            // empty. Otherwise the game's choice wins and it comes back out (an equipped item is never in the box).
+            foreach (int u in loadout.AllUids().ToList())
+                if (ch.Item(u) is { InBox: true } boxed)
+                {
+                    string name = _catalog[boxed.Key]?.Name ?? boxed.Key;
+                    if (boxed.BoxedUtc is { } at && (link.LastSyncUtc == null || at > link.LastSyncUtc))
+                    {
+                        loadout.Remove(u);
+                        notes.Add($"{name} was put in the Bottomless Box after {game} was last synced: it stays there, unequipped");
+                    }
+                    else
+                    {
+                        boxed.InBox = false;
+                        boxed.BoxedUtc = null;
+                        notes.Add($"{name} is equipped in {game}: taken back out of the Bottomless Box");
+                    }
+                }
             if (!loadout.SameAs(ch.Loadout)) { changed = true; notes.Add($"equipment changed in {game}"); }
             ch.Loadout = loadout;
             var afterSig = string.Join("|", ch.Inventory.Select(i => $"{i.Uid}:{i.Key}:{i.Quantity}:{i.Native.Game}:{i.Native.Id}:{i.Native.Level}:{i.Native.Infusion}"));
@@ -1250,7 +1270,7 @@ public sealed class Migrator
             {
                 int units = UnitsOf(item, game, it.Id);
                 // One stack per key and native item: an entry of the same item from this game's same row takes it.
-                var stack = ch.Inventory.FirstOrDefault(x => x.Key == item.Key && x.Native.Game == game && x.Native.Id == it.Id);
+                var stack = ch.Inventory.FirstOrDefault(x => !x.InBox && x.Key == item.Key && x.Native.Game == game && x.Native.Id == it.Id);
                 if (stack != null)
                 {
                     stack.Quantity += it.Quantity * units;
@@ -1296,7 +1316,7 @@ public sealed class Migrator
     /// <summary>Adds <paramref name="units"/> to the master's stack of (key, game, id), creating it when needed.</summary>
     static LauncherItem AddStack(LauncherCharacter ch, Game game, CatalogItem item, int id, int units)
     {
-        var e = ch.Inventory.FirstOrDefault(x => x.Key == item.Key && x.Native.Game == game && x.Native.Id == id);
+        var e = ch.Inventory.FirstOrDefault(x => !x.InBox && x.Key == item.Key && x.Native.Game == game && x.Native.Id == id);
         if (e != null) { e.Quantity += units; return e; }
         e = new LauncherItem { Uid = ch.NextUid++, Key = item.Key, Quantity = units, Native = new NativeState { Game = game, Id = id } };
         ch.Inventory.Add(e);

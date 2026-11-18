@@ -1,0 +1,107 @@
+using DSCollection.Core.Migration;
+using DSCollection.Core.Model;
+using DSCollection.Launcher.Model.Launch;
+
+namespace DSCollection.Launcher.Model.Inventory;
+
+/// <summary>One entry of the shared Bottomless Box as the page shows it.</summary>
+/// <param name="Uid">The master entry.</param>
+/// <param name="Key">Catalog key.</param>
+/// <param name="Name">Display name (the catalog's), or the key.</param>
+/// <param name="Item">The item in its native game's terms, for icons and details (<see cref="Native"/>).</param>
+/// <param name="Native">The game the item is native to (where it was last read or changed).</param>
+/// <param name="Quantity">Copies, or the stack's size in standard units.</param>
+/// <param name="Stackable">Whether part of it can be moved.</param>
+/// <param name="InSlot">Games whose save still holds it in the bag (put in the box since that game was last written).</param>
+public sealed record BoxEntry(int Uid, string Key, string Name, InventoryItem Item, Game Native, int Quantity, bool Stackable, IReadOnlyList<Game> InSlot);
+
+/// <summary>What the Bottomless Box page shows: the box, or why there is none, and why moves are held back now.</summary>
+public sealed record BoxState(IReadOnlyList<BoxEntry> Items, LauncherCharacter? Master, string? Missing, string? Blocked);
+
+/// <summary>
+/// Character &gt; Inventory &gt; Bottomless Box: the shared box of the one character (Core <see cref="SharedBox"/>). Moves
+/// change only character.json, under the store's lock; every game gets them on its next launch (the launch reads the
+/// played slot back first, then writes the slot without the boxed items). Allowed while a game runs (the overlay): a move
+/// made then is newer than that slot's loadout, so the read-back after the session keeps it. Held back only while a cut
+/// short save write is waiting to be finished, since finishing or undoing it replaces character.json.
+/// </summary>
+public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog = null)
+{
+    ItemCatalog? Catalog => catalog ?? ItemCatalog.Default;
+
+    public BoxState Load()
+    {
+        LauncherCharacter? master;
+        try { master = store.Load(); }
+        catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
+        { return new([], null, $"The character file cannot be read ({ex.Message}). Restore it on the Saves page.", null); }
+        if (master == null) return new([], null, "No shared character yet. Create your character on Home; then the box is theirs, in every world.", null);
+        return new(Entries(master), master, null, Blocked());
+    }
+
+    /// <summary>The box's entries, oldest first.</summary>
+    public IReadOnlyList<BoxEntry> Entries(LauncherCharacter master)
+    {
+        var cat = Catalog;
+        var list = new List<BoxEntry>();
+        foreach (var e in SharedBox.Contents(master))
+        {
+            var item = cat?[e.Key];
+            var n = e.Native;
+            var category = item?.ModelCategory ?? ItemCategory.Other;
+            // Standard items (goods, rings, ammo) read their category from the native row.
+            if (item?.Standard?.Native(n.Game, n.Id) is { } sn) category = sn.ReaderCategory;
+            var inSlot = master.Links.Where(l => l.Value.WrittenItems.Any(w => w.Uid == e.Uid && w.Quantity > 0)).Select(l => l.Key).ToList();
+            list.Add(new BoxEntry(e.Uid, e.Key, item?.Name ?? e.Key,
+                new InventoryItem(category, n.Id, e.Quantity, n.Level, n.Infusion, item?.Name),
+                n.Game, e.Quantity, item?.Stackable ?? e.Quantity > 1, inSlot));
+        }
+        return list;
+    }
+
+    string? Blocked()
+    {
+        foreach (var g in ItemCatalog.AllGames)
+            if (File.Exists(PendingSaveWrite.PathFor(store.Directory, g)))
+                return $"An earlier {GameInfo.Of(g).Name} save write was cut short. Travel there once so the launcher can finish it, then use the box.";
+        return null;
+    }
+
+    /// <summary>The master entry a record of <paramref name="game"/>'s save stands for (null: not the shared character's, or
+    /// a world-bound item). <paramref name="taken"/>: one set per listing, so two identical copies map to two entries.</summary>
+    public static int? UidOf(LauncherCharacter master, Game game, InventoryItem record, ISet<int>? taken = null) =>
+        SharedBox.UidOf(master, game, record, taken);
+
+    /// <summary>Puts <paramref name="units"/> of entry <paramref name="uid"/> (all when null) in the box.</summary>
+    public (bool Ok, string Message) Deposit(int uid, int? units = null) => Apply(ch => SharedBox.Deposit(ch, uid, units), true);
+
+    /// <summary>Puts <paramref name="count"/> of a record of <paramref name="game"/>'s save (all when null) in the box.</summary>
+    public (bool Ok, string Message) DepositRecord(Game game, InventoryItem record, int? count = null) =>
+        Apply(ch => SharedBox.DepositRecord(ch, game, record, count), true);
+
+    /// <summary>Takes <paramref name="units"/> of boxed entry <paramref name="uid"/> (all when null) out of the box.</summary>
+    public (bool Ok, string Message) Withdraw(int uid, int? units = null) => Apply(ch => SharedBox.Withdraw(ch, uid, units), false);
+
+    (bool Ok, string Message) Apply(Func<LauncherCharacter, BoxMove> move, bool toBox)
+    {
+        try
+        {
+            using var held = store.Exclusive();
+            var master = store.Load();
+            if (master == null) return (false, "The shared character is gone. Nothing was changed.");
+            if (Blocked() is { } why) return (false, why);
+            var r = move(master);
+            if (!r.Ok) return (false, $"Not moved: {r.Message}.");
+            store.Save(master);
+            string name = master.Item(r.Uid!.Value) is { } e ? Catalog?[e.Key]?.Name ?? e.Key : "The item";
+            int qty = master.Item(r.Uid.Value)?.Quantity ?? 1;
+            string what = qty > 1 ? $"{name} x{qty}" : name;
+            return (true, toBox
+                ? $"{what} went into the Bottomless Box. It leaves your bag in every world the next time you travel."
+                : $"{what} came out of the Bottomless Box. It is in your bag in every world from the next time you travel.");
+        }
+        catch (TimeoutException ex) { return (false, ex.Message); }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        { return (false, $"The box could not be saved ({ex.Message}). Nothing was changed."); }
+    }
+}

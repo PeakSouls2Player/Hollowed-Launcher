@@ -195,6 +195,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _who = Ui.Label("", "ItalicLabel");
         _who.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         col.AddChild(_who);
+        col.AddChild(Ui.Margin(BuildBoxSwitch(), 0, 8, 0, 0));
         col.AddChild(Ui.Margin(Ui.Rule(230), 0, 6, 0, 8));
         _rail = Ui.VBox(2);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
@@ -319,7 +320,11 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _byGame.Clear();
         foreach (var g in Worlds)
             _byGame[g] = OwnedItems.From(g, _roster.Of(g)?.Character, _roster.ProblemOf(g), _catalog, _rules);
+        _rawByGame.Clear();
+        foreach (var (g, inv) in _byGame) _rawByGame[g] = inv;
+        ApplyBoxToBag();
         ApplyDraft();
+        ReloadBox();
         var home = _roster.Home?.Character;
         if (Classic)
             _who.Text = string.Join("\n", Worlds.Reverse().Select(g => $"{ModeStyle.Short(g)}: " +
@@ -330,7 +335,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         RefreshGrid();
     }
 
-    IEnumerable<OwnedItem> InWorld() =>
+    IEnumerable<OwnedItem> InWorld() => _boxView ? BoxInWorld() :
         _byGame.Values.SelectMany(g => g.Items).Where(i => _world == null || i.HeldIn == _world);
 
     void RefreshGrid()
@@ -397,6 +402,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
     string EmptyText()
     {
+        if (_boxView) return BoxEmptyText();
         if (_world is Game g && _byGame.GetValueOrDefault(g)?.Unavailable is { } why) return $"No items: {why}.";
         string where = _world is Game w ? $" in {WorldStyle.For(w).Realm}" : "";
         string what = _category is OwnedCategory c ? OwnedItems.Label(c).ToLowerInvariant() : "items";
@@ -414,6 +420,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         if (InventoryData.Status is { } status) lines.Add(status);
         _note.Text = string.Join("   ·   ", lines);
         _note.Visible = lines.Count > 0;
+        UpdateBoxNote();
     }
 
     ItemTile MakeTile(OwnedItem item, ButtonGroup group, int version)
@@ -529,6 +536,12 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     {
         ClosePicker(refocus: false);
         _actions.QueueFreeChildren();
+        if (!_boxView) ShowEquipActions(item);
+        AddBoxActions(item);
+    }
+
+    void ShowEquipActions(OwnedItem? item)
+    {
         // Classic: each game's own character, shown as its save holds it; nothing is equipped from here.
         if (item == null || !CanBeEquipped(item) || Classic) return;
         if (EquipTarget(item) is not ({ } target, { } copy))
@@ -793,7 +806,11 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             hints.Add(PadButton.DPad, "Slot").Add(PadButton.A, "Equip").Add(PadButton.B, "Cancel");
             return;
         }
-        if (focus is ItemTile && _grid.IsAncestorOf(focus) && _selected is { } s && EquipTarget(s) != null) hints.Add(PadButton.Y, "Equip");
+        if (focus is ItemTile && _grid.IsAncestorOf(focus) && _selected is { } s)
+        {
+            if (!_boxView && EquipTarget(s) != null) hints.Add(PadButton.Y, "Equip");
+            else if (_boxMove != null) hints.Add(PadButton.Y, _boxView ? "Take out" : "Put in box");
+        }
         hints.Add(PadButton.X, "Category");
     }
 
@@ -807,9 +824,14 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();
             return true;
         }
-        if (button == PadButton.Y && _selected is { } s && EquipTarget(s) != null)
+        if (button == PadButton.Y && _selected is { } s && !_boxView && EquipTarget(s) != null)
         {
             OpenPicker();
+            return true;
+        }
+        if (button == PadButton.Y && _boxMove is { } move)
+        {
+            move.GrabFocus();
             return true;
         }
         return false;

@@ -109,6 +109,8 @@ public sealed class LauncherCharacter
         }
         foreach (var u in Loadout.AllUids())
             if (!uids.Contains(u)) throw new InvalidDataException($"loadout refers to missing item {u}");
+        foreach (var u in Loadout.AllUids())
+            if (Item(u)!.InBox) throw new InvalidDataException($"loadout equips item {u}, which is in the Bottomless Box");
     }
 }
 
@@ -126,6 +128,13 @@ public sealed class LauncherItem
     /// <summary>The item as the game it was last read from (or changed in) stores it. Written back to that game exactly;
     /// other games get a mapped level and infusion (UpgradeRules), so a round trip never drifts.</summary>
     public NativeState Native { get; set; } = new();
+    /// <summary>In the shared Bottomless Box (<see cref="SharedBox"/>): carried by the master in every game, but not in the
+    /// held inventory of any. A game with a located storage box (<see cref="SharedBox.NativeBox"/>) gets it in its own box;
+    /// the others leave it out of the slot. Never equipped. Absent (false) in files written before 2026-11-18.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool InBox { get; set; }
+    /// <summary>When it was put in the box (null when not in it). A move newer than a slot's last sync beats that slot's loadout.</summary>
+    public DateTimeOffset? BoxedUtc { get; set; }
 }
 
 /// <summary>An item in one game's own terms (reader convention: <see cref="InventoryItem"/>).</summary>
