@@ -11,7 +11,7 @@ namespace BonfireCollection.Commands;
 /// normal, two tangents, colour 1, UV pair; dynamic adds bone indices/weights). Model ids: DS3 leaves 4000-5999 free; DS2
 /// weapons take 4000 + index, shields 5600 + index, in DS2 id order (Rules\ds2-weapon-models.tsv records the map for
 /// the params step). FLVER rules: DS3 weapon material P_WP[ARSN].mtd (albedo, reflectance, shininess, normal, damaged
-/// normal, blood mask); DS2 albedo relabelled sRGB, DXT5nm normals to BC7, DS2's tinted specular replaced by a neutral
+/// normal, blood mask), its alpha-tested P_WP[ARSN]_e.mtd for DS2's _Alp materials (<see cref="Ds3Mtd"/>); DS2 albedo relabelled sRGB, DXT5nm normals to BC7, DS2's tinted specular replaced by a neutral
 /// reflectance (as for maps and characters); nodes and dummies kept (DS3 reads blade points and grip from dummies);
 /// meshes keep DS2's skinning resolved to node indices; strips to lists.
 /// </summary>
@@ -54,6 +54,17 @@ public static class Ds2Weapons
         Console.WriteLine($"DS2 weapons/shields: {ok} converted, {failed} failed ({wi} weapons -> 4000.., {si} shields -> 5600..) -> {outDir}");
         return failed > 0 ? 2 : 0;
     }
+
+    /// <summary>The DS3 weapon MTD for a DS2 material: P_WP[ARSN].mtd, or for DS2's alpha-tested shaders (W[Ibl][DSB]_Alp_1bit,
+    /// _Alp, W[c1060_gold]_Alp_1bit ...) its alpha-tested edge variant P_WP[ARSN]_e.mtd (same shader and texture slots,
+    /// g_AlphaRef 128). 2026-11-17 (everyitem fx1, Chime of Want 42000000 "no chime in the hand"): every DS2 material had
+    /// become plain P_WP[ARSN] (g_AlphaRef 0), so DS2's 1-bit cut-outs were drawn opaque with the DXT1 punch-through texels'
+    /// colour, black: the Chime of Want's openwork cage over its bell (mesh 1, a quarter of its triangles cut out) drew as a
+    /// solid black shell at the fist, and the cut-out cards of Disc Chime, Archdrake Chime, Priest's Chime ... as black
+    /// patches. DS1 ports (GearPort) map DS1's _Alp/_Edge the same way.</summary>
+    public static string Ds3Mtd(string ds2Mtd) =>
+        Path.GetFileNameWithoutExtension((ds2Mtd ?? "").Replace('\\', '/')).Contains("_Alp", StringComparison.OrdinalIgnoreCase)
+            ? @"N:\FDP\data\Material\mtd\parts\P_WP[ARSN]_e.mtd" : @"N:\FDP\data\Material\mtd\parts\P_WP[ARSN].mtd";
 
     static void Convert(string path, int ds3Id, FLVER2 donor, BND4 donorBnd, string outDir)
     {
@@ -107,7 +118,7 @@ public static class Ds2Weapons
                 return sn != "" && tex.ContainsKey(sn) ? sn : "";
             }
             string diffuse = T("g_DiffuseTexture", false), bump = T("g_BumpmapTexture", true);
-            var nm = new FLVER2.Material { Name = m.Name, MTD = @"N:\FDP\data\Material\mtd\parts\P_WP[ARSN].mtd", GXIndex = 0, Textures = new() };
+            var nm = new FLVER2.Material { Name = m.Name, MTD = Ds3Mtd(m.MTD), GXIndex = 0, Textures = new() };
             void P(string p, string v) => nm.Textures.Add(new FLVER2.Texture { ParamName = p, Path = v, TilingScale = new Vector2(1, 1) });
             P("g_DiffuseTexture", diffuse); string specSrc = Spec(), refl = specSrc == "" ? name + "_r" : specSrc + "_refl";
             if (specSrc != "") Add(refl, () => Textures.Ds2Reflectance(tex[specSrc].Bytes), true);
