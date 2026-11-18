@@ -1042,7 +1042,8 @@ public sealed class DsrSaveWriter : ISaveWriter
     /// (docs/research/dsr-attunement.md). OBSERVED in kit boots p9-p12: the game writes (id, 3 Ã— remaining uses) per
     /// attuned spell, packed to the front, the rest (-1, 0), and +0xE3C4 = 0 with spells, -1 without; a save with pairs
     /// written as (id, 0) loaded with all 5 spells attuned at full uses and cast (p12). The writer writes (id, 0), the form
-    /// p12 proved, and lets the game fill the uses. Each spell must be a goods record of the slot after the write. Without
+    /// p12 proved, and lets the game fill the uses at the next bonfire rest; plan.AttunedUses writes uses now (3 x uses),
+    /// needed to cast before any rest (2026-11-17, run 22 dc05: (3000, 0) loaded with no uses, R1 swung). Each spell must be a goods record of the slot after the write. Without
     /// plan.Attuned, a write that drops a spell that stays attuned is refused (an attuned spell the slot no longer holds
     /// was never seen).
     /// </summary>
@@ -1080,12 +1081,22 @@ public sealed class DsrSaveWriter : ISaveWriter
         int slots = AttunementSlots(atn);
         if (spells.Count > slots)
             ctx.Warnings.Add($"Attuned: {spells.Count} spells at ATN {atn}, which gives {slots} slot(s) without rings, and some spells take two; how the game treats too many is unknown (in-game check)");
-        ctx.Warnings.Add("Attuned: INFERRED format (spell id, 0) per pair at +0xE364, from game-written saves of kit boots p9-p12; a writer-made save loaded attuned and cast in p12 (docs/research/dsr-attunement.md); the game refills the uses");
+        ctx.Warnings.Add("Attuned: INFERRED format (spell id, 0) per pair at +0xE364, from game-written saves of kit boots p9-p12; a writer-made save loaded attuned and cast in p12 (docs/research/dsr-attunement.md) after a bonfire rest; without AttunedUses a pair has 0 uses until the next rest (run 22 dc05: no cast, melee R1)");
+        foreach (var (id, n) in plan.AttunedUses ?? new Dictionary<int, int>())
+            if (!spells.Contains(id)) { ctx.Problems.Add($"AttunedUses names spell {id}, which is not in Attuned"); return; }
+            else if (n < 0 || n > 255) { ctx.Problems.Add($"AttunedUses: {n} uses for spell {id} (0-255)"); return; }
         for (int k = 0; k < L.AttunedRecords; k++)
         {
             bool used = k < spells.Count;
             uint id = used ? (uint)spells[k] : Empty;
             int at = L.Attuned + 8 * k;
+            // 2026-11-17: given uses are written as 3 x uses (the game's own form); (id, 0) means no uses until a bonfire rest
+            if (used && plan.AttunedUses?.TryGetValue(spells[k], out int uses) == true)
+            {
+                if (ed.ReadU32(at) != id) ed.U32(at, id, "attunement");
+                if (ed.ReadU32(at + 4) != (uint)(3 * uses)) ed.U32(at + 4, (uint)(3 * uses), "attunement uses");
+                continue;
+            }
             // A pair that already holds this spell keeps the game's own uses value; an empty pair is (-1, 0).
             if (ed.ReadU32(at) == id && (used || ed.ReadU32(at + 4) == 0)) continue;
             ed.U32(at, id, "attunement");

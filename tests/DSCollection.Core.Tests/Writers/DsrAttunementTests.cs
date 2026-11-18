@@ -131,6 +131,27 @@ public sealed class DsrAttunementTests
     }
 
     [DsrKitFact]
+    public void AttunedUsesAreWrittenAsThreeTimesTheUses()
+    {
+        // run 22 dc05 (2026-11-17): (3000, 0) loads with no uses (no cast before a rest); AttunedUses writes the game's form
+        string input = DsrKit.Copy();
+        string output = input + ".uses.sl2";
+        var r = _w.Write(input, output, new WritePlan { Game = Game.Dsr, Slot = 1, Attuned = [3000, 5990], AttunedUses = new Dictionary<int, int> { [3000] = 30 } });
+        Assert.True(r.Ok, string.Join(" | ", r.Problems));
+        var e1 = DsrIndep.Open(File.ReadAllBytes(output));
+        Assert.All(e1, e => Assert.True(e.Md5Ok, e.Name));
+        var (pairs, sel) = DsrKit.Read(e1[0].Plain);
+        // 5990 was already pair 1 in the kit (5990, 18): not in AttunedUses, so the game's uses stay
+        Assert.Equal([(3000, 90), (5990, 18)], pairs.Take(2).ToArray());
+        Assert.All(pairs.Skip(2), p => Assert.Equal((-1, 0), p));
+        Assert.Equal(0, sel);
+
+        var bad = _w.Write(input, input + ".bad.sl2", new WritePlan { Game = Game.Dsr, Slot = 1, Attuned = [3000], AttunedUses = new Dictionary<int, int> { [5990] = 6 } });
+        Assert.False(bad.Ok);
+        Assert.False(File.Exists(input + ".bad.sl2"));
+    }
+
+    [DsrKitFact]
     public void BadAttunedListsAreRefusedAndNothingIsWritten()
     {
         string input = DsrKit.Copy();
