@@ -174,8 +174,16 @@ public static class Ds2WeaponDummies
                 // ds2-weapons' run-22 rule (a static mesh's node translated far off the grip draws the weapon away from the
                 // hand) again after the template's nodes came in: the greatshield template wp_a_2201 carries its root at
                 // (-2.21, 1.20, 0.61), which put DS2 greatshields (wp_a_5656-5658) 2.6 m off the hand; the built parts had it
-                // cleared outside this step (2026-11-17: a rebuild from HEAD brought it back)
-                if (!skinned && fl.Nodes.Count > 0 && fl.Nodes[0].Translation.Length() > 0.1f) fl.Nodes[0].Translation = Vector3.Zero;
+                // cleared outside this step (2026-11-17: a rebuild from HEAD brought it back).
+                // 2026-11-18 (everyitem or2-m002: Twin Dragon Greatshield 56490000 held 45 degrees low across the leg in guard):
+                // DS3 draws a static mesh through its node's whole transform, rotation too, and the template's root node turns
+                // the template's own vertices into the hand's frame (wp_a_2201: R(-1.14, 1.64, -0.28), its vertices lie 2.5 m
+                // off and askew until turned). The DS2 vertices are already in the hand's frame (Frame above), so the mesh node
+                // they hang on is reset to no turn and no offset: the 17 DS2 greatshields on wp_a_2201 had their long edge
+                // turned toward the leg, and the parts on Rapier wp_a_0300 / wp_a_0920 (a quarter about the grip), wp_a_0406
+                // (5 degrees) and wp_a_0811 (2 cm) were off by those templates' own turns. The dummies hang on other, unturned
+                // nodes (Model_Dmy, Dummy_SFX, Dummy_Plan) and stay as the template has them.
+                if (!skinned && fl.Nodes.Count > 0) { fl.Nodes[0].Translation = Vector3.Zero; fl.Nodes[0].Rotation = Vector3.Zero; }
                 if (fist) Bounds(fl);
                 file.Bytes = fl.Write();
                 // paired template (DS2 twinblades on Sellsword Twinblades, 2026-11-17): DS3 draws file 201 in the left hand
