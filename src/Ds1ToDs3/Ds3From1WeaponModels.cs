@@ -20,7 +20,7 @@ namespace GearPort.Ds1ToDs3;
 /// <item>Nodes and dummies: DS1's own (DS3's Plank Shield keeps DS1's nodes and dummies exactly); dummy ids DS1 lacks
 /// but the template has (DS3's 122 pommel, 300/301 blade SFX line, spear/bow extras) are added from the template,
 /// stretched to the DS1 model's extents on each side of the grip (Echoes' WeaponPorter rule); effect ids (200-299) the
-/// template carries are the template's alone (<see cref="TemplateSfx"/>: the Torch's fire dummy 206).</item>
+/// template carries once and DS1 several times are the template's one (<see cref="TemplateSfx"/>: the Torch's fire 206).</item>
 /// <item>Meshes: DS1 vertices as they are (identity frame); palette bone indices resolved to node indices (v20014 parts
 /// have no palette); triangle strips → lists for every face set (LOD and motion-blur sets kept); NormalW = the
 /// vertex's node (static; DS3 binds unskinned vertices by it, 0 for dynamic), two
@@ -127,7 +127,7 @@ public static class WeaponModels
                 Unk5D = tFl.Header.Unk5D, Unk68 = tFl.Header.Unk68,
             },
             Nodes = src.Nodes.Select(n => new FLVER.Node(n) { Name = n.Name.Equals(ds1Name, StringComparison.OrdinalIgnoreCase) ? name : n.Name }).ToList(),
-            Dummies = src.Dummies.Where(d => !TemplateSfx(tFl, d.ReferenceID)).Select(d => new FLVER.Dummy(d)).ToList(),
+            Dummies = src.Dummies.Where(d => !TemplateSfx(tFl, src, d.ReferenceID)).Select(d => new FLVER.Dummy(d)).ToList(),
             GXLists = matSrc.GXLists, BufferLayouts = [staticLayout, dynamicLayout], Materials = new(), Meshes = new(),
         };
 
@@ -226,7 +226,7 @@ public static class WeaponModels
         static float Stretch(float p, float oldMin, float oldMax, float newMin, float newMax) =>
             p >= 0 ? (oldMax > 1e-4f ? p * newMax / oldMax : p) : (oldMin < -1e-4f ? p * newMin / oldMin : p);
         var have = fl.Dummies.Select(d => d.ReferenceID).ToHashSet();
-        var dropped = src.Dummies.Where(d => TemplateSfx(tFl, d.ReferenceID)).GroupBy(d => d.ReferenceID).Select(g => $"{g.Key} x{g.Count()}").ToList();
+        var dropped = src.Dummies.Where(d => TemplateSfx(tFl, src, d.ReferenceID)).GroupBy(d => d.ReferenceID).Select(g => $"{g.Key} x{g.Count()}").ToList();
         if (dropped.Count > 0) notes.Add($"DS1 SFX dummies the template also uses replaced by the template's: {string.Join(", ", dropped)}");
         short parent = src.Dummies.FirstOrDefault(d => d.ReferenceID == 100)?.ParentBoneIndex ?? (short)0;
         var added = new List<short>();
@@ -250,14 +250,16 @@ public static class WeaponModels
         return outBnd;
     }
 
-    /// <summary>True for an effect dummy id (200-299) the DS3 template part carries: in DS3 that id is where the template's
-    /// moveset/effects put their SFX (the Torch's fire on its one 206 at the head), so the DS1 part's own dummies of that id
-    /// (made for DS1's effect) go and the template's come in, stretched like any other missing template dummy.
+    /// <summary>True for an effect dummy id (200-299) the DS3 template part carries once (a point effect: the Torch's fire on
+    /// its one 206 at the head) while the DS1 part carries it several times: the DS3 effect would land on each, so the DS1
+    /// dummies of that id go and the template's one comes in, stretched like any other missing template dummy. Ids the
+    /// template spreads over several dummies (shields' 206 rows) keep DS1's own, laid out on DS1's geometry.
     /// 2026-11-17 (everyitem fx1, Skull Lantern 60540000 "flame and light work but no lantern in the hand"): the DS1
     /// lantern's four 206s (its glow points, inside the skull 12-15 cm off the grip) each got the Torch's whole fire, so
     /// four torch flames sat on the skull and hid it; with the template's one 206 the flame rides the handle's end (the
     /// torch's head side) and the skull hangs clear of it.</summary>
-    static bool TemplateSfx(FLVER2 template, short id) => id is >= 200 and <= 299 && template.Dummies.Any(d => d.ReferenceID == id);
+    static bool TemplateSfx(FLVER2 template, FLVER2 ds1, short id) =>
+        id is >= 200 and <= 299 && template.Dummies.Count(d => d.ReferenceID == id) == 1 && ds1.Dummies.Count(d => d.ReferenceID == id) > 1;
 
     /// <summary>The textures of a DS1 parts binder by name (full DDS files).</summary>
     public static Dictionary<string, byte[]> Textures(IBinder bnd)
