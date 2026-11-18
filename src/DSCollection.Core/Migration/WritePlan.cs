@@ -40,6 +40,11 @@ public sealed record WritePlan
     /// <summary>When set, the slot's attuned spells become exactly these spell (goods) ids, in slot order; each must be
     /// held after the write. DS3, DS2 and DSR writers (docs/research/ds3-attunement.md, ds2-attunement.md, dsr-attunement.md).</summary>
     public IReadOnlyList<int>? Attuned { get; init; }
+    /// <summary>DSR only, with <see cref="Attuned"/>: remaining uses per attuned spell id, written as the record's 3 x uses
+    /// (dsr-attunement.md). A spell not listed is written with 0, which the game shows and casts as no uses until a
+    /// bonfire rest refills it (run 22 boot dc05, 2026-11-17: a vanilla catalyst with Soul Arrow (3000, 0) did a melee
+    /// R1 and the HUD showed no use count; p12/p13 rested at a bonfire before casting).</summary>
+    public IReadOnlyDictionary<int, int>? AttunedUses { get; init; }
     /// <summary>When true, the writer marks <see cref="Slot"/> as the last-played slot so the game's own "Continue" loads it (needed by the auto-boot in Core/Launch).</summary>
     public bool MakeLastPlayed { get; init; }
     /// <summary>When set, the slot's living/hollow state (docs/hollowing.md), in the target game's terms
