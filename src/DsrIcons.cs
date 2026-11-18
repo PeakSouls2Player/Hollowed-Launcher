@@ -18,10 +18,24 @@ namespace GearPort;
 /// Writes out\dsr\menu\menu.drb.dcx, menu_5.tpf.dcx, menu.tpf.dcx (from the install's stock files), a copy of the DRB as
 /// out\dsr\menu-base\menu.drb.dcx (the difficulty banner writer's base), the iconIds into out\dsr GameParam, and
 /// out\dsr\icons.tsv. Identical pictures share one sprite. Reruns start from the stock menu files and give the same ids.
+/// <para>2026-11-17 (Michael: "some icons are showing as black boxes when equipped", in a real launch with menu.drb,
+/// menu.tpf and menu_5 all mounted and current): with 10 atlases (DRB textures up to index 62) ported weapons drew in the HUD
+/// and the equipment screen (boots di1-di4, 2026-11-15); the rings and goods ports then made it 12, and every ported ring
+/// and goods icon sits on the two new ones (indices 63 and 64), which the inventory list still draws (gdr4) - so the
+/// equipped-slot / HUD path is taken to stop short of them (inferred, not traced in the exe). Black is what DSR draws there
+/// for a sprite whose texture index has no texture behind it (old dsc without the menu.tpf mount: ported weapon black in
+/// the HUD, dc01). So the atlases are now 4096 x 2048 (the size of
+/// stock SYSTEX_MOVIE / Logo_02; 24 x 11 = 264 cells), which puts all 1,499 pictures on 6 textures (indices 53..58), and
+/// the step refuses to go past index 62. The TPF entries also keep the stock bytes: SoulsFormats rewrites each entry's
+/// mip byte from the DDS (stock menu.tpf's 0s became 5s); stock entries get their own byte back and the new atlases and
+/// stand-ins get 0, as stock full-mip-chain textures (Icon01, Icon20, ...) have.</para>
 /// </summary>
 public static class DsrIcons
 {
-    const int CellW = 160, CellH = 180, PitchX = 164, PitchY = 185, Cols = 12, Rows = 11, Atlas = 2048;
+    const int CellW = 160, CellH = 180, PitchX = 164, PitchY = 185, AtlasW = 4096, AtlasH = 2048;
+    const int Cols = (AtlasW - 1) / PitchX, Rows = (AtlasH - 1) / PitchY;   // 24 x 11
+    /// <summary>The highest DRB texture index seen working in the equipped slots and the HUD (10 atlases, 2026-11-15).</summary>
+    const int MaxTextureIndex = 62;
     public const string AtlasPrefix = "IconGP";
 
     sealed record Job(string Source, int SrcId, int DsrId, string Kind, string Name);
@@ -105,6 +119,14 @@ public static class DsrIcons
 
         // ---- the DSR side: stock DRB, params
         var drb = DRB.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(stockMenu, "menu.drb.dcx")), out var drbDcx).ToArray(), DRB.DRBVersion.DarkSoulsRemastered);
+        // a Collection session hard-links out\dsr\menu into the install: its menu files are then GearPort's own (2026-11-17,
+        // a staged run read them and stacked a second set of atlases on the first). Point --dsr at stock copies then.
+        if (drb.Textures.Any(t => t.Name.StartsWith(AtlasPrefix)))
+        {
+            Console.Error.WriteLine($"port-dsr-icons: {stockMenu}\\menu.drb.dcx already has {AtlasPrefix} textures (the install is mounted): "
+                + "pass --dsr DIR with the stock menu files (the mount parks them in <install>\\_dsc-mount\\parked)");
+            return 1;
+        }
         var iconDlg = drb.Dlgs.First(d => d.Name == "Icon");
         var vanillaSprites = iconDlg.Dlgos.Where(e => e.Name.StartsWith("EquIcon_")).ToList();
         var sampleDlgo = vanillaSprites.First(e => e.Shape is DRB.Shape.Sprite s && s.TexRightEdge - s.TexLeftEdge == CellW && s.TexBottomEdge - s.TexTopEdge == CellH);
@@ -112,16 +134,43 @@ public static class DsrIcons
         var paramBnd = BND3.Read(paramPath);
         var dsr = GameParams.LoadDsr(paramPath, Program.Paths["smithbox"]);
         var used = new HashSet<int>(vanillaSprites.Select(e => int.TryParse(e.Name[8..], out int v) ? v : -1));
-        var ours = jobs.Select(j => j.DsrId).ToHashSet();
+        // 2026-11-17: the ports' own rows don't count: they hold this step's ids from the last run, which moved every id up
+        // by a run's worth on each rerun (and with it the launcher's EquIcon_NNNN picture cache). Their templates' ids are
+        // named by the templates' own rows.
+        bool Ours(string pn, int id) => pn switch
+        {
+            "EquipParamWeapon" => jobs.Any(j => j.Kind == "weapon" && id >= j.DsrId && id < j.DsrId + 1000),
+            "EquipParamProtector" => jobs.Any(j => j.Kind == "armor" && id >= j.DsrId && id < j.DsrId + 1000),
+            "EquipParamAccessory" => jobs.Any(j => j.Kind == "ring" && j.DsrId == id),
+            "EquipParamGoods" => jobs.Any(j => j.Kind is "goods" or "spell" && j.DsrId == id),
+            "Magic" => jobs.Any(j => j.Kind == "spell" && j.DsrId == id),
+            _ => false,
+        };
         foreach (var pn in dsr.Params.Keys)
         {
             var p = dsr[pn];
             var f = p.AppliedParamdef.Fields.Select((d, i) => (d, i)).Where(x => x.d.InternalName.Contains("icon", StringComparison.OrdinalIgnoreCase)).Select(x => x.i).ToList();
-            foreach (var r in p.Rows) foreach (int i in f) if (r.Cells[i].Value is IConvertible v && v is not float && v is not double && v is not string) used.Add(Convert.ToInt32(v));
+            if (f.Count == 0) continue;
+            foreach (var r in p.Rows) if (!Ours(pn, r.ID)) foreach (int i in f) if (r.Cells[i].Value is IConvertible v && v is not float && v is not double && v is not string) used.Add(Convert.ToInt32(v));
         }
+        // and each item keeps the id the last run gave it (out\dsr\icons.tsv, or --prev's) when that id is still free
+        var prevId = new Dictionary<(string, int, string), int>();
+        string prevLog = DsrWeapons.PrevDsr("icons.tsv");
+        if (File.Exists(prevLog))
+            foreach (var c in File.ReadAllLines(prevLog).Skip(1).Select(l => l.Split('\t')))
+                if (c.Length > 6 && c[6] == "ok" && int.TryParse(c[1], out int ps) && int.TryParse(c[4], out int pi)) prevId[(c[0], ps, c[3])] = pi;
         // ids: 4 digits (the sprite name is EquIcon_%04d), from 2000 up, skipping every id a vanilla sprite or any param names
         // (a port's current iconId is its template's, so that one counts as used too)
         var freeIds = Enumerable.Range(2000, 8000).Where(i => !used.Contains(i)).ToList();
+        var taken = new HashSet<int>(); var cellIds = new List<int>(); int nextFree = 0;
+        int NewId(Job j)
+        {
+            if (prevId.TryGetValue((j.Source, j.SrcId, j.Kind), out int p) && p >= 2000 && p < 10000 && !used.Contains(p) && taken.Add(p)) return p;
+            while (nextFree < freeIds.Count && (taken.Contains(freeIds[nextFree]) || prevId.ContainsValue(freeIds[nextFree]))) nextFree++;
+            if (nextFree >= freeIds.Count) return -1;
+            taken.Add(freeIds[nextFree]);
+            return freeIds[nextFree++];
+        }
 
         // ---- pictures -> cells
         var cells = new List<Image>(); var log = new List<string> { "source\tsrcId\tdsrId\tkind\ticonId\tname\tresult" };
@@ -135,9 +184,9 @@ public static class DsrIcons
             string key = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(cell.Pixels.SelectMany(p => new[] { p.R, p.G, p.B, p.A }).ToArray()));
             if (!seen.TryGetValue(key, out int icon))
             {
-                if (cells.Count >= freeIds.Count) { log.Add($"{j.Source}\t{j.SrcId}\t{j.DsrId}\t{j.Kind}\t-\t{j.Name}\tno free icon id: template's kept"); continue; }
-                icon = freeIds[cells.Count];
-                cells.Add(cell);
+                icon = NewId(j);
+                if (icon < 0) { log.Add($"{j.Source}\t{j.SrcId}\t{j.DsrId}\t{j.Kind}\t-\t{j.Name}\tno free icon id: template's kept"); continue; }
+                cells.Add(cell); cellIds.Add(icon);
                 seen[key] = icon;
             }
             idOf[k] = icon;
@@ -145,17 +194,25 @@ public static class DsrIcons
         }
 
         // ---- atlases + sprites
-        var stock5 = TPF.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(stockMenu, "menu_5.tpf.dcx")), out var comp5).ToArray());
-        var stockMenuTpf = TPF.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(stockMenu, "menu.tpf.dcx")), out var compMenu).ToArray());
+        var raw5 = DCX.Decompress(File.ReadAllBytes(Path.Combine(stockMenu, "menu_5.tpf.dcx")), out var comp5).ToArray();
+        var rawMenu = DCX.Decompress(File.ReadAllBytes(Path.Combine(stockMenu, "menu.tpf.dcx")), out var compMenu).ToArray();
+        var stock5 = TPF.Read(raw5);
+        var stockMenuTpf = TPF.Read(rawMenu);
         var stockMain = TPF.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(stockMenu, "menu_0.tpf.dcx"))).ToArray()).Textures.First(t => t.Name == "Icon01");
         var stub = stockMenuTpf.Textures.First(t => t.Name == "Icon01");
         string pathPattern = drb.Textures.First(t => t.Name == "Icon01").Path;
         int perAtlas = Cols * Rows, atlasCount = (cells.Count + perAtlas - 1) / perAtlas;
-        var dlgoOfIcon = new Dictionary<int, DRB.Dlgo>();
+        if (drb.Textures.Count + atlasCount - 1 > MaxTextureIndex)
+        {
+            Console.Error.WriteLine($"port-dsr-icons: {cells.Count} pictures need {atlasCount} atlases, DRB texture indices up to "
+                + $"{drb.Textures.Count + atlasCount - 1}; past {MaxTextureIndex} the equipped slots and the HUD draw black boxes. Nothing written.");
+            return 1;
+        }
+        int stock5Count = stock5.Textures.Count, stockMenuCount = stockMenuTpf.Textures.Count;
         for (int a = 0; a < atlasCount; a++)
         {
             string name = $"{AtlasPrefix}{a:D2}";
-            var atlas = new Image(Atlas, Atlas);
+            var atlas = new Image(AtlasW, AtlasH);
             int texIndex = drb.Textures.Count;
             drb.Textures.Add(new DRB.Texture(name, pathPattern.Replace("Icon01", name)));
             for (int c = 0; c < perAtlas && a * perAtlas + c < cells.Count; c++)
@@ -166,7 +223,7 @@ public static class DsrIcons
                 var d = (DRB.Dlgo)MemberwiseClone(sampleDlgo);
                 var s = (DRB.Shape.Sprite)MemberwiseClone(sampleDlgo.Shape);
                 d.Control = (DRB.Control)MemberwiseClone(sampleDlgo.Control);
-                d.Name = $"EquIcon_{freeIds[n]:D4}";
+                d.Name = $"EquIcon_{cellIds[n]:D4}";
                 s.TextureIndex = (short)texIndex;
                 s.TexLeftEdge = (short)x0; s.TexTopEdge = (short)y0; s.TexRightEdge = (short)(x0 + CellW); s.TexBottomEdge = (short)(y0 + CellH);
                 d.Shape = s;
@@ -220,12 +277,34 @@ public static class DsrIcons
         var drbBytes = DCX.Compress(drb.Write(), drbDcx);
         File.WriteAllBytes(Path.Combine(outBase, "menu.drb.dcx"), drbBytes);
         File.WriteAllBytes(Path.Combine(outMenu, "menu.drb.dcx"), drbBytes);
-        File.WriteAllBytes(Path.Combine(outMenu, "menu_5.tpf.dcx"), DCX.Compress(stock5.Write(), comp5));
-        File.WriteAllBytes(Path.Combine(outMenu, "menu.tpf.dcx"), DCX.Compress(stockMenuTpf.Write(), compMenu));
+        File.WriteAllBytes(Path.Combine(outMenu, "menu_5.tpf.dcx"), DCX.Compress(WriteKeepingMipBytes(stock5, raw5, stock5Count), comp5));
+        File.WriteAllBytes(Path.Combine(outMenu, "menu.tpf.dcx"), DCX.Compress(WriteKeepingMipBytes(stockMenuTpf, rawMenu, stockMenuCount), compMenu));
         File.WriteAllLines(DsrWeapons.OutDsr("icons.tsv"), log);
         int ok = log.Count(l => l.EndsWith("\tok"));
         Console.WriteLine($"DSR icons: {ok} of {jobs.Count} items, {cells.Count} pictures on {atlasCount} atlases ({AtlasPrefix}00..), {rowsSet} param rows -> {outMenu}");
         return 0;
+    }
+
+    /// <summary>The TPF written by SoulsFormats with each entry's mip byte put back as the stock file has it (the first
+    /// <paramref name="stockCount"/> entries, by name) and 0 for the added ones, as stock full-chain textures have.
+    /// PC TPF: 16-byte header (count at 8), then 20-byte entries (offset, size, format, type, mips, flags, name offset, unk).</summary>
+    static byte[] WriteKeepingMipBytes(TPF tpf, byte[] stockRaw, int stockCount)
+    {
+        var bytes = tpf.Write();
+        static (int count, Func<int, int> mipAt) Entries(byte[] b)
+        {
+            if (b.Length < 16 || b[0] != 'T' || b[1] != 'P' || b[2] != 'F' || b[12] != 0) throw new InvalidDataException("not a PC TPF");
+            return (BitConverter.ToInt32(b, 8), i => 16 + i * 20 + 10);
+        }
+        var (count, mipAt) = Entries(bytes);
+        var (stockN, stockMipAt) = Entries(stockRaw);
+        if (stockN != stockCount || count < stockCount) throw new InvalidDataException("TPF entry count changed under the stock entries");
+        for (int i = 0; i < count; i++) bytes[mipAt(i)] = i < stockCount ? stockRaw[stockMipAt(i)] : (byte)0;
+        // the patched file must still read back as the same textures
+        var back = TPF.Read(bytes);
+        if (back.Textures.Count != tpf.Textures.Count || back.Textures.Where((t, i) => t.Name != tpf.Textures[i].Name || t.Bytes.Length != tpf.Textures[i].Bytes.Length).Any())
+            throw new InvalidDataException("TPF mip-byte patch broke the file");
+        return bytes;
     }
 
     static object MemberwiseClone(object o) =>
