@@ -42,6 +42,10 @@ public static class Ds2WeaponDummies
         // DS3 model -> template DS3 model (first DS2 weapon using it decides)
         var templateOf = new Dictionary<int, int>();
         var typeOf = new Dictionary<int, int>();
+        // DS3 models whose template row is a paired weapon (isDualBlade: fists, twinblades ...). 2026-11-17: a template
+        // part's file 201 alone is no sign of it: DS3 swords, katanas, greatswords and curved swords carry their sheath
+        // there (wp_a_0201/0500/0602/0403 _1), so DS2 swords on those templates got an "empty left blade" they must not have.
+        var dual = new HashSet<int>();
         foreach (var r in ds2.Params["WeaponParam"].Rows.OrderBy(r => r.ID))
         {
             int model = Convert.ToInt32(r["weaponModelId"]!.Value), type = Convert.ToInt32(r["weaponTypeId"]!.Value);
@@ -50,7 +54,7 @@ public static class Ds2WeaponDummies
             typeOf[ds3] = type;
             var t = types.FirstOrDefault(x => type >= x.From && type <= x.To);
             var row = t.Template == 0 ? null : ew.Rows.FirstOrDefault(x => x.ID == t.Template);
-            if (row != null) templateOf[ds3] = Convert.ToInt32(row["equipModelId"]!.Value);
+            if (row != null) { templateOf[ds3] = Convert.ToInt32(row["equipModelId"]!.Value); if (Convert.ToInt32(row["isDualBlade"]!.Value) != 0) dual.Add(ds3); }
         }
 
         // template model -> its right-hand FLVER (200) and, for DS3's paired weapons (isDualBlade: twinblades, twinaxes ...),
@@ -68,6 +72,7 @@ public static class Ds2WeaponDummies
         foreach (var (ds3, tm) in templateOf)
         {
             var (t, tLeft) = Template(tm);
+            if (!dual.Contains(ds3)) tLeft = null;   // a sheath, not a left blade
             if (t == null) { skipped++; continue; }
             foreach (string suffix in new[] { "", "_l" })
             {
@@ -121,6 +126,11 @@ public static class Ds2WeaponDummies
                                 d.Position = new Vector3(cast.X, cast.Y + t185.Position.Y - t181.Position.Y, cast.Z);
                 }
                 if (!skinned) foreach (var m in fl.Meshes) m.NodeIndex = 0;
+                // ds2-weapons' run-22 rule (a static mesh's node translated far off the grip draws the weapon away from the
+                // hand) again after the template's nodes came in: the greatshield template wp_a_2201 carries its root at
+                // (-2.21, 1.20, 0.61), which put DS2 greatshields (wp_a_5656-5658) 2.6 m off the hand; the built parts had it
+                // cleared outside this step (2026-11-17: a rebuild from HEAD brought it back)
+                if (!skinned && fl.Nodes.Count > 0 && fl.Nodes[0].Translation.Length() > 0.1f) fl.Nodes[0].Translation = Vector3.Zero;
                 file.Bytes = fl.Write();
                 // paired template (DS2 twinblades on Sellsword Twinblades, 2026-11-17): DS3 draws file 201 in the left hand
                 // and its moveset hits with that blade's dummies. A DS2 twinblade is one double-ended model held in the
