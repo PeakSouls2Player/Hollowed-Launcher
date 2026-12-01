@@ -33,14 +33,31 @@ read-back, the move wins when it is newer than the slot's last sync (`BoxedUtc >
 game's choice wins and the item comes back out. Pickups of a boxed item's kind go to the bag, never into the box.
 Moves are refused while a cut-short save write is pending (finishing or undoing it replaces `character.json`).
 
-## Each game's own box (not done yet)
+## Each game's own box is the shared box
 
-`SharedBox.NativeBox(game)` is false for all three games: the writers do not fill the games' storage boxes yet.
+`SharedBox.NativeBox(game)` is true for all three games. When a master is written into a slot the plan sets
+`WritePlan.ReplaceStorage`, and the game's storage box becomes exactly the plan's `PlannedItem.InStorage` items: the
+master's boxed entries (those that exist in that game) plus the slot's own box items that were there before the
+master (kept in `GameVault.Storage` and matched back on read-back, never added to the master). `WrittenItem.InBox`
+records where each item was written, so an item moved between bag and box in game reads back as a box move
+(`InBox`, `BoxedUtc`) instead of a loss and a pickup. The box is capped at each game's capacity (DSR 2048, DS3 the
+common cap); what does not fit stays in the master's box and is not written.
 
-- DS3: the storage list is located (`Ds3SlotLayout.Storage`, er-save-manager), but no stored item has been decoded
-  from a real save, and the writer refuses a slot whose box is not empty.
-- DSR, DS2: the box is not located in the save. None of Michael's saves holds anything in a box (checked 2026-11-18).
-  The DS2 box shares the 3840-record main list with the bag (inventory-caps research), so it is probably a flag on the
-  record. Needs one in-game deposit and a save diff per game.
+Formats (decoded from in-game deposits on copies, 2026-11-18):
 
-Known gap until then: an item put in a game's own box in game is read back as gone, so it leaves the master.
+- DSR: a separate array of 2048 x 32-byte records at P+0xE490: typed id, order, u16 quantity, u16 1, durability,
+  the held record's last u32. Empty record `FFFFFFFF FFFFFFFF 00000000 FFFFFFFF` + 16 zero bytes. High-water u32 at
+  P+0x1E490.
+- DS2: the same 3840-record main list as the bag; record byte +5 == 1 means in the box. A split stack is two records.
+- DS3: `Ds3SlotLayout.Storage`, same shape as the held list: count, 0x780 records (handle, typed id, quantity,
+  index), last index at +0x880C = 0x80 + last position. Weapons and armour need gaitem entries. The boxed part of a
+  stack that is also held shares the held record's goods handle and copies its index (as the game writes it).
+
+In-game check on copies (2026-12-01): DSR, DS2 and DS3 show the written box items with the right icons and counts,
+items move in and out in game, and the saves read back as played. DS3 caveat, game behaviour: with the storage box's
+Auto-refill ON, resting at a bonfire moves boxed consumables back into the bag up to the held cap. The game's own
+deposits do the same (3 Throwing Knives stored in the box menu were back in the bag at the next rest), so a boxed
+DS3 stack only stays in the box with Auto-refill OFF; the next read-back then sees it in the bag.
+
+Tests: `NativeBoxWriterTests` (every slot of the real saves written with its own bag and box, then a weapon and part
+of a stack moved in and out), `NativeBoxMigrationTests` (put, take out, the slot's own box, import).

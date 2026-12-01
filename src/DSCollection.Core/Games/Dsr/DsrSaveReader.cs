@@ -226,7 +226,6 @@ public sealed class DsrSaveReader : ISaveReader
 
         var unnamed = new SortedSet<string>();
         var inventory = ReadInventory(c, unnamed, warn);
-        warn.Add("Item storage (Bottomless Box) is not located; InStorage is never set.");
         var equipped = ReadLoadout(c, inventory, unnamed, warn);
         if (unnamed.Count > 0) warn.Add($"ids with no name in the DS1R row names: {string.Join(", ", unnamed)}");
         if (!_names.Loaded) warn.Add($"item names not loaded: {DsrItemNames.RelativeDir} not found");
@@ -353,7 +352,31 @@ public sealed class DsrSaveReader : ISaveReader
             items.Add(new InventoryItem(d.Category, d.RowId, qty, d.Level, d.Infusion, d.Name));
         }
         if (odd > 0) warn.Add($"inventory: {odd} records with a type that is not weapon/armor/ring/goods were skipped (layout suspect)");
+        ReadBox(c, baseAt.Value + (L.BoxBase - L.InventoryBase), items, unnamed, warn);
         return new(items, byIndex, baseAt);
+    }
+
+    /// <summary>The Bottomless Box array (L.BoxBase, decoded 2026-11-18 from in-game deposits): its records as
+    /// <see cref="InventoryItem.InStorage"/> items. A record that is neither the empty pattern nor a plausible item is
+    /// skipped with a warning.</summary>
+    void ReadBox(byte[] c, int at, List<InventoryItem> items, SortedSet<string> unnamed, List<string> warn)
+    {
+        if (at < 0 || at + L.BoxCapacity * L.BoxRecordSize > c.Length) { warn.Add("Bottomless Box not read: the slot is too short for the box array"); return; }
+        int odd = 0;
+        for (int i = 0; i < L.BoxCapacity; i++)
+        {
+            int o = at + i * L.BoxRecordSize;
+            uint typed = DsrSaveFile.U32(c, o + L.BoxTyped);
+            if (typed == 0xFFFFFFFF) continue;   // empty
+            uint type = typed & 0xF0000000;
+            int id = (int)(typed & 0x0FFFFFFF);
+            if ((type >> 28) is not (0 or 1 or 2 or 4) || BitConverter.ToUInt16(c, o + L.BoxInUse) != 1) { odd++; continue; }
+            int qty = BitConverter.ToUInt16(c, o + L.BoxQuantity);
+            var d = _names.Decode(type, id);
+            if (d.Name == null && _names.Loaded) unnamed.Add($"{type >> 28:X}:{id}");
+            items.Add(new InventoryItem(d.Category, d.RowId, qty, d.Level, d.Infusion, d.Name, InStorage: true));
+        }
+        if (odd > 0) warn.Add($"Bottomless Box: {odd} record(s) are neither empty nor an item record (layout suspect); skipped");
     }
 
     Loadout ReadLoadout(byte[] c, InventoryRead inv, SortedSet<string> unnamed, List<string> warn)

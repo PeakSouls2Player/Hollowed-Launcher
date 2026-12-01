@@ -4,9 +4,11 @@ namespace DSCollection.Core.Migration;
 
 /// <summary>
 /// One item the target game should hold after a write, in the TARGET game's own ids
-/// (already mapped by the migrator). Upgrade/Infusion use the target game's encoding rules.
+/// (already mapped by the migrator). Upgrade/Infusion use the target game's encoding rules. <paramref name="InStorage"/>:
+/// the item goes in the game's own storage box (DSR Bottomless Box, DS2 item box, DS3 storage), only with
+/// <see cref="WritePlan.ReplaceStorage"/>.
 /// </summary>
-public sealed record PlannedItem(ItemCategory Category, int Id, int Quantity, int Upgrade = 0, string? Infusion = null, string? CanonicalKey = null);
+public sealed record PlannedItem(ItemCategory Category, int Id, int Quantity, int Upgrade = 0, string? Infusion = null, string? CanonicalKey = null, bool InStorage = false);
 
 /// <summary>Equipped slots, as indexes into <see cref="WritePlan.Items"/> (null = empty).
 /// Arrows / Bolts: the two arrow and two bolt slots (DS3 writer only); left null, the writer keeps what the slot has.</summary>
@@ -36,6 +38,10 @@ public sealed record WritePlan
     public long? Souls { get; init; }
     /// <summary>When set, the slot's inventory becomes exactly this list (key items and progression goods the migrator marks as kept are included by the migrator).</summary>
     public IReadOnlyList<PlannedItem>? Items { get; init; }
+    /// <summary>With <see cref="Items"/>: the slot's storage box becomes exactly the items marked
+    /// <see cref="PlannedItem.InStorage"/> (the shared Bottomless Box, docs/shared-box.md). False: the writer leaves the box
+    /// as it is and refuses plan items marked InStorage.</summary>
+    public bool ReplaceStorage { get; init; }
     public PlannedLoadout? Equipped { get; init; }
     /// <summary>When set, the slot's attuned spells become exactly these spell (goods) ids, in slot order; each must be
     /// held after the write. DS3, DS2 and DSR writers (docs/research/ds3-attunement.md, ds2-attunement.md, dsr-attunement.md).</summary>

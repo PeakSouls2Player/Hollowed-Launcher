@@ -236,6 +236,9 @@ public sealed class WrittenItem
     public int Units { get; set; } = 1;
     /// <summary>Units of the canonical stack NOT written (over the game's hold cap, or less than one target item); they stay on the master.</summary>
     public int HeldBack { get; set; }
+    /// <summary>Written to the game's own storage box (the shared Bottomless Box, SharedBox.NativeBox), not the held inventory.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool InBox { get; set; }
 }
 
 /// <summary>

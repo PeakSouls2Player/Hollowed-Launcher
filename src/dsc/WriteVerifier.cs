@@ -102,7 +102,7 @@ public static class WriteVerifier
         if (plan.Souls is long s) yield return new("souls", s == after.Souls, $"planned {s}, read {after.Souls}");
         if (plan.Items != null)
         {
-            var want = plan.Items.Where((_, k) => !notWritten.Contains(k)).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList();
+            var want = plan.Items.Where((p, k) => !notWritten.Contains(k) && !p.InStorage).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList();
             var d = Diff(want, Held(after));
             yield return new("held inventory equals the plan (category, id, quantity, upgrade, infusion)", d.Count == 0,
                 d.Count == 0 ? $"{want.Count} entries" : Short(d, 12));
@@ -112,8 +112,17 @@ public static class WriteVerifier
             var d = Diff(Held(before), Held(after));
             yield return new("held inventory unchanged (items not planned)", d.Count == 0, d.Count == 0 ? $"{Held(after).Count} entries" : Short(d, 12));
         }
+        if (plan.Items != null && plan.ReplaceStorage)
+        {
+            var boxWant = plan.Items.Where((p, k) => !notWritten.Contains(k) && p.InStorage).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList();
+            var sb = Diff(boxWant, Stored(after));
+            yield return new("storage box equals the plan (the shared Bottomless Box)", sb.Count == 0, sb.Count == 0 ? $"{boxWant.Count} entries" : Short(sb, 6));
+        }
+        else
+        {
         var se = Diff(Stored(before), Stored(after));
         yield return new("storage box unchanged", se.Count == 0, se.Count == 0 ? $"{Stored(after).Count} entries" : Short(se, 6));
+        }
         var eq = PlannedEquip(plan, before);
         yield return new("equipped hands, armor and rings", Eq(eq) == Eq(after.Equipped), Eq(eq) == Eq(after.Equipped) ? Eq(after.Equipped) : $"planned {Eq(eq)}, read {Eq(after.Equipped)}");
     }

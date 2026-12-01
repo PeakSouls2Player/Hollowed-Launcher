@@ -41,9 +41,10 @@ static class TestData
     public static GameCharacter AfterWrite(WritePlan plan, GameCharacter existing)
     {
         var names = StatTranslator.StatNames(plan.Game);
-        var items = plan.Items?.Select(i => new InventoryItem(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).ToList()
+        var items = plan.Items?.Select(i => new InventoryItem(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion, InStorage: i.InStorage)).ToList()
                     ?? existing.Inventory.Where(i => !i.InStorage).ToList();
-        items.AddRange(existing.Inventory.Where(i => i.InStorage));
+        // ReplaceStorage: the plan lists the storage box too; else the writers leave it as it is.
+        if (!(plan.Items != null && plan.ReplaceStorage)) items.AddRange(existing.Inventory.Where(i => i.InStorage));
         Loadout? eq = existing.Equipped;
         if (plan.Equipped is { } pe && plan.Items != null)
         {

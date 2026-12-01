@@ -1265,12 +1265,21 @@ public static class SaveVerifier
         }
         if (plan.SoulLevel is int sl) yield return new("soul level", sl == after.SoulLevel, $"planned {sl}, read {after.SoulLevel}");
         if (plan.Souls is long s) yield return new("souls", s == after.Souls, $"planned {s}, read {after.Souls}");
-        var d = plan.Items != null
-            ? Diff(plan.Items.Where((_, k) => !notWritten.Contains(k)).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList(), Held(after))
-            : Diff(Held(before), Held(after));
+        List<string> Planned(bool box) => plan.Items!.Where((p, k) => !notWritten.Contains(k) && p.InStorage == box)
+            .Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).Order(StringComparer.Ordinal).ToList();
+        var d = plan.Items != null ? Diff(Planned(false), Held(after)) : Diff(Held(before), Held(after));
         yield return new("held inventory as planned", d.Count == 0, d.Count == 0 ? $"{Held(after).Count} entries" : string.Join("; ", d.Take(8)));
-        var se = Diff(Stored(before), Stored(after));
-        yield return new("storage box unchanged", se.Count == 0, se.Count == 0 ? "" : string.Join("; ", se.Take(6)));
+        // The storage box is the shared Bottomless Box there when the plan lists it (ReplaceStorage); else it is left alone.
+        if (plan.Items != null && plan.ReplaceStorage)
+        {
+            var sb = Diff(Planned(true), Stored(after));
+            yield return new("storage box as planned (the shared Bottomless Box)", sb.Count == 0, sb.Count == 0 ? $"{Stored(after).Count} entries" : string.Join("; ", sb.Take(6)));
+        }
+        else
+        {
+            var se = Diff(Stored(before), Stored(after));
+            yield return new("storage box unchanged", se.Count == 0, se.Count == 0 ? "" : string.Join("; ", se.Take(6)));
+        }
         var eq = PlannedEquip(plan, before);
         yield return new("equipment as planned", Eq(eq) == Eq(after.Equipped), Eq(eq) == Eq(after.Equipped) ? Eq(after.Equipped) : $"planned {Eq(eq)}, read {Eq(after.Equipped)}");
     }

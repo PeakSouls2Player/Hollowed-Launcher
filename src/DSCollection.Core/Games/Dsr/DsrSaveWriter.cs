@@ -519,10 +519,13 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (ctx.Problems.Count > 0) return (null, null);
         ctx.Checks.Add($"inventory validates: {keyUsed} key + {nonKeyUsed} other records match the counters, high-water {highWater} >= {maxUsed}, every key item in 0-63 and none above, every order field ends in its index, all {L.EquipSlotCount - 1} equipment slots point at matching records, the quick-item index copy agrees; {attuned} of {L.AttunementCandidateCount} attunement-candidate entries in use");
 
-        // ---- resolve the plan ----
+        // ---- resolve the plan (the Bottomless Box's items apart: they go to the box array, ApplyBox) ----
         var res = new List<Resolved>();
+        var boxRes = new List<Resolved>();
+        if (!plan.ReplaceStorage && plan.Items!.Any(p => p.InStorage))
+            ctx.Problems.Add("plan items marked InStorage need ReplaceStorage (the Bottomless Box is left alone otherwise)");
         for (int i = 0; i < plan.Items!.Count; i++)
-            if (Resolve(plan.Items[i], i, ctx) is { } r) res.Add(r);
+            if (Resolve(plan.Items[i], i, ctx) is { } r) (plan.Items[i].InStorage ? boxRes : res).Add(r);
         foreach (var g in res.Where(r => r.Stackable).GroupBy(r => (r.Nibble, r.Stored)).Where(g => g.Count() > 1))
             ctx.Problems.Add($"{g.First().Label} is listed {g.Count()} times; a stackable item is one record (give one quantity)");
         if (ctx.Problems.Count > 0) return (null, null);
@@ -611,6 +614,7 @@ public sealed class DsrSaveWriter : ISaveWriter
             {
                 if (p is not int pi) return null;
                 if (pi < 0 || pi >= plan.Items!.Count) { ctx.Problems.Add($"Equipped {slot}: index {pi} is outside Items (0-{plan.Items.Count - 1})"); return null; }
+                if (plan.Items[pi].InStorage) { ctx.Problems.Add($"Equipped {slot}: Items[{pi}] is in the Bottomless Box; a boxed item cannot be equipped"); return null; }
                 var r = res.FirstOrDefault(x => x.PlanIndex == pi);
                 if (r == null) return null;
                 if (!fits(r)) { ctx.Problems.Add($"Equipped {slot}: {r.Label} is not {kind}"); return null; }
@@ -752,12 +756,106 @@ public sealed class DsrSaveWriter : ISaveWriter
             ctx.Warnings.Add($"weapon level byte +0x{L.WeaponLevel:X} raised {wl0} -> {wl} for {wlItem} (DSRSave rule; matchmaking only)");
         }
 
+        if (plan.ReplaceStorage && !ApplyBox(boxRes, sortKeys, ed, ctx)) return (null, null);
+
         if (retargeted.Count > 0) ctx.Warnings.Add($"reinforcement changed on held records: {string.Join(", ", retargeted)}");
         ctx.Checks.Add($"inventory plan: {res.Count} items -> {res.Count - addedPlan} kept on their record ({retargeted.Count} reinforced), {addedPlan} new, {added - addedPlan} new placeholders, {removed.Count} removed; counters {ky} key / {nk} other, high-water {Math.Max(mx, (int)highWater)}");
         var planToRecord = new int[plan.Items!.Count];
         Array.Fill(planToRecord, -1);
         for (int j = 0; j < res.Count; j++) planToRecord[res[j].PlanIndex] = at[j];
         return (res, planToRecord);
+    }
+
+    /// <summary>One 32-byte Bottomless Box record (DsrSaveLayout.BoxBase).</summary>
+    struct BoxRec
+    {
+        public uint Typed, Order, QtyAndUse, Dur, Last;
+        public readonly bool Used => Typed != Empty;
+        public readonly int Qty => (int)(QtyAndUse & 0xFFFF);
+        public static BoxRec EmptyRec => new() { Typed = Empty, Order = Empty, QtyAndUse = 0, Dur = Empty, Last = 0 };
+        public static BoxRec Read(byte[] c, int i, out bool tail)
+        {
+            int o = L.BoxBase + i * L.BoxRecordSize;
+            uint U(int k) => BinaryPrimitives.ReadUInt32LittleEndian(c.AsSpan(o + k));
+            tail = c.AsSpan(o + 0x14, L.BoxRecordSize - 0x14).ContainsAnyExcept((byte)0);
+            return new BoxRec { Typed = U(L.BoxTyped), Order = U(L.BoxOrder), QtyAndUse = U(L.BoxQuantity), Dur = U(L.BoxDurability), Last = U(L.BoxLast) };
+        }
+        public readonly bool SameAs(BoxRec r) => Typed == r.Typed && Order == r.Order && QtyAndUse == r.QtyAndUse && Dur == r.Dur && Last == r.Last;
+    }
+
+    /// <summary>
+    /// The Bottomless Box becomes exactly <paramref name="box"/> (the plan's InStorage items). Records the plan keeps stay
+    /// where they are (same id: a stack takes the planned quantity), the rest are emptied with the pattern the game leaves,
+    /// and new records take the lowest empty indexes. The high-water mark is raised to the last index used, never lowered
+    /// (as the inventory's). Layout: DsrSaveLayout.BoxBase, decoded 2026-11-18 from items put in the box in game.
+    /// </summary>
+    bool ApplyBox(List<Resolved> box, Dictionary<(int, int), int> sortKeys, DsrByteEditor ed, Ctx ctx)
+    {
+        byte[] c = ed.Data;
+        if (c.Length < L.BoxHighWater + 4) { ctx.Problems.Add("the slot is too short for the Bottomless Box array"); return false; }
+        var recs = new BoxRec[L.BoxCapacity];
+        for (int i = 0; i < recs.Length; i++)
+        {
+            recs[i] = BoxRec.Read(c, i, out bool tail);
+            var r = recs[i];
+            bool empty = r.SameAs(BoxRec.EmptyRec) && !tail;
+            bool item = r.Used && (r.Typed >> 28) is 0 or 1 or 2 or 4 && (r.QtyAndUse >> 16) == 1 && !tail;
+            if (!empty && !item) { ctx.Problems.Add($"Bottomless Box record {i} is neither empty nor an item record ({r.Typed:X8} {r.Order:X8} {r.QtyAndUse:X8}); the box does not validate here, so it is not rewritten"); return false; }
+        }
+        var orig = (BoxRec[])recs.Clone();
+        uint highWater = ed.ReadU32(L.BoxHighWater);
+        int maxUsed = Array.FindLastIndex(recs, r => r.Used);
+        if (highWater >= L.BoxCapacity || highWater < Math.Max(0, maxUsed)) { ctx.Problems.Add($"Bottomless Box high-water +0x{L.BoxHighWater:X} reads {highWater} but record {maxUsed} is in use; it does not validate here"); return false; }
+        foreach (var r in box.Where(r => r.Key)) ctx.Problems.Add($"{r.Label} is a key item; key items do not go in the Bottomless Box");
+        foreach (var g in box.Where(r => r.Stackable).GroupBy(r => (r.Nibble, r.Stored)).Where(g => g.Count() > 1))
+            ctx.Problems.Add($"{g.First().Label} is listed {g.Count()} times in the Bottomless Box; a stack there is one record (give one quantity)");
+        foreach (var r in box.Where(r => r.Quantity > ushort.MaxValue)) ctx.Problems.Add($"{r.Label}: quantity {r.Quantity} does not fit the box record's 16 bits");
+        if (ctx.Problems.Count > 0) return false;
+
+        uint Typed(Resolved r) => r.Type | (uint)r.Stored;
+        var taken = new HashSet<int>();
+        var at = new int[box.Count];
+        Array.Fill(at, -1);
+        for (int j = 0; j < box.Count; j++)
+        {
+            int hit = Enumerable.Range(0, recs.Length).FirstOrDefault(i => recs[i].Used && !taken.Contains(i) && recs[i].Typed == Typed(box[j]), -1);
+            if (hit < 0) continue;
+            at[j] = hit; taken.Add(hit);
+            if (box[j].Stackable) recs[hit].QtyAndUse = (uint)box[j].Quantity | 0x10000u;
+        }
+        int removed = 0;
+        for (int i = 0; i < recs.Length; i++)
+            if (recs[i].Used && !taken.Contains(i)) { recs[i] = BoxRec.EmptyRec; removed++; ctx.Group("taken out of the Bottomless Box (the plan does not list them)", $"record {i} {orig[i].Typed:X8}"); }
+        int added = 0;
+        for (int j = 0; j < box.Count; j++)
+        {
+            if (at[j] >= 0) continue;
+            int i = Enumerable.Range(0, recs.Length).FirstOrDefault(k => !recs[k].Used && !orig[k].Used, -1);
+            if (i < 0) i = Enumerable.Range(0, recs.Length).FirstOrDefault(k => !recs[k].Used, -1);
+            if (i < 0) { ctx.Problems.Add($"the Bottomless Box ({L.BoxCapacity} records) is full; {box[j].Label} does not fit"); return false; }
+            var r = box[j];
+            int sort = SortKeyFor(r, sortKeys, ctx);
+            // Order: the sort key, then (as the game copies it from the inventory record) an index; the box's own index here.
+            recs[i] = new BoxRec { Typed = Typed(r), Order = ((uint)sort << 12) | (uint)i, QtyAndUse = (uint)r.Quantity | 0x10000u, Dur = (uint)r.Durability, Last = 0 };
+            at[j] = i;
+            added++;
+        }
+        for (int i = 0; i < recs.Length; i++)
+        {
+            if (recs[i].SameAs(orig[i])) continue;
+            int o = L.BoxBase + i * L.BoxRecordSize;
+            var r = recs[i];
+            ed.U32(o + L.BoxTyped, r.Typed, "bottomless box");
+            ed.U32(o + L.BoxOrder, r.Order, "bottomless box");
+            ed.U32(o + L.BoxQuantity, r.QtyAndUse, "bottomless box");
+            ed.U32(o + L.BoxDurability, r.Dur, "bottomless box");
+            ed.U32(o + L.BoxLast, r.Last, "bottomless box");
+        }
+        int mx = Array.FindLastIndex(recs, r => r.Used);
+        if (mx > highWater) ed.U32(L.BoxHighWater, (uint)mx, "bottomless box high-water");
+        ctx.Checks.Add($"Bottomless Box: {box.Count} item(s) -> {box.Count - added} kept on their record, {added} new, {removed} taken out; high-water {Math.Max(mx, (int)highWater)}");
+        ctx.Warnings.Add("Bottomless Box records written by the launcher (layout decoded 2026-11-18 from items the game put there; the order field's low bits are the box index here, the game copies the inventory index: needs in-game check)");
+        return true;
     }
 
     static bool IsHandTarget(int[] nIdx, int rec) =>
@@ -1265,9 +1363,10 @@ public sealed class DsrSaveWriter : ISaveWriter
         if (newWarn.Count > 0) fails.Add($"the reader warns about the output where it did not about the input: {string.Join(" | ", newWarn)}");
         if (res != null)
         {
-            string Sig(ItemCategory cat, int id, int q, int up, string? inf) => $"{cat}:{id}:{q}:{up}:{(string.IsNullOrEmpty(inf) || inf == "Normal" ? "" : inf)}";
-            var want = plan.Items!.Where((_, k) => !ctx.NotWritten.Contains(k)).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).OrderBy(x => x, StringComparer.Ordinal).ToList();
-            var got = after.Inventory.Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+            string Sig(ItemCategory cat, int id, int q, int up, string? inf, bool box) => $"{(box ? "box " : "")}{cat}:{id}:{q}:{up}:{(string.IsNullOrEmpty(inf) || inf == "Normal" ? "" : inf)}";
+            // Without ReplaceStorage the box is left alone: compare the held inventory only.
+            var want = plan.Items!.Where((_, k) => !ctx.NotWritten.Contains(k)).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion, i.InStorage)).OrderBy(x => x, StringComparer.Ordinal).ToList();
+            var got = after.Inventory.Where(i => plan.ReplaceStorage || !i.InStorage).Select(i => Sig(i.Category, i.Id, i.Quantity, i.Upgrade, i.Infusion, i.InStorage)).OrderBy(x => x, StringComparer.Ordinal).ToList();
             if (!want.SequenceEqual(got))
                 fails.Add($"inventory read back differs from the plan: missing [{string.Join(", ", want.Except(got).Take(8))}], extra [{string.Join(", ", got.Except(want).Take(8))}]");
             else cmp.Add($"inventory ({got.Count} items)");

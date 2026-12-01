@@ -150,6 +150,17 @@ public static class DsrSaveLayout
     /// <summary>u32 after the inventory array: highest record index in use (DSRSave web updateItemsNumber at 0xE370, -0x10 frame).
     /// Observed: equals the highest used index on long-played characters; 76 on two fresh Warriors whose highest is 73/74.</summary>
     public const int InventoryHighWater = InventoryBase + InventoryCapacity * RecordSize; // 0xE360
+
+    // ---- Bottomless Box (2026-11-18: items put in the box in game on a copy of a real save, before/after diff,
+    // docs/shared-box.md). A separate array of 2048 32-byte records at P + 0xE490 (all 2048 either used or exactly the empty
+    // pattern), then a u32 high-water mark (the last index used, like the inventory's). A record: +0 typed id (type nibble |
+    // id), +4 order (sort key << 12 | the inventory index it came from), +8 u16 quantity, +0xA u16 1, +0xC durability,
+    // +0x10 the inventory record's last u32, the rest 0. Empty: FFFFFFFF FFFFFFFF 00000000 FFFFFFFF, 16 zero bytes.
+    public const int BoxBase = P + 0xE490;        // 0xE494
+    public const int BoxCapacity = 2048;
+    public const int BoxRecordSize = 32;
+    public const int BoxHighWater = BoxBase + BoxCapacity * BoxRecordSize; // 0x1E494
+    public const int BoxTyped = 0x00, BoxOrder = 0x04, BoxQuantity = 0x08, BoxInUse = 0x0A, BoxDurability = 0x0C, BoxLast = 0x10;
     /// <summary>The attuned spells: 12 x (u32 spell id, u32 remaining uses × 3), packed to the front, empty = (-1, 0).
     /// OBSERVED in game-written saves of the DSR kit boots (2026-11-05): p9/p11 (3000, 87) / (3000, 90) for Soul Arrow
     /// (29 / 30 uses), p12 (4990, 12) (5990, 18) (3000, 90) = Floating Chaos 4 uses, Lightning Arrow 6, Soul Arrow 30; a

@@ -125,7 +125,6 @@ public sealed class Ds2SaveReader : ISaveReader
         }
         else warn.Add("world entry missing or too small: bosses not read");
 
-        warn.Add("Item storage (Bottomless Box) is not located in the save; InStorage is never set.");
         if (equipped.Spells.Any(s => s != null))
             warn.Add(AttunedSpellsNote + " the 14-entry array at +0x208 (its length matches the 14 spell entries of the equip index table; slots seen used: 1 on Michael's save, 4 on a sample save).");
 
@@ -189,7 +188,9 @@ public sealed class Ds2SaveReader : ISaveReader
                         upgrade = 0;
                         break;
                 }
-                items.Add(new InventoryItem(cat, id, qty, upgrade, infusion, itemName));
+                // The item box shares the main list: a record with the box flag is in the box (L.RecInBox).
+                bool inBox = start == L.InventoryStart && c[o + L.RecInBox] == 1;
+                items.Add(new InventoryItem(cat, id, qty, upgrade, infusion, itemName) { InStorage = inBox });
             }
         }
         return items;

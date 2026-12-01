@@ -103,7 +103,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
     // ---------------- internal model ----------------
 
     /// <summary>One held entry (common or key list) of the input slot.</summary>
-    sealed record Entry(bool Key, int Position, uint Handle, uint TypedId, uint Quantity, uint Index)
+    sealed record Entry(bool Key, int Position, uint Handle, uint TypedId, uint Quantity, uint Index, bool Storage = false)
     {
         public int Kind => (int)(TypedId >> 28);
         public int Id => (int)(TypedId & 0x0FFFFFFF);
@@ -134,6 +134,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
         public int? NewGaitemPos;          // gaitem table position allocated for this entry
         public uint Durability;
         public bool Placeholder;
+        public bool Storage;               // an entry of the storage box (the shared Bottomless Box), not held
         public uint IndexPos => Index & 0xFFF;
         public bool IsGaitemItem => (Handle & 0xF0000000) is TypeWeapon or TypeArmor;
     }
@@ -575,6 +576,12 @@ public sealed class Ds3SaveWriter : ISaveWriter
         public required int HeldCountDelta, KeyCountDelta;
         public required uint NewLastIndex;
         public required bool ItemsSet;
+        // The storage box (ReplaceStorage): its entries after the write, the input's entries it drops, its last-index field.
+        public bool StorageSet;
+        public List<Final> StorageFinals = [];
+        public List<Entry> StorageRemoved = [];
+        public uint StorageLastIndex;
+        public List<Resolved> StorageResolved = [];
     }
 
     static readonly int[] RightHandSlots = [1, 3, 5], LeftHandSlots = [0, 2, 4], RingSlots = [17, 18, 19, 20];
@@ -622,8 +629,24 @@ public sealed class Ds3SaveWriter : ISaveWriter
         uint thirdCount = Ds3SlotLayout.U32(d, L.HeldInventory + Ds3SlotLayout.ThirdCountRel);
         if (thirdCount != 0 || L.Entries(Ds3ItemList.Third).Any()) { c.Problems.Add("third item list is not empty; its purpose is unknown, so the inventory is not rewritten"); return null; }
         uint storageCount = Ds3SlotLayout.U32(d, L.Storage);
-        if (storageCount != 0 || L.Entries(Ds3ItemList.Storage).Any())
-        { c.Problems.Add($"storage box holds {storageCount} item(s): the plan's list covers held items only and stored-item decoding is unverified, so the inventory is not rewritten (empty the box in game first)"); return null; }
+        var stored = ReadList(d, L.Storage, Ds3SlotLayout.CommonCap, false).Select(e => e with { Storage = true }).ToList();
+        if (!plan.ReplaceStorage)
+        {
+            if (storageCount != 0 || L.Entries(Ds3ItemList.Storage).Any())
+            { c.Problems.Add($"storage box holds {storageCount} item(s) and the plan does not list the box (ReplaceStorage), so the inventory is not rewritten"); return null; }
+            if (plan.Items?.Any(p => p.InStorage) == true) { c.Problems.Add("plan items marked InStorage need ReplaceStorage"); return null; }
+        }
+        else
+        {
+            // The storage block has the held block's shape (decoded 2026-11-18 from items put in the box in game): count =
+            // its entries, then 0x780 records (handle, typed id, quantity, index), an empty key list and third list, and a
+            // last-index field (0x80 + the last position used).
+            if (storageCount != stored.Count) { c.Problems.Add($"storage count {storageCount} != {stored.Count} storage entries; the box does not validate"); return null; }
+            if (Ds3SlotLayout.U32(d, L.Storage + Ds3SlotLayout.KeyCountRel) != 0 || Ds3SlotLayout.U32(d, L.Storage + Ds3SlotLayout.ThirdCountRel) != 0)
+            { c.Problems.Add("the storage box's second or third list is not empty; their purpose is unknown, so the box is not rewritten"); return null; }
+            var badStore = stored.Where(e => HandleTypeFor(e.Kind) != (e.Handle & 0xF0000000)).ToList();
+            if (badStore.Count > 0) { c.Problems.Add($"{badStore.Count} storage entr(ies) whose handle type does not match the item id type; the box does not validate"); return null; }
+        }
         var gaitemIds = new Dictionary<uint, uint>();
         {
             int o = L.GaitemStart;
@@ -635,9 +658,9 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 o += large ? Ds3SlotLayout.GaitemLarge : Ds3SlotLayout.GaitemSmall;
             }
         }
-        foreach (var e in existing.Where(e => e.IsWeaponOrArmor))
+        foreach (var e in existing.Concat(plan.ReplaceStorage ? stored : []).Where(e => e.IsWeaponOrArmor))
             if (!gaitemIds.TryGetValue(e.Handle, out uint gid) || gid != e.TypedId)
-            { c.Problems.Add($"held entry {e.Position} (handle 0x{e.Handle:X8}) has no matching gaitem entry; inventory does not validate"); return null; }
+            { c.Problems.Add($"{(e.Storage ? "storage" : "held")} entry {e.Position} (handle 0x{e.Handle:X8}) has no matching gaitem entry; inventory does not validate"); return null; }
         var byIndex = held.GroupBy(e => e.IndexPos).ToDictionary(g => g.Key, g => g.ToList());
         if (byIndex.Values.Any(g => g.Count > 1)) { c.Problems.Add("two held entries share an index position; inventory does not validate"); return null; }
         foreach (var e in held)
@@ -683,14 +706,17 @@ public sealed class Ds3SaveWriter : ISaveWriter
         // --- resolve the plan's items ---
         var items = plan.Items ?? [];
         var resolved = new List<Resolved>();
+        var storeResolved = new List<Resolved>();
         for (int i = 0; i < items.Count; i++)
         {
             if (items[i] is null) { c.Problems.Add($"Items[{i}] is null"); continue; }
             var r = Resolve(c, items[i], i, allowMod);
-            if (r != null) resolved.Add(r);
+            if (r != null) (items[i].InStorage ? storeResolved : resolved).Add(r);
         }
-        foreach (var g in resolved.Where(r => r.Kind == 4 || r.IsAmmo || r.Kind == 2).GroupBy(r => r.Typed))
-            if (g.Count() > 1) c.Problems.Add($"item 0x{g.Key:X8} is listed {g.Count()} times; list a stackable item or a ring once");
+        foreach (var list in new[] { resolved, storeResolved })
+            foreach (var g in list.Where(r => r.Kind == 4 || r.IsAmmo || r.Kind == 2).GroupBy(r => r.Typed))
+                if (g.Count() > 1) c.Problems.Add($"item 0x{g.Key:X8} is listed {g.Count()} times{(list == storeResolved ? " in the storage box" : "")}; list a stackable item or a ring once");
+        foreach (var r in storeResolved.Where(r => r.Key)) c.Problems.Add($"Items[{r.PlanIndex}] {Describe(r.Typed)} is a key item; key items do not go in the storage box");
         if (c.Problems.Count > 0) return null;
 
         // --- match plan items with existing entries ---
@@ -889,6 +915,61 @@ public sealed class Ds3SaveWriter : ISaveWriter
             byPlan[r.PlanIndex] = f;
         }
 
+        // --- the storage box (ReplaceStorage): it becomes exactly the plan's InStorage items ---
+        var storeFinals = new List<Final>();
+        var storeRemoved = new List<Entry>();
+        uint storeLast = Ds3SlotLayout.U32(d, L.Storage + Ds3SlotLayout.LastIndexRel);
+        if (plan.ReplaceStorage)
+        {
+            var storeUsed = new HashSet<Entry>();
+            var storeAt = new Dictionary<int, Entry>();
+            foreach (var r in storeResolved)
+            {
+                var e = stored.FirstOrDefault(x => !storeUsed.Contains(x) && x.TypedId == r.Typed);
+                if (e != null) { storeAt[r.PlanIndex] = e; storeUsed.Add(e); }
+            }
+            storeRemoved = stored.Where(e => !storeUsed.Contains(e)).ToList();
+            var freeStore = new Queue<int>(Enumerable.Range(0, Ds3SlotLayout.CommonCap).Where(p => !stored.Any(e => e.Position == p))
+                .Concat(storeRemoved.Select(e => e.Position).OrderBy(p => p)));
+            foreach (var r in storeResolved)
+            {
+                if (storeAt.TryGetValue(r.PlanIndex, out var e))
+                {
+                    var f = FromExisting(e);
+                    f.Storage = true;
+                    f.Plan = r;
+                    if (r.Kind is 4 || r.IsAmmo) f.Quantity = (uint)r.Quantity;
+                    storeFinals.Add(f);
+                    continue;
+                }
+                if (!freeStore.TryDequeue(out int pos)) { c.Problems.Add($"the storage box is full ({Ds3SlotLayout.CommonCap} entries)"); return null; }
+                uint handle;
+                int? gpos = null;
+                if (r.NeedsGaitem)
+                {
+                    if (gaitemNext >= gaitemFree.Count) { c.Problems.Add($"gaitem table is full ({Ds3SlotLayout.GaitemCount} entries)"); return null; }
+                    gpos = gaitemFree[gaitemNext++];
+                    handle = (r.Kind == 0 ? TypeWeapon : TypeArmor) | GaitemHandleFlags | (uint)gpos.Value;
+                }
+                else handle = HandleTypeFor(r.Kind) | (uint)r.StoredId;
+                uint indexPos = (uint)(CommonIndexBase + pos);
+                // Part of a stack that is also held (goods share one handle between the bag and the box): the game's box
+                // record copies the held record's index (2026-11-18 deposit, Throwing Knife 0x018240A0 in both). A box
+                // record with its own 0x80 + box position index was merged back into the held stack at load (2026-12-01).
+                var heldTwin = r.NeedsGaitem ? null : finals.FirstOrDefault(f => !f.Key && f.Handle == handle);
+                var nf = new Final
+                {
+                    Key = false, Position = pos, Handle = handle, TypedId = r.Typed, Quantity = (uint)r.Quantity,
+                    Index = heldTwin?.Index ?? (((SortKeyFor(c, r, facts) & 0xFFFFF) << 12) | indexPos), Plan = r, NewGaitemPos = gpos,
+                    Durability = r.NeedsGaitem ? DurabilityFor(c, r, facts) : 0, Storage = true,
+                };
+                storeLast = Math.Max(storeLast, indexPos);
+                storeFinals.Add(nf);
+                if (gpos != null) allocations.Add(nf);
+            }
+            c.Checks.Add($"storage box: {storeResolved.Count} item(s) -> {storeAt.Count} kept on their entry, {storeResolved.Count - storeAt.Count} new, {storeRemoved.Count} taken out");
+        }
+
         // --- equipment ---
         var removedSet = removed.ToHashSet();
         Final? FinalOf(Entry? e) => e == null ? null : finals.FirstOrDefault(f => f.Original == e);
@@ -1010,6 +1091,8 @@ public sealed class Ds3SaveWriter : ISaveWriter
             Equip = wanted, EquipChanged = equipChanged, QuickToClear = quickClear, QuickIdCopy = quickCopy, AutoKept = autoKept, Resolved = resolved,
             HeldCountDelta = heldAdded - removed.Count(e => !e.Key), KeyCountDelta = keyAdded - removed.Count(e => e.Key),
             NewLastIndex = lastIndex, ItemsSet = itemsSet, Repairs = repairs,
+            StorageSet = plan.ReplaceStorage, StorageFinals = storeFinals, StorageRemoved = storeRemoved, StorageLastIndex = storeLast,
+            StorageResolved = storeResolved,
         };
     }
 
@@ -1271,6 +1354,26 @@ public sealed class Ds3SaveWriter : ISaveWriter
             int o = EntryOff(f.Key, f.Position);
             ed.WriteU32(o, f.Handle); ed.WriteU32(o + 4, f.TypedId); ed.WriteU32(o + 8, f.Quantity); ed.WriteU32(o + 12, f.Index);
         }
+        // 4b. The storage box: removed entries as the game leaves them (handle 0, id 0xFFFFFFFF, quantity 0, index 0: observed
+        //     where it moved items out of the held list into the box), kept and new entries, count = entries, last index.
+        if (ip.StorageSet)
+        {
+            int sb = L.Storage;
+            int StoreOff(int pos) => sb + 4 + pos * Ds3SlotLayout.EntrySize;
+            foreach (var e in ip.StorageRemoved)
+            {
+                int o = StoreOff(e.Position);
+                ed.WriteU32(o, 0); ed.WriteU32(o + 4, EmptyId); ed.WriteU32(o + 8, 0); ed.WriteU32(o + 12, 0);
+            }
+            foreach (var f in ip.StorageFinals)
+            {
+                if (f.Original != null && f.Original.TypedId == f.TypedId && f.Original.Quantity == f.Quantity && f.Original.Index == f.Index) continue;
+                int o = StoreOff(f.Position);
+                ed.WriteU32(o, f.Handle); ed.WriteU32(o + 4, f.TypedId); ed.WriteU32(o + 8, f.Quantity); ed.WriteU32(o + 12, f.Index);
+            }
+            if (ed.U32(sb) != (uint)ip.StorageFinals.Count) ed.WriteU32(sb, (uint)ip.StorageFinals.Count);
+            if (ed.U32(sb + Ds3SlotLayout.LastIndexRel) != ip.StorageLastIndex) ed.WriteU32(sb + Ds3SlotLayout.LastIndexRel, ip.StorageLastIndex);
+        }
         // 5. Counters: held count moves by the number of entries added/removed (it is real entries + 2 in every slot seen);
         //    key count is the exact key entry count; the held last-index field is the high-water mark of 0x80 + position.
         ed.WriteU32(held, (uint)(ed.U32(held) + ip.HeldCountDelta));
@@ -1490,6 +1593,18 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 {
                     var missing = expect.Except(got).Take(5); var extra = got.Except(expect).Take(5);
                     c.Problems.Add($"re-read inventory != plan (missing {string.Join(", ", missing)}; extra {string.Join(", ", extra)})");
+                }
+                if (ip.StorageSet)
+                {
+                    var wantBox = ip.StorageResolved.Select(r => ((int)(r.Typed & 0x0FFFFFFF), r.Quantity)).OrderBy(x => x).ToList();
+                    var gotBox = ch.Inventory.Where(x => x.InStorage).Select(x => (x.Id, x.Quantity)).OrderBy(x => x).ToList();
+                    if (!wantBox.SequenceEqual(gotBox))
+                        c.Problems.Add($"re-read storage box != plan (missing {string.Join(", ", wantBox.Except(gotBox).Take(5))}; extra {string.Join(", ", gotBox.Except(wantBox).Take(5))})");
+                    uint sc = Ds3SlotLayout.U32(NL.Data, NL.Storage);
+                    if (sc != NL.Entries(Ds3ItemList.Storage).Count()) c.Problems.Add($"storage count {sc} != storage entries");
+                    uint sl = Ds3SlotLayout.U32(NL.Data, NL.Storage + Ds3SlotLayout.LastIndexRel);
+                    if (ip.StorageFinals.Any(f => f.Original == null && (f.Index & 0xFFF) == CommonIndexBase + f.Position && (f.Index & 0xFFF) > sl)) c.Problems.Add("a new storage entry's index is above the storage last-index field");
+                    if (c.Problems.Count == 0) c.Checks.Add($"storage box: {gotBox.Count} entr(ies) read back as planned, count {sc}, last index 0x{sl:X}");
                 }
                 foreach (var r in ip.Resolved)
                 {
