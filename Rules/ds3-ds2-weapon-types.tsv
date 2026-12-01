@@ -1,7 +1,7 @@
 # DS3 weapon class -> DS2 WeaponTypeParam (each DS2 type is one moveset family). First matching row wins.
 # A DS3 weapon whose English name is also a DS2 weapon takes that DS2 weapon's own type and moveset instead (shared
 # weapons, e.g. Claymore, Uchigatana); Rules/ds3-ds2-overrides.tsv beats both.
-# match: name:TEXT (name contains), weight>=N, parry (shield can parry), dual (DS3 paired weapon), else *
+# match: name:TEXT (name contains), weight>=N, parry (shield can parry), dual (DS3 paired weapon), art:N (DS3 weapon art id), else *
 # ds3WeaponCategory	ds3Wepmotion	match	ds2Type	note
 0	20	*	44	dagger
 1	23	*	141	straight sword (Longsword)
@@ -39,5 +39,6 @@
 11	46	name:Heavy	386	heavy crossbow
 11	46	*	380	crossbow
 12	47	*	460	greatshield
+12	48	art:90	410	small shield: DS3 small-shield Parry art 90 (Hawkwood's, Iron Round, Elkhorn, Caduceus Round, Red and White, Leather Shield...; DS3 enableParry is 0 on them, so the parry line below missed them until 2026-12-01)
 12	48	parry	410	small shield (DS3 shield that can parry)
 12	48	*	430	medium shield

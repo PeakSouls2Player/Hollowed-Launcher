@@ -105,6 +105,27 @@ public static class DsrWeapons
         }
         double Ds3Value(PARAM.Row d3, (string Dsr, string Ds3) f) => (Get(d3, f.Ds3) + (f.Dsr == "attackBaseMagic" ? Get(d3, "atkBaseDark") : 0)) * ratio[f.Dsr];
 
+        // 2026-12-01 (anim survey): a DS3 shield's L2 skill picks the DSR shield set. DS3 names it as a weapon art; DSR has
+        // the same three behaviours as whole sets: Shield Bash / Shield Strike (FMG 70004 / 70057) = DSR's bash-instead-of-
+        // parry set spAtk 93 (Pierce, Spiked, Crystal Shield); a Parry art (FMG 70001) = the DSR behaviour variation the
+        // shared shields with that art have (art 90: small shields, 4801; art 91: 4800). Only when the class list has it.
+        var arts3 = ds3["SwordArtsParam"];
+        int ArtText(PARAM.Row d) => arts3[I(d, "swordArtsParamId")] is { } a ? I(a, "textId") : 0;
+        var parryVar = pairs.Where(p => I(p.D3, "weaponCategory") == 12 && ArtText(p.D3) == 70001)
+            .GroupBy(p => I(p.D3, "swordArtsParamId")).ToDictionary(g => g.Key, g => g.GroupBy(p => I(p.R, "behaviorVariationId")).OrderByDescending(x => x.Count()).First().Key);
+        List<PARAM.Row> ShieldSet(PARAM.Row d3, List<PARAM.Row> list, out string why)
+        {
+            why = "";
+            if (I(d3, "weaponCategory") != 12) return list;
+            if (ArtText(d3) is 70004 or 70057 && list.Where(r => I(r, "spAtkcategory") == 93).ToList() is { Count: > 0 } bash)
+            { why = $"; DS3 skill Shield Bash ({I(d3, "swordArtsParamId")}) -> DSR bash set spAtk 93"; return bash; }
+            if (ArtText(d3) == 70001 && parryVar.TryGetValue(I(d3, "swordArtsParamId"), out int v)
+                && list.Where(r => I(r, "behaviorVariationId") == v && I(r, "spAtkcategory") is 0 or 91 && (I(d3, "spAtkCategory") == 91) == (I(r, "spAtkcategory") == 91)).ToList() is { Count: > 0 } parry
+                && parry.Count < list.Count)
+            { why = $"; DS3 Parry art {I(d3, "swordArtsParamId")} -> DSR shields of variation {v}"; return parry; }
+            return list;
+        }
+
         Directory.CreateDirectory(OutDsr("parts"));
         var lines = new List<string> { "ds3Id\tname\tkind\thow\tdsrTemplate\ttemplateName\tdsrId\tdsrModel\ttemplateModel\tds3Model\tresult\tnotes\tds3Cat\tds3Motion" };
         var newRows = new List<PARAM.Row>();
@@ -142,6 +163,7 @@ public static class DsrWeapons
                 if (matching.Count > 0) list = matching;
             }
             string how = curvedGreat ? "curved greatsword → 25" : m >= 0 ? $"moveset {motion}→{m}" : $"class {cat}→{c}";
+            if (list.Count > 0) { list = ShieldSet(d3, list, out string setWhy); how += setWhy; }
             if (list.Count == 0) { lines.Add($"{d3.ID}\t{name}\t{kind}\tUNMAPPED cat {cat} motion {motion}\t\t\t\t\t\t\tskip\t"); unmapped++; continue; }
             bool inf = Ds3Infusable(d3);
             double weight = Get(d3, "weight") * ratio["weight"];

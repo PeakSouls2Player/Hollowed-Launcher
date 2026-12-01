@@ -133,6 +133,8 @@ public static class WeaponMap
         "*" => true,
         "parry" => I(r, "enableParry") != 0,
         "dual" => I(r, "isDualBlade") != 0,
+        // 2026-12-01: the DS3 weapon art (SwordArtsParam id), e.g. art:90 = DS3's small-shield Parry
+        _ when match.StartsWith("art:") => I(r, "swordArtsParamId") == int.Parse(match[4..]),
         _ when match.StartsWith("name:") => name.Contains(match[5..], StringComparison.OrdinalIgnoreCase),
         _ when match.StartsWith("weight>=") => Get(r, "weight") >= double.Parse(match[8..], System.Globalization.CultureInfo.InvariantCulture),
         _ => throw new FormatException("rule match " + match),

@@ -79,6 +79,8 @@ public static class DsrFromDs2
         var prevK = DsrWeapons.Rows(DsrWeapons.PrevDsr("ds2-weapons.tsv")).Where(r => r["result"] is "ok" or "pending" && int.TryParse(r["dsrId"], out _))
             .GroupBy(r => int.Parse(r["ds2Item"])).ToDictionary(g => g.Key, g => (int.Parse(g.First()["dsrId"]) - FamilyBase) / 1000);
         int k = prevK.Count == 0 ? 0 : prevK.Values.Max() + 1;
+        bool QuickParry(PARAM.Row w2) => ds2["WeaponActionCategoryParam"][I(w2, "weaponActionCategoryId")] is { } wac
+            && ds2["WeaponAttackMotionParam"][I(wac, "atkIdSingle1HandStrong1st")] is { } wam && I(wam, "attackAnim") == 44010290;
         foreach (var (item, w, r, name) in players.OrderBy(p => p.Item.ID))
         {
             if (byName.ContainsKey(Survey.Norm(name))) { same++; continue; }
@@ -92,6 +94,14 @@ public static class DsrFromDs2
             var list = dsrBases.Where(x => I(x, "wepmotionCategory") == mc.Item1 && I(x, "weaponCategory") == mc.Item2).ToList();
             if (list.Count == 0) list = dsrBases.Where(x => I(x, "wepmotionCategory") == mc.Item1).ToList();
             if (casts == "" && name.Contains("Greatbow")) casts = "spatk=83";
+            // 2026-12-01 (anim survey): DS2's quick parry (the small-shield parry animation 44010290 on the shield's L2 /
+            // 1H Strong slot: Buckler, Magic Shield, Manikin Shield, Phoenix Parma, Transgressor's Leather Shield) is DSR's
+            // Buckler / Target Shield set, spAtk 91.
+            if (mc.Item2 == 12 && !casts.Contains("spatk=") && QuickParry(w)) casts = casts == "" ? "spatk=91" : casts + ";spatk=91";
+            // casts "var=N": DSR shields of behaviour variation N (4801 = DSR's small shields: Small Leather, Leather, Plank ...)
+            foreach (string part in casts.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => p.StartsWith("var=")))
+            { int v = int.Parse(part[4..]); if (list.Any(x => I(x, "behaviorVariationId") == v)) list = list.Where(x => I(x, "behaviorVariationId") == v).ToList(); }
+            casts = string.Join(";", casts.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith("var=")));
             if (casts.StartsWith("spatk=")) { int sp = int.Parse(casts[6..]); if (list.Any(x => I(x, "spAtkcategory") == sp)) list = list.Where(x => I(x, "spAtkcategory") == sp).ToList(); casts = ""; }
             if (casts != "" && list.Where(x => I(x, casts == "sorc" ? "enableMagic" : casts == "mir" ? "enableMiracle" : "enableSorcery") == 1).ToList() is { Count: > 0 } casting) list = casting;
             int usual = list.GroupBy(x => I(x, "spAtkcategory")).OrderByDescending(g => g.Count()).First().Key;

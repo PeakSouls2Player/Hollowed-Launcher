@@ -95,6 +95,50 @@ public static class Map
 
     sealed record Override(string Ds1Name, string Action, string Value, string Why);
 
+    /// <summary>
+    /// 2026-12-01 (anim survey, part A): what a DS1 shield / bow does on L2 or its shot must survive the class rule, which
+    /// only looks at plain movesets (spAtkCategory 0) and weight.
+    /// <list type="bullet">
+    /// <item>Same set: DS3 kept DS1's numbers for several shield and bow sets (bows 81-85, shields 91 / 93 / 94 / 126).
+    /// A DS1 shield or bow on such a set takes the nearest-weight DS3 row of the same set (DS1 Crystal Shield, spAtk 93
+    /// bash instead of parry -> Pierce Shield; DS1 Darkmoon Bow, short-bow set 81 -> Short / Composite Bow).</item>
+    /// <item>Parry: a DS1 shield that parries (enableParry 1) whose class template's skill is not Parry (DS3 art 60/70/80
+    /// "Weapon Skill" = L2 plays the right weapon's skill; Shield Bash) takes a template whose skill is Parry: the parry
+    /// art DS3 gives the shared shields of the same DS1 behaviour variation (4801 small: art 90, 4800 medium: art 91), on
+    /// the class's plain or usual set and the class's usual behaviour variation (no spell-parry burst), nearest weight.</item>
+    /// </list>
+    /// Returns null when the class template already fits.
+    /// </summary>
+    static ((PARAM.Row Row, string Name) T, string How)? ShieldOrBowSet(PARAM.Row r, string kind, List<(PARAM.Row Row, string Name)> ofClass,
+        List<(PARAM.Row D1, PARAM.Row D3, string Name)> pairs, GameParams ds3, double weight)
+    {
+        if (kind is not ("shield" or "ranged")) return null;
+        (PARAM.Row Row, string Name) Nearest(IEnumerable<(PARAM.Row Row, string Name)> p) =>
+            p.OrderBy(x => Math.Abs(Get(x.Row, "weight") - weight)).ThenBy(x => x.Row.ID).First();
+        int sp = I(r, "spAtkcategory");
+        var same = ofClass.Where(x => sp != 0 && I(x.Row, "spAtkCategory") == sp && I(x.Row, "isDualBlade") == 0).ToList();
+        if (same.Count > 0) { var t = Nearest(same); return (t, $"same set: DS1 spAtk {sp} = DS3 spAtk {sp}, nearest weight ({weight} vs {Get(t.Row, "weight")})"); }
+        if (kind != "shield" || I(r, "enableParry") == 0) return null;
+        var arts = ds3["SwordArtsParam"];
+        bool Parries(PARAM.Row w) => arts[I(w, "swordArtsParamId")] is { } a && I(a, "textId") == 70001;   // FMG 70001 "Parry"
+        var cls = ofClass.Where(x => I(x.Row, "isDualBlade") == 0).ToList();
+        if (cls.Count == 0) return null;
+        // the class template the caller picked can parry already: keep it
+        var plain = cls.Where(x => I(x.Row, "spAtkCategory") == 0).ToList();
+        int usualSp = cls.GroupBy(x => I(x.Row, "spAtkCategory")).OrderByDescending(g => g.Count()).First().Key;
+        int usualVar = cls.GroupBy(x => I(x.Row, "behaviorVariationId")).OrderByDescending(g => g.Count()).First().Key;
+        var classPick = (plain.Count > 0 ? plain : cls).OrderBy(x => I(x.Row, "weaponCategory") == I(r, "weaponCategory") ? 0 : 1).ThenBy(x => Math.Abs(Get(x.Row, "weight") - weight)).ThenBy(x => x.Row.ID).First();
+        if (Parries(classPick.Row)) return null;
+        int bv = I(r, "behaviorVariationId");
+        int wantArt = pairs.Where(p => I(p.D1, "behaviorVariationId") == bv && I(p.D1, "wepmotionCategory") == I(r, "wepmotionCategory") && Parries(p.D3))
+            .GroupBy(p => I(p.D3, "swordArtsParamId")).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+        var pool = cls.Where(x => Parries(x.Row) && (wantArt == 0 || I(x.Row, "swordArtsParamId") == wantArt)
+            && I(x.Row, "spAtkCategory") is var s && (s == 0 || s == usualSp) && I(x.Row, "behaviorVariationId") == usualVar).ToList();
+        if (pool.Count == 0) return null;
+        var t2 = Nearest(pool);
+        return (t2, $"parry: DS1 parries (enableParry 1, variation {bv}), the class pick {classPick.Name} has skill {I(classPick.Row, "swordArtsParamId")} (no parry); Parry art {I(t2.Row, "swordArtsParamId")}, nearest weight ({weight} vs {Get(t2.Row, "weight")})");
+    }
+
     static int Weapons(GameParams ds1, ItemText t1, GameParams ds3, ItemText t3)
     {
         var overrides = File.Exists(Path.Combine(Ds3From1.Rules, "ds1-ds3-weapon-overrides.tsv"))
@@ -181,6 +225,7 @@ public static class Map
                 // same weaponCategory first, then nearest weight
                 template = pool.OrderBy(x => I(x.Row, "weaponCategory") == I(r, "weaponCategory") ? 0 : 1).ThenBy(x => Math.Abs(Get(x.Row, "weight") - weight)).ThenBy(x => x.Row.ID).First();
                 how = $"class: wepmotionCategory {I(r, "wepmotionCategory")} → {motion}{(school != "" ? $", {school}" : "")}, plain moveset, nearest weight ({weight} vs {Get(template.Row, "weight")})";
+                if (ShieldOrBowSet(r, kind, ofClass, pairs, ds3, weight) is { } set) { template = set.T; how = set.How; }
             }
 
             bool shield = kind == "shield";
