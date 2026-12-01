@@ -1,0 +1,7 @@
+std_id	name	ds3Id	ds2Id	template	result	notes
+ring.ds3.young-dragon-ring	Young Dragon Ring	20230	44230000	40010000	ok	1 instructions; icon: DS3 5050; sorceries x1.12 (DS3 x1.12); DS2 kind 0x34 by order next to Sun Seal miracles 0x35: check in game
+ring.ds3.morne-s-ring	Morne's Ring	20250	44250000	40010000	ok	1 instructions; icon: DS3 5054; miracles x1.12 (DS3 x1.12); DS2 Sun Seal kind 0x35
+ring.ds3.great-swamp-ring	Great Swamp Ring	20240	44240000	40010000	ok	1 instructions; icon: DS3 5052; pyromancies x1.12 (DS3 x1.12); DS2 kind 0x36 by order after miracles 0x35: check in game
+ring.ds3.witch-s-ring	Witch's Ring	20241	44241000	40010000	ok	1 instructions; icon: DS3 5053; pyromancies x1.2 (DS3 x1.2); DS2 kind 0x36 by order: check in game
+ring.ds3.carthus-milkring	Carthus Milkring	20450	44450000	41020000	ok	1 instructions; icon: DS3 5084; DEX +3 (DS2 Dexterity Ring kind 0x0B); its roll hiding (DS3 state 291) has no DS2 effect
+ring.res.all	Fleshbite Ring	20131	44131000	40150000	ok	3 instructions; icon: DS3 5035; poison/bleed +6, curse +16 (DS3 +60 each; DS2 Poisonbite +15 = DS3 +150, Cursebite +40 = DS3 +150); frost has no DS2 status

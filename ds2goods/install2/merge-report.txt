@@ -1,0 +1,5 @@
+ItemParam.param: +1 rows, 0 changed
+CHANGED non-param file SpEffectActiveItem.emevd (28872 -> 28984 bytes)
+itemname.fmg: +1 entries
+detailedexplanation.fmg: +1 entries
+1 model/icon files; 1 new items
