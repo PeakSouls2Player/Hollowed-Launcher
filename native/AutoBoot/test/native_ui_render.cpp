@@ -209,6 +209,7 @@ int wmain(int argc, wchar_t** argv) {
         v.page = pageName;
         v.native = tabs.NativePage();
         if (!v.native) v.rows = tabs.Rows(model);
+        if (tabs.Selected() < 0) tabs.Move(+1, model);
         v.selected = tabs.Selected();
         v.display = D;
         v.prevKey = game == GameId::Dsr ? "[" : "Q";

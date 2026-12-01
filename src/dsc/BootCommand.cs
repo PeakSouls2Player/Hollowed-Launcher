@@ -358,13 +358,22 @@ public static class BootCommand
         var host = new OverlayHost
         {
             CharacterProvider = () => new OverlayCharacter("Sample character", 42, 3, ["This card comes from dsc boot --overlay", "The launcher will send the shared character"]),
+            // Every bonfire of data/difficulty/bonfires.tsv, as the launcher's list carries them (real ids, names and
+            // areas), so the travel pages show what a player sees, pictures included; the four samples if the table is
+            // not found.
             DestinationProvider = () =>
-            [
-                new OverlayDestination(Game.Ds3, 14000000, "Firelink Shrine", "Firelink Shrine (sample)", 1),
-                new OverlayDestination(Game.Ds3, 13000009, "High Wall of Lothric", "High Wall of Lothric (sample)", 2),
-                new OverlayDestination(Game.Ds2, 10670000, "The Far Fire", "Majula (sample)", 1),
-                new OverlayDestination(Game.Dsr, 1012960, "Firelink Shrine", "Firelink Shrine (sample)", 1),
-            ],
+            {
+                var table = DSCollection.Core.Difficulty.TierTable.Load();
+                if (table.Bonfires.Count > 0)
+                    return table.Bonfires.Select(b => new OverlayDestination(b.Game, b.Id, b.Name, b.Area, b.Tier)).ToList();
+                return
+                [
+                    new OverlayDestination(Game.Ds3, 14000000, "Firelink Shrine", "Firelink Shrine (sample)", 1),
+                    new OverlayDestination(Game.Ds3, 13000009, "High Wall of Lothric", "High Wall of Lothric (sample)", 2),
+                    new OverlayDestination(Game.Ds2, 10670000, "The Far Fire", "Majula (sample)", 1),
+                    new OverlayDestination(Game.Dsr, 1012960, "Firelink Shrine", "Firelink Shrine (sample)", 1),
+                ];
+            },
         };
         host.Received += e =>
         {

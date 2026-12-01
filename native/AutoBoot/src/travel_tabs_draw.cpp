@@ -270,12 +270,31 @@ void DrawTabs(ImDrawList* dl, const PageView& v, ImFont* font, float scale) {
         const float ty = D.y * L.titleY;
         nativeui::Text(dl, pen, L.titleSize, ImVec2(D.x * L.titleX, ty), Rgb(0xC8BE9E), selArea.c_str());
         dl->AddLine(ImVec2(D.x * L.titleX, ty + lh * 0.55f), ImVec2(c1.x - 8 * k, ty + lh * 0.55f), Rgb(0x6E5F41), std::max(1.0f, k));
-        // The game's picture of its own bonfire, to the right, has nothing to do with this page: the page's game instead.
+        // DS3 shows the selected bonfire's picture to the right of its list: the selected bonfire's Codex picture here
+        // (the launcher's bonfire art where the Codex has none), else the page's game.
         const ImVec2 p0(D.x * 0.5333f, D.y * 0.3287f), p1(D.x * 0.7568f, D.y * 0.5741f);
         dl->AddRectFilled(p0, p1, Rgb(0x0B0A09));
+        ID3D11ShaderResourceView* pic = nullptr;
+        if (sel >= 0) {
+            const int id = fires[sel].row->id;
+            if (const CodexPictures* codex = CodexPicturesOf(v.page)) {
+                auto it = codex->find(id);
+                if (it != codex->end() && !it->second.first.empty()) pic = menu_style::Picture(it->second.first);
+            }
+            if (!pic && !v.artDir.empty())
+                pic = menu_style::Picture(v.artDir + L"/" + std::wstring(v.page.begin(), v.page.end()) + L"/" + std::to_wstring(id) + L".jpg");
+        }
+        if (pic) {
+            const float boxAspect = (p1.x - p0.x) / (p1.y - p0.y), picAspect = 16.0f / 9.0f;
+            float u0 = 0, u1 = 1, v0 = 0, v1 = 1;
+            if (boxAspect < picAspect) { float keep = boxAspect / picAspect; u0 = (1 - keep) * 0.5f; u1 = 1 - u0; }
+            else { float keep = picAspect / boxAspect; v0 = (1 - keep) * 0.5f; v1 = 1 - v0; }
+            dl->AddImage(reinterpret_cast<ImTextureID>(pic), p0, p1, ImVec2(u0, v0), ImVec2(u1, v1));
+        } else {
+            const float tw = nativeui::TextWidth(pen, 1.25f, pageTitle.c_str());
+            nativeui::Text(dl, pen, 1.25f, ImVec2((p0.x + p1.x - tw) * 0.5f, (p0.y + p1.y) * 0.5f), Rgb(0xC8BE9E), pageTitle.c_str());
+        }
         dl->AddRect(p0, p1, Rgb(0x6E5F41, 0.8f), 0, 0, std::max(1.0f, k));
-        const float tw = nativeui::TextWidth(pen, 1.25f, pageTitle.c_str());
-        nativeui::Text(dl, pen, 1.25f, ImVec2((p0.x + p1.x - tw) * 0.5f, (p0.y + p1.y) * 0.5f), Rgb(0xC8BE9E), pageTitle.c_str());
     } else if (g == GameId::Ds2) {
         // DS2's blue title bar carries the bonfire's name and the bar under it the area: both repainted with ours.
         const ImVec2 t0(D.x * 0.1722f, D.y * 0.1575f), t1(D.x * 0.7805f, D.y * 0.1895f);

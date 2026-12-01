@@ -248,6 +248,8 @@ bool Update(ULONGLONG now, const overlay::Model& model, bool pipeConnected, bool
     if (show) {
         if ((pressed & 0x0100) || key[0]) g_tabs->Step(-1);  // LB / the page-back key
         if ((pressed & 0x0200) || key[1]) g_tabs->Step(+1);  // RB / the page-on key
+        // Another game's page opens on its first bonfire, as each game's own list opens with its first entry lit.
+        if (!g_tabs->NativePage() && g_tabs->Selected() < 0) g_tabs->Move(+1, model);
         if (!g_tabs->NativePage()) {
             if ((pressed & 0x0001) || key[2]) MoveRow(-1, model);
             if ((pressed & 0x0002) || key[3]) MoveRow(+1, model);
