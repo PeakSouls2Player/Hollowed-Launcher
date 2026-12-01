@@ -3,7 +3,9 @@
 # fires a clone of DSR bullet chain "bullet" (bullets 1990000+100k, AtkParam_Pc 9990000+10k = corr% of the weapon AR;
 # corr 0 = the template bullet's own attack), from TAE event 2 at "dummy" in the listed entries ("locals") of the weapon's
 # category TAE, at "times" (seconds, or "hit" = the entry's first hit). overrides: Bullet field=value;... on the first bullet.
-# Column 11 "clone=F;cat=N;dsr=ID": an item outside the moveset porter (shields): new override TAE aN of class aF entries.
+# Column 11 "clone=F;cat=N;dsr=ID": an item outside the moveset porter (shields, catalysts, template weapons): new override TAE aN of class aF entries;
+# ";all=1" copies every aF entry (an override TAE the item uses whole, e.g. a52), ";imports=1" makes a listed import entry its own.
+# overrides: "atk.field=v" on the attack clone, "sp.field=v" on a new SpEffect 91900+line cloned from the bullet's spEffectId0, a field = "sp" gets it too.
 # Bullet templates: docs/dsr-bullets.txt. Weapons port-dsr-movesets did not port are skipped (reported).
 # game	srcId	name	locals	times	dummy	bullet	corr	overrides	note
 ds3	2240000	Onyx Blade	4310	0.77,0.83,0.9	100	7010	50		Elfriede's Blackflame (art 38700): flame bursts along the blade
@@ -43,3 +45,9 @@ ds2	5255000	Ivory King Ultra Greatsword	4300,4310	hit	1	1120	110		2H R2 frost wa
 ds3	20310000	Dragonhead Shield	3300,3310,4300,4310	hit	101	1130	100		Dragon Breath (art): fire breath on the right-hand heavies (DSR dragon breath wave chain)	clone=48;cat=201;dsr=7184000
 ds3	21310000	Dragonhead Greatshield	3300,3310,4300,4310	hit	1	1090	110		Dragon Roar (art): area burst on the right-hand heavies	clone=47;cat=202;dsr=7186000
 ds3	22040000	Dragonslayer Greatshield	3300,3310,4300,4310	hit	1	1110	120		lightning burst on the right-hand heavies (DS3 a225 slam)	clone=47;cat=202;dsr=7143000
+ds3	13300000	White Hair Talisman	3300,4300	0.4	1	7000	150		Combustion (art, DS3 bullets 100134005/15/25): Combustion on R2 (DSR Combustion chain, 150% of AR)	clone=52;cat=204;dsr=7102000;all=1
+ds3	13410000	Pyromancer's Parting Flame	3300,4300	0.4	1	7100	160		Parting Flame (art, 2 fire hits of 80%): close flame burst on R2 (DSR Great Combustion chain, 160% of AR)	clone=52;cat=204;dsr=7172000;all=1
+ds3	13070000	Storyteller's Staff	3300,4300	hit	1	2500	0		Poison Spores (art, bullet 100130700 + poison SpEffect 130130700): poison cloud on R2 (DSR Poison Mist chain + its poison)	clone=41;cat=205;dsr=7084000
+ds3	13440000	Preacher's Right Arm	3300,4300	hit	1	14000	120		Feasting Branch (art, dark hits of 120%): dark projectile on R2 (DSR Dark Orb, 120% of AR)	clone=41;cat=205;dsr=7175000
+ds3	9250000	Lothric War Banner	4310	hit	1	1100	0	hitRadius=5.5;spEffectIDForShooter=sp;sp.physicsAttackPowerRate=1.15;sp.magicAttackPowerRate=1.15;sp.fireAttackPowerRate=1.15;sp.thunderAttackPowerRate=1.15;sp.effectTargetSelf=1	Lothric War Banner (art, aura bullet 100092500: +15% damage, radius 5.5, SpEffect 130092510): on 2H R2 #2 an aura that gives the wielder and allies +15% attack for 30 s (DSR has no held banner: the 2 s refresh becomes one 30 s buff)	clone=36;cat=206;dsr=7166000;imports=1
+ds3	10160000	Immolation Tinder	4310	hit	1	11200	150		Punitive Flame (art, fire bullet chain 100101600, 150% fire): fire projectile on 2H R2 #2 (DSR Fire Surge, 150% of AR)	clone=38;cat=207;dsr=7078000;imports=1

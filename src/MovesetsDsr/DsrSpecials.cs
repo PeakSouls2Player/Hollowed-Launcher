@@ -16,7 +16,10 @@ namespace GearPort.MovesetsDsr;
 /// port-dsr-movesets with Rules/dsr-unique-specs.tsv) a new behaviour variation 9100+ (every row of the old one + judges
 /// 850.. → new bullets 1,990,000 + 100·k cloned from a DSR vanilla bullet chain, with AtkParam_Pc 9,990,000 + 10·k = the
 /// weapon's AR × corr%), and TAE event 2 (dummy, judge) in the listed entries of the weapon's category TAE. A line with
-/// "clone=F;cat=N;dsr=ID" (items outside the moveset porter, shields) makes a new override TAE aN from the class aF.</item>
+/// "clone=F;cat=N;dsr=ID" (items outside the moveset porter: shields, catalysts, template weapons) makes a new override TAE
+/// aN from the class aF (";all=1": every aF entry, for an override TAE such as a52; ";imports=1": a listed import entry
+/// becomes its own). Overrides "sp.field=v" clone the bullet's SpEffect into 91900+line (a buff such as the War Banner's),
+/// "atk.field=v" set the attack clone. The categories used here are kept out of port-dsr-movesets' free list.</item>
 /// <item><b>port-dsr-burst</b> (Rules/dsr-bursts.tsv): a new override TAE aCAT with the listed entries of class aFROM, the
 /// first type-2 (bolt) event repeated at the listed times (Repeating Crossbow's 5-bolt burst); the family's spAtkcategory
 /// becomes CAT.</item>
@@ -32,7 +35,7 @@ namespace GearPort.MovesetsDsr;
 /// </summary>
 public static class DsrSpecials
 {
-    public const int FirstVariation = 9100, FirstJudge = 850, BulletBase = 1_990_000, AtkBase = 9_990_000;
+    public const int FirstVariation = 9100, FirstJudge = 850, BulletBase = 1_990_000, AtkBase = 9_990_000, SpBase = 91_900;
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
 
     static string ParamPath => DsrWeapons.OutDsr("param", "GameParam", "GameParam.parambnd.dcx");
@@ -99,19 +102,51 @@ public static class DsrSpecials
         AtomicFile.Save(ParamPath, t => bnd.Write(t));
     }
 
+    /// <summary>The spAtkcategories the specials and burst lists claim for their own TAEs (port-dsr-movesets leaves them free
+    /// even with --extra-categories).</summary>
+    public static HashSet<int> ReservedCategories()
+    {
+        var s = new HashSet<int>();
+        try
+        {
+            foreach (var c in Lines(Rules("dsr-specials.tsv")).Where(c => c.Length > 10 && c[10].StartsWith("clone=")))
+                s.Add(int.Parse(c[10].Split(';').Select(x => x.Split('=')).First(x => x[0].Trim() == "cat")[1]));
+            foreach (var c in Lines(Rules("dsr-bursts.tsv")).Where(c => c.Length > 5)) s.Add(int.Parse(c[5]));
+        }
+        catch (IOException) { }
+        return s;
+    }
+
     /// <summary>A new override TAE a<paramref name="cat"/> holding <paramref name="locals"/> of class a<paramref name="from"/>,
-    /// each playing aF's clip with aF's events (as the porter's "tpl" entries). An existing a<paramref name="cat"/> is replaced.</summary>
-    static DsrTae CloneClassTae(BND3 main, int from, int cat, IEnumerable<int> locals, List<string> notes)
+    /// each playing aF's clip with aF's events (as the porter's "tpl" entries). An existing a<paramref name="cat"/> is replaced.
+    /// <paramref name="all"/>: every entry of aF instead (an override TAE such as a52 that the item uses as a whole; import
+    /// entries stay imports). <paramref name="imports"/>: a listed local that is an import entry in aF (a36 4310 = import of
+    /// 364300) becomes its own entry with the imported clip and events, so it can carry an event of its own.</summary>
+    static DsrTae CloneClassTae(BND3 main, int from, int cat, IEnumerable<int> locals, List<string> notes, bool all = false, bool imports = false)
     {
         var cf = main.Files.FirstOrDefault(f => f.ID == 5000000 + from) ?? throw new InvalidDataException($"c0000.anibnd.dcx has no a{from}");
         var ct = DsrTae.Read(cf.Bytes);
         var nt = DsrTae.Read(cf.Bytes); nt.Id = 2000 + cat; nt.Anims.Clear();
-        foreach (int l in locals)
+        var want = all ? ct.Anims.Select(a => (int)a.Id).ToList() : locals.ToList();
+        foreach (int l in want)
         {
-            var src = ct.Find(l);
+            var src = ct.Find(l); int clipLocal = l;
+            if (src != null && src.FileType == 1 && all && !(imports && locals.Contains(l)))
+            {   // an import entry copied as it is (its target id is absolute: aF's own entry)
+                nt.Anims.Add(new DsrTae.Anim { Id = l, FileType = 1, ImportFromId = src.ImportFromId, ImportUnknown = src.ImportUnknown, Name = src.Name, Events = src.Events.Select(e => e.Clone()).ToList() });
+                continue;
+            }
+            if (src != null && src.FileType == 1 && imports && src.ImportFromId / 10000 == from && ct.Find(src.ImportFromId % 10000) is { FileType: 0 } imp)
+            {
+                notes.Add($"{l}: own entry from import {src.ImportFromId}");
+                var own = src.Events.Where(e => !imp.Events.Any(x => x.Type == e.Type && Math.Abs(x.Start - e.Start) < 0.001f && (x.Params ?? []).AsSpan().SequenceEqual(e.Params ?? []))).Select(e => e.Clone());
+                clipLocal = src.ImportFromId % 10000;
+                src = new DsrTae.Anim { Id = l, FileType = 0, ImportsHkx = imp.ImportsHkx, ImportHkxSourceId = imp.ImportHkxSourceId, Events = imp.Events.Select(e => e.Clone()).Concat(own).ToList() };
+            }
             if (src == null || src.FileType != 0) { notes.Add($"{l}: not in a{from}"); continue; }
-            int clip = src.ImportsHkx && src.ImportHkxSourceId > 0 ? src.ImportHkxSourceId : from * 10000 + l;
-            nt.Anims.Add(new DsrTae.Anim { Id = l, FileType = 0, ImportsHkx = true, ImportHkxSourceId = clip, Name = $"a{clip / 10000}_{clip % 10000:D4}.HKXwin", Events = src.Events.Select(e => e.Clone()).ToList() });
+            int clip = src.ImportsHkx && src.ImportHkxSourceId > 0 ? src.ImportHkxSourceId : from * 10000 + clipLocal;
+            nt.Anims.Add(new DsrTae.Anim { Id = l, FileType = 0, ImportsHkx = true, ImportHkxSourceId = clip, Name = $"a{clip / 10000}_{clip % 10000:D4}.HKXwin", Events = src.Events.Select(e => e.Clone()).ToList(),
+                Loop = all && src.Loop, DelayLoad = all && src.DelayLoad });
         }
         nt.Anims.Sort((a, b) => a.Id.CompareTo(b.Id));
         main.Files.RemoveAll(f => f.ID == 5000000 + cat);
@@ -164,6 +199,7 @@ public static class DsrSpecials
         var weaponVar = new Dictionary<(string, int), (int NewVar, int Judge)>();
         var touchedTae = new Dictionary<int, DsrTae>();
         var cloned = new HashSet<int>();
+        bool spTouched = false;
         foreach (var c in Lines(rules))
         {
             string game = c[0], name = c[2]; int sid = int.Parse(c[1]);
@@ -180,7 +216,7 @@ public static class DsrSpecials
                 if (cloned.Add(cat))
                 {
                     var notes = new List<string>();
-                    var nt = CloneClassTae(main, from, cat, locals, notes);
+                    var nt = CloneClassTae(main, from, cat, locals, notes, kv.GetValueOrDefault("all") == 1, kv.GetValueOrDefault("imports") == 1);
                     touchedTae.Remove(cat);
                     report.Add($"clone: a{cat} from a{from} ({nt.Anims.Count} entries: {string.Join(",", nt.Anims.Select(a => a.Id))}) as {main.Files.First(f => f.ID == 5000000 + cat).Name}{(notes.Count > 0 ? "; " + string.Join("; ", notes) : "")}");
                 }
@@ -215,13 +251,33 @@ public static class DsrSpecials
             var chain = new List<int>(); int cur = tplBullet;
             while (cur > 0 && bl[cur] != null && chain.Count < 20 && !chain.Contains(cur)) { chain.Add(cur); cur = I(bl[cur]!, "HitBulletID"); }
             if (chain.Count == 0) throw new InvalidDataException($"{name}: bullet template {tplBullet} missing");
+            // overrides: "field=v" on the first bullet; "atk.field=v" on the attack clone (corr > 0); "sp.field=v" on a new
+            // SpEffect (SpBase + line) cloned from the first bullet's spEffectId0 (or sp.from=ID), which becomes its
+            // spEffectId0; a bullet field given the value "sp" (spEffectIDForShooter=sp) gets the new SpEffect too
+            var ov = overrides.Split(';', StringSplitOptions.RemoveEmptyEntries).Select(o => o.Split('=')).Select(x => (Key: x[0].Trim(), Val: x[1].Trim())).ToList();
+            int spId = 0;
+            if (ov.Any(o => o.Key.StartsWith("sp.")))
+            {
+                var sp = gp["SpEffectParam"]; spTouched = true;
+                int tplSp = ov.FirstOrDefault(o => o.Key == "sp.from") is { Key: not null } f ? int.Parse(f.Val) : I(bl[chain[0]]!, "spEffectId0");
+                if (sp[tplSp] == null) throw new InvalidDataException($"{name}: SpEffect template {tplSp} missing");
+                spId = SpBase + idx - 1;
+                var ns = Clone(sp, sp[tplSp]!, spId);
+                foreach (var o in ov.Where(o => o.Key.StartsWith("sp.") && o.Key != "sp.from")) Set(ns, o.Key[3..], double.Parse(o.Val, Inv));
+            }
+            if (corr > 0) foreach (var o in ov.Where(o => o.Key.StartsWith("atk."))) Set(at[atkId]!, o.Key[4..], double.Parse(o.Val, Inv));
+            else if (ov.Any(o => o.Key.StartsWith("atk."))) throw new InvalidDataException($"{name}: atk.* overrides need corr > 0");
             for (int k = 0; k < chain.Count; k++)
             {
                 var nb = Clone(bl, bl[chain[k]]!, baseId + k);
                 Set(nb, "HitBulletID", k + 1 < chain.Count ? baseId + k + 1 : -1);
                 if (corr > 0 && I(nb, "atkId_Bullet") != 0) Set(nb, "atkId_Bullet", atkId);
                 if (corr > 0 && k == 0 && I(nb, "atkId_Bullet") == 0 && chain.Count == 1) Set(nb, "atkId_Bullet", atkId);
-                if (k == 0) foreach (var o in overrides.Split(';', StringSplitOptions.RemoveEmptyEntries)) { var kv = o.Split('='); Set(nb, kv[0].Trim(), double.Parse(kv[1], Inv)); }
+                if (k == 0)
+                {
+                    if (spId != 0) Set(nb, "spEffectId0", spId);
+                    foreach (var o in ov.Where(o => !o.Key.StartsWith("sp.") && !o.Key.StartsWith("atk."))) Set(nb, o.Key, o.Val == "sp" ? spId : double.Parse(o.Val, Inv));
+                }
             }
             // run 19: the judge row is a clone of a WEAPON bullet judge (vanilla Crystal Ring Shield 104802800: ezStateBehaviorType_old 1,
             // category 0); a spell-style row (ezStateBehaviorType_old 0, category 4) is never fired by weapon TAE events
@@ -257,8 +313,8 @@ public static class DsrSpecials
             report.Add($"{game} {sid} {name} -> DSR {dsrId} a{cat}: variation {wv.NewVar}, judge {judge} -> bullet {baseId} (clone of {string.Join(">", chain)}{(overrides != "" ? "; " + overrides : "")}), atk {(corr > 0 ? $"{atkId} = {corr}% of AR" : "template's")}, events {string.Join(", ", placed)}; {note}");
         }
         foreach (var (cat, tae) in touchedTae) main.Files.First(f => f.ID == 5000000 + cat).Bytes = tae.Write();
-        foreach (var p in new[] { bp, bl, at }) p.Rows.Sort((a, b) => a.ID.CompareTo(b.ID));
-        SaveParams(gp, "EquipParamWeapon", "BehaviorParam_PC", "Bullet", "AtkParam_Pc");
+        foreach (var p in new[] { bp, bl, at, gp["SpEffectParam"] }) p.Rows.Sort((a, b) => a.ID.CompareTo(b.ID));
+        SaveParams(gp, spTouched ? ["EquipParamWeapon", "BehaviorParam_PC", "Bullet", "AtkParam_Pc", "SpEffectParam"] : ["EquipParamWeapon", "BehaviorParam_PC", "Bullet", "AtkParam_Pc"]);
         AtomicFile.Save(AnibndPath, t => main.Write(t));
         File.WriteAllLines(varPath, new[] { "dsrId\toriginalVariation" }.Concat(origVar.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}\t{kv.Value}")));
         report.Add(MainSizeLine());

@@ -216,7 +216,8 @@ public static class DsrMovesetPorter
         var alloc = File.Exists(catPath) ? File.ReadLines(catPath).Skip(1).Select(l => l.Split('\t')).Where(c => c.Length >= 2).GroupBy(c => Unversioned(c[1])).ToDictionary(g => g.Key, g => int.Parse(g.First()[0])) : [];
         var free = new List<int>(FreeCategories);
         if (Program.Paths.TryGetValue("extra-categories", out var extra) && extra.Split('-') is [var a, var b]) free.AddRange(Enumerable.Range(int.Parse(a), int.Parse(b) - int.Parse(a) + 1));
-        free.RemoveAll(c => alloc.ContainsValue(c) || dsrIn.Taes.ContainsKey(c));
+        var reserved = DsrSpecials.ReservedCategories();   // the specials / burst TAEs (a201+) made after this step
+        free.RemoveAll(c => alloc.ContainsValue(c) || dsrIn.Taes.ContainsKey(c) || reserved.Contains(c));
         var newLines = new List<string>();
         var ordered = groups.OrderByDescending(g => g.Any(m => m.Unique)).ThenByDescending(g => Weight(g)).ThenByDescending(g => g.Count()).ThenBy(g => g.First().Game == "ds3" ? 0 : 1).ThenBy(g => g.Min(m => m.SrcId)).ToList();
         if (Uniques().Count > 0)

@@ -1,0 +1,6 @@
+# Can't-carry description lines for ports in DS3 (GearPort port-tags --game ds3 --file item_dlc2.msgbnd.dcx COPY; anim survey 2026-12-01).
+# The item works as its DS3 template; this line goes after the first line ("From DSx") of its weapon long description (ids id..id+9999).
+# Bonfire Collection's DS2 rows: run on a copy of data\ds3-build\msg\engus\item_dlc2.msgbnd.dcx after a Bonfire text rebuild.
+# id	name	line	replaces
+56140000	Sanctum Shield	Spell casting not available in DS3: DS3 shields cannot cast	
+42220000	Shield Crossbow	Guard while loaded not available in DS3: DS3 crossbows cannot guard	

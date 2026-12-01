@@ -171,6 +171,7 @@ public static class Program
             "port-dsr-specials" => MovesetsDsr.DsrSpecials.Specials(),   // weapon specials on the moveset ports (Rules/dsr-specials.tsv; after port-dsr-movesets)
             "port-dsr-burst" => MovesetsDsr.DsrSpecials.Burst(),         // multi-bolt crossbow shots (Rules/dsr-bursts.tsv)
             "port-dsr-tags" => MovesetsDsr.DsrSpecials.Tags(),           // description lines on weapon families (Rules/dsr-tags.tsv)
+            "port-tags" => CantCarryTags.Run(),                          // can't-carry description lines in DS3 / DS2 (--game ds3|ds2 --file COPY; Rules/ds3-tags.tsv, ds2-tags.tsv)
             "verify-dsr-movesets" => MovesetsDsr.DsrMovesetVerify.Command(),
             "port-ds3-fx-from-dsr" => Fx.DsrToDs3Fx.Run(args),   // DSR effects (FXR1) → DS3 (FXR3), prototype: src/Fx
             "port-ds3-fx-from-ds2" => Fx.Ds2ToDs3Fx.Run(args),   // DS2 effects (FFXDLSE) → DS3 (FXR3) through the DSR converter

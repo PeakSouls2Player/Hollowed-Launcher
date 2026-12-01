@@ -19,6 +19,8 @@ rem                               Uses Rules\dsr-unique-specs.tsv (--unique FILE
 rem                               port-dsr-burst and port-dsr-tags (Rules\dsr-specials.tsv, dsr-bursts.tsv, dsr-tags.tsv; --specials 0 = not)
 rem   gearport.cmd port-dsr-specials | port-dsr-burst | port-dsr-tags   one of those on out\dsr (--resume 1 skips an unchanged
 rem                               step; --orig-param GAMEPARAM when out\dsr already holds specials but movesets\specials-variations.tsv is missing)
+rem   gearport.cmd port-tags --game ds3|ds2 --file COPY   can't-carry description lines (Rules\ds3-tags.tsv, ds2-tags.tsv) in a COPY of
+rem                               DS3's item_dlc2.msgbnd.dcx / the DS2 pack's detailedexplanation.fmg (DSR: port-dsr-tags)
 rem Inputs default to ..\BonfireCollection\data, ..\BonfireCollection\tools\smithbox and Echoes' regulation-loaded.bnd.
 setlocal
 set ROOT=%~dp0

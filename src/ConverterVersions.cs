@@ -14,7 +14,7 @@ public static class ConverterVersions
     public static readonly DateTime DsrFromDs2 = new(2026, 11, 13, 21, 5, 0);       // mips (shares DsrArmor.Core / DsrWeaponModel; its weapon parts also go by DsrWeaponModel's stamp), other-gender DS2 TPF, DS2 common skin
     // port-dsr-specials / -burst / -tags (src/MovesetsDsr/DsrSpecials.cs): --resume skips a step whose specials.done entry
     // carries an older stamp than these
-    public static readonly DateTime DsrSpecials = new(2026, 12, 1, 18, 0, 0);       // run 19 specials as a GearPort command (was scratch dsrspecials run 19b)
+    public static readonly DateTime DsrSpecials = new(2026, 12, 1, 21, 0, 0);       // clone all= / imports=, sp./atk. overrides: catalyst + template-weapon R2 bullets (was 12-01 18:00 run 19 specials as a GearPort command)
     public static readonly DateTime DsrBurst = new(2026, 12, 1, 18, 0, 0);          // run 19 Repeating Crossbow burst (was scratch probe dsrburst)
     public static readonly DateTime DsrTags = new(2026, 12, 1, 18, 0, 0);           // spell-parry description tags (was scratch probe dsrtag)
     public static readonly DateTime DsrFromDs2Weapons = new(2026, 11, 17, 20, 50, 0); // DS2 fists in the fist frame (was: 11-17 17:55 DS2 staves/chimes turned head-down on DSR catalyst templates; weapon parts only, armour keeps DsrFromDs2)
