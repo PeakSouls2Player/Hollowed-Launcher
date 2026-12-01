@@ -1,6 +1,7 @@
 # Can't-carry description lines for ports in DS2 (GearPort port-tags --game ds2 --file detailedexplanation.fmg COPY; anim survey 2026-12-01).
 # The item works as its DS2 template; this line goes after the first line ("From DSx") of its long description (id).
-# DS1 gear in the Collection DS2 pack (Ds2Collection\ds1gear): run on a copy of pack\gamedata\menu\text\english\detailedexplanation.fmg.
+# Ds2Collection\tag-text.cmd runs this (then --check 1) on pack\gamedata\menu\text\english\detailedexplanation.fmg at the end of
+# build-pack.cmd and ds1gear\apply.cmd, whose own copy of the file (DS1 gear) drops these lines.
 # replaces: the older hand-written line for the same thing, taken out.
 # id	name	line	replaces
 8396000	Skull Lantern	Lantern light not available in DS2: DS2 has no lantern light	Lantern light: no effect in DS2
