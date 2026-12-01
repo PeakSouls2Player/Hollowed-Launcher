@@ -471,7 +471,11 @@ public partial class InventoryScreen : Control
             return;
         }
         var result = _loader.Load(Home, save.Path);
-        _characters = result.Characters;
+        // The shared character wears its loadout as the launcher holds it now, not what DS3 last saw (SharedLook).
+        DSCollection.Core.Migration.LauncherCharacter? master = null;
+        try { master = Roster?.Store?.Load(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { GD.Print($"Equipment: {ex.Message}"); }
+        _characters = result.Characters.Select(c => c with { Character = SharedLook.Wearing(c.Character, master) }).ToList();
         foreach (var c in _characters) _characterPicker.AddItem(c.Label);
         _characterPicker.Visible = _characters.Count > 0;
         if (result.Errors.Count > 0) SetStatus(string.Join("  ·  ", result.Errors.Take(2)));
