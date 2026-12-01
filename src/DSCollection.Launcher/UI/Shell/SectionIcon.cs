@@ -9,7 +9,7 @@ namespace DSCollection.Launcher.UI.Shell;
 /// </summary>
 public partial class SectionIcon : Control
 {
-    public enum Kind { Bonfire, Character, World, Codex, Journey, Multiplayer, System, Search }
+    public enum Kind { Bonfire, Character, World, Codex, Journey, Multiplayer, System, Search, Exit }
 
     public Kind Icon;
     Color _colour = LauncherTheme.Accent;
@@ -98,6 +98,12 @@ public partial class SectionIcon : Control
             case Kind.Search:
                 Ring(0.43f, 0.43f, 0.24f);
                 Line(0.6f, 0.6f, 0.84f, 0.84f);
+                break;
+            case Kind.Exit:
+                // An open doorway and the way out through it.
+                Path(0.56f, 0.24f, 0.56f, 0.14f, 0.2f, 0.14f, 0.2f, 0.86f, 0.56f, 0.86f, 0.56f, 0.76f);
+                Line(0.38f, 0.5f, 0.86f, 0.5f);
+                Path(0.72f, 0.36f, 0.86f, 0.5f, 0.72f, 0.64f);
                 break;
         }
     }
