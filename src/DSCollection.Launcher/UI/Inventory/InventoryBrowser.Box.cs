@@ -2,6 +2,7 @@ using DSCollection.Core.Migration;
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Inventory;
 using DSCollection.Launcher.UI.Shell;
+using DSCollection.Launcher.UI.Shell.Pad;
 using Godot;
 
 namespace DSCollection.Launcher.UI.Inventory;
@@ -29,7 +30,7 @@ public partial class InventoryBrowser
     readonly Dictionary<Game, GameInventory> _rawByGame = new();
     List<OwnedItem> _boxItems = [];
     Button? _bagTab, _boxTab;
-    Control? _boxSwitch;
+    Control? _boxSwitch, _bagTabRow;
     Label? _boxNote;
     (bool Ok, string Message)? _boxFlash;
     // The card's Put in box / Take out button while one is shown (pad Y focuses it).
@@ -55,7 +56,9 @@ public partial class InventoryBrowser
         _bagTab = Tab("Bag", "What you carry in each world", false);
         _boxTab = Tab("Bottomless Box", "One box for your character, the same in every world", true);
         _bagTab.SetPressedNoSignal(true);
+        _bagTabRow = row;
         col.AddChild(row);
+        col.AddChild(BuildSplitToggle());
         _boxNote = Ui.Label("", "DimLabel");
         _boxNote.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _boxNote.AddThemeFontSizeOverride("font_size", 13);
@@ -99,6 +102,7 @@ public partial class InventoryBrowser
             BuildBoxItems();
             ApplyBoxToBag();
             ApplyDraft();
+            if (SplitActive) _boxView = false;
             PaintBoxTabs();
             RefreshGrid();
         }).CallDeferred());
@@ -166,6 +170,7 @@ public partial class InventoryBrowser
     void UpdateBoxNote()
     {
         if (_boxNote == null) return;
+        if (PaintSplitNote()) { _boxNote.Visible = false; return; }
         string? text = _boxFlash?.Message ?? (!_boxView ? null
             : _boxState?.Blocked ?? (_boxItems.Count > 0 ? "The same box in every world. What you take out is in your bag the next time you travel." : null));
         _boxNote.Text = text ?? "";
@@ -179,9 +184,9 @@ public partial class InventoryBrowser
     {
         _boxMove = null;
         if (item == null || !BoxAvailable || _boxState?.Master is not { } master) return;
-        if (_boxView)
+        if (IsBoxed(item))
         {
-            if (!_boxEntryOf.TryGetValue(item, out var e)) return;
+            var e = _boxEntryOf[item];
             AddMoveRow("TAKE OUT", e.Stackable && e.Quantity > 1 ? e.Quantity : 1, $"Back in your bag in every world from the next time you travel", n => Box!.Withdraw(e.Uid, n));
             if (e.InSlot.Count > 0)
                 AddDim($"Still in your {Words(e.InSlot.Select(ChipLabel).ToList())} bag until you next travel there.");
@@ -230,8 +235,23 @@ public partial class InventoryBrowser
         var b = new Button { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tip, FocusMode = FocusModeEnum.All, MouseDefaultCursorShape = CursorShape.PointingHand };
         b.AddThemeFontSizeOverride("font_size", 15);
         _boxMove = b;
+        // A stack dropped side by side (or Y on it): this row asks how many, all of it to start with; Enter moves.
+        if (count != null && _askFor != null && ReferenceEquals(_askFor, _selected))
+        {
+            var ask = Ui.Label(PadInput.Device == InputDevice.Pad ? "How many? All of the stack to start with; A moves them." : "How many? All of the stack to start with; Enter moves them.", "BodyLabel");
+            ask.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+            ask.AddThemeColorOverride("font_color", LauncherTheme.Accent);
+            _actions.AddChild(ask);
+            b.ThemeTypeVariation = "PrimaryButton";
+            var edit = count.GetLineEdit();
+            edit.TextSubmitted += _ => { count.Apply(); if (!b.Disabled) b.EmitSignal(BaseButton.SignalName.Pressed); };
+            // A pad's A types in a text field: it gets the button (all of the stack), the count one step left.
+            bool pad = PadInput.Device == InputDevice.Pad;
+            Callable.From(() => { if (pad) { if (IsInstanceValid(b)) b.GrabFocus(); } else if (IsInstanceValid(edit)) { edit.GrabFocus(); edit.SelectAll(); } }).CallDeferred();
+        }
         b.Pressed += () =>
         {
+            _askFor = null;
             b.Disabled = true;
             int n = count == null ? 1 : (int)count.Value;
             Task.Run(() => move(n)).ContinueWith(t => Callable.From(() =>
