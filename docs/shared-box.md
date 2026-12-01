@@ -16,6 +16,17 @@ can move in part), a boxed one **Take out**. Pad: Y focuses the button when the 
 same page over a running game. Hidden in Classic play (each game keeps its own character). Screenshot hook:
 `DSC_INV_BOX=1` opens on the box.
 
+**Side by side** (Michael 2026-12-01): a "Side by side" switch under Bag | Bottomless Box (kept in ui.json,
+`InventorySideBySide`) puts the bag's grid on the left (the rail's categories and counts are the bag's) and the box's on
+the right with its own category picker and count. Drag a tile onto the other grid to move it: the same rules as the card
+(`Launcher.Model/Inventory/BoxDrag.cs`): world-bound and non-shared items are refused with a note over the grids,
+nothing moves while a cut-short write is pending, an equipped item comes off, a stack asks how many on the card's
+quantity row (all of it to start with; Enter or A moves), Shift+drop moves a whole stack. Over a running game (the live
+Equipment view) drags are off with a note; the card's buttons still work. Pad and keys: left/right at a grid's edge cross
+to the other grid, Y moves the item. If the page has too little room for two grids (about three tiles each) it keeps the
+single view. Code: `UI/Inventory/InventoryBrowser.Split.cs`. Screenshot hooks: `DSC_INV_SPLIT=1`, and
+`DSC_DRAGS=seconds:x1,y1>x2,y2[:shift][:hold]` drags with the mouse in a screenshot run. Tests: `BoxDragTests`.
+
 ## How a move survives the next launch
 
 A move changes only `character.json`, without a revision bump, under the store's lock:

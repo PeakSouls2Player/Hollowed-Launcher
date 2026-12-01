@@ -67,6 +67,28 @@ public partial class ItemTile : Button
         _icon.Texture = texture;
         if (texture != null) _empty.Visible = false;
     }
+
+    /// <summary>The icon shown, if one arrived (a drag's picture).</summary>
+    public Texture2D? IconTexture => _icon.Texture;
+
+    /// <summary>The upgrade or count in the corner.</summary>
+    public string CornerText => _corner.Text;
+
+    /// <summary>Drag and drop (Inventory side by side): what a drag from this tile carries (none: no drag), and drops on it.</summary>
+    public Func<Variant>? DragData;
+    public Func<Variant, bool>? CanDrop;
+    public Action<Variant>? Drop;
+    /// <summary>Keys and pad before the tile's own handling and focus moves: true takes the event.</summary>
+    public Func<InputEvent, bool>? Nav;
+
+    public override Variant _GetDragData(Vector2 atPosition) => DragData?.Invoke() ?? default;
+    public override bool _CanDropData(Vector2 atPosition, Variant data) => CanDrop?.Invoke(data) ?? false;
+    public override void _DropData(Vector2 atPosition, Variant data) => Drop?.Invoke(data);
+
+    public override void _GuiInput(InputEvent e)
+    {
+        if (Nav?.Invoke(e) == true) AcceptEvent();
+    }
 }
 
 /// <summary>A crimson X with a dark edge, drawn in the tile's bottom-left corner like the games' "cannot use" mark.</summary>

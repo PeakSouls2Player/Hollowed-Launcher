@@ -25,7 +25,7 @@ public sealed record BoxState(IReadOnlyList<BoxEntry> Items, LauncherCharacter? 
 /// made then is newer than that slot's loadout, so the read-back after the session keeps it. Held back only while a cut
 /// short save write is waiting to be finished, since finishing or undoing it replaces character.json.
 /// </summary>
-public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog = null)
+public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog = null) : IBoxMoves
 {
     ItemCatalog? Catalog => catalog ?? ItemCatalog.Default;
 

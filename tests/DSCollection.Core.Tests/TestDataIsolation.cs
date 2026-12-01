@@ -113,7 +113,7 @@ internal static class TestDataIsolation
         try { using var p = System.Diagnostics.Process.GetProcessById(pid); return !p.HasExited; }
         catch (ArgumentException) { return false; }
         catch (InvalidOperationException) { return false; }
-        // A recycled id now held by a process this user cannot open (a service): count it as running, keep the folder.
+        // The id now belongs to a process this one may not open (a stale folder whose id was reused): leave its folder.
         catch (System.ComponentModel.Win32Exception) { return true; }
     }
 

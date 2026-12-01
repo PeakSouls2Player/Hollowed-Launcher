@@ -45,6 +45,10 @@ public sealed class LauncherCharacter
     /// <summary>Estus Shards and Undead Bone Shards used, counted in any game (EstusProgress: one flask, DS3 totals).
     /// Only goes up: carry-over keeps the highest progress read from any linked game.</summary>
     public EstusProgress Estus { get; set; } = EstusProgress.None;
+    /// <summary>Items the player starred in the launcher (catalog keys; an item the catalog does not know as
+    /// "dsr|ds2|ds3:family:base id"). The character's, so they carry across every world. Launcher-only: no game reads it,
+    /// the migrator copies it as is and it does not change <see cref="Revision"/>. Absent (null) until the first star.</summary>
+    public List<string>? Favorites { get; set; }
 
     [JsonIgnore] public LauncherPoints LauncherPoints => new(Points);
 

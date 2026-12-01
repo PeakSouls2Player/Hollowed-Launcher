@@ -116,6 +116,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         InventoryData.Loaded += OnDataLoaded;
         InventoryData.StatusChanged += UpdateNote;
         if (Loadout != null) Loadout.DraftChanged += OnDraftChanged;
+        AddChild(new FavoriteKeys { Browser = this });
         // The master catalog and the item standard (categories, where a ported item comes from): read once, off the main thread.
         Task.Run(() =>
         {
@@ -133,6 +134,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     public override void _Notification(int what)
     {
         if (what == NotificationVisibilityChanged && _reloadPending && IsVisibleInTree()) Reload();
+        if (what == NotificationDragEnd) EndDrag();
     }
 
     public override void _ExitTree()
@@ -258,9 +260,15 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
         _sortPicker = new OptionButton { TooltipText = "Sort" };
         foreach (var s in new[] { "By name", "By type", "By game", "By quantity", "Last picked up" }) _sortPicker.AddItem(s);
-        _sortPicker.ItemSelected += i => { _sort = (OwnedSort)(int)i; RefreshGrid(); };
-        top.AddChild(_sortPicker);
+        AddTierSorts(_sortPicker);
+        _sortPicker.ItemSelected += i => { SetSortIndex((int)i); RefreshGrid(); };
         col.AddChild(top);
+        // Show (favorites, a rarity, a tier) and the sort on their own line: beside the search they pushed the card off a 2560 px window.
+        var order = Ui.HBox(14);
+        order.Alignment = BoxContainer.AlignmentMode.End;
+        order.AddChild(BuildShowPicker());
+        order.AddChild(_sortPicker);
+        col.AddChild(order);
 
         _note = Ui.Label("", "DimLabel");
         _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -278,7 +286,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         inner.AddChild(Ui.Margin(_empty, 4, 12, 0, 0));
         _scroll.AddChild(inner);
         _scroll.Resized += FitColumns;
-        col.AddChild(_scroll);
+        // The bag's grid, and beside it the box's when side by side (InventoryBrowser.Split.cs).
+        col.AddChild(BuildPanes());
         return col;
     }
 
@@ -325,6 +334,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         ApplyBoxToBag();
         ApplyDraft();
         ReloadBox();
+        ReloadFavorites();
         var home = _roster.Home?.Character;
         if (Classic)
             _who.Text = string.Join("\n", Worlds.Reverse().Select(g => $"{ModeStyle.Short(g)}: " +
@@ -361,7 +371,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _grid.QueueFreeChildren();
         _tiles.Clear();
         int version = ++_listVersion;
-        var items = OwnedItems.Sort(matching.Where(i => (_category == null || i.Category == _category) && (!_usableFilter || Check(i).Met)), _sort).ToList();
+        var items = SortItems(matching.Where(i => (_category == null || i.Category == _category) && (!_usableFilter || Check(i).Met) && PassesShow(i))).ToList();
         var group = new ButtonGroup();
         _empty.Visible = items.Count == 0;
         _empty.Text = EmptyText();
@@ -379,7 +389,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             int i = from;
             for (; i < items.Count && (i == from || budget.Elapsed.TotalMilliseconds < ms); i++)
             {
-                var tile = MakeTile(items[i], group, version);
+                var tile = MakeTile(items[i], group, () => version == _listVersion, BoxSide.Bag);
                 _grid.AddChild(tile);
                 _tiles.Add((items[i], tile));
             }
@@ -389,11 +399,15 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
                 GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => AddTiles(next)), (uint)ConnectFlags.OneShot);
                 return;
             }
+            RefreshBoxPane();
+            // Side by side, a selected box item stays selected while the bag refreshes.
+            if (KeepsBoxSelection()) { Refocus(); return; }
             var keep = _tiles.FirstOrDefault(t => t.Item == _selected);
             if (keep.Tile == null) keep = _tiles.FirstOrDefault();
             Select(keep.Item);
             keep.Tile?.SetPressedNoSignal(true);
             if (hadGridFocus) Callable.From(() => keep.Tile?.GrabFocus()).CallDeferred();
+            Refocus();
         }
     }
 
@@ -423,10 +437,10 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         UpdateBoxNote();
     }
 
-    ItemTile MakeTile(OwnedItem item, ButtonGroup group, int version)
+    ItemTile MakeTile(OwnedItem item, ButtonGroup group, Func<bool> current, BoxSide side)
     {
         bool unusable = !Check(item).Met;
-        var tile = new ItemTile(TileSize) { ButtonGroup = group, TooltipText = Tooltip(item) + (unusable ? "\nRequirements not met" : "") };
+        var tile = new ItemTile(TileSize) { ButtonGroup = group, TooltipText = Tooltip(item) + TierTooltip(item) + (unusable ? "\nRequirements not met" : "") };
         tile.SetItem(OwnedItems.Corner(item), item.Equipped);
         tile.SetUnusable(unusable);
         // Until an icon arrives (or for items no icon is found for), the name.
@@ -441,12 +455,14 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         name.AddThemeConstantOverride("line_spacing", -2);
         tile.AddChild(name);
         tile.AddChild(Badge(item.Origin, item.Ported));
+        AddTileMarks(tile, item);
         var it = item;
-        tile.FocusEntered += () => { tile.SetPressedNoSignal(true); Select(it); };
-        tile.Pressed += () => Select(it);
+        tile.FocusEntered += () => { PressOnly(tile); Select(it); };
+        tile.Pressed += () => { PressOnly(tile); Select(it); };
+        WireDrag(tile, it, side);
         InventoryData.Icon(item.HeldIn, item.Item, tex =>
         {
-            if (version != _listVersion || !IsInstanceValid(tile)) return;
+            if (!current() || !IsInstanceValid(tile)) return;
             tile.SetIcon(tex);
             name.Visible = false;
         });
@@ -536,7 +552,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     {
         ClosePicker(refocus: false);
         _actions.QueueFreeChildren();
-        if (!_boxView) ShowEquipActions(item);
+        if (!IsBoxed(item)) ShowEquipActions(item);
         AddBoxActions(item);
     }
 
@@ -699,6 +715,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _detail.AddChild(name);
         var d = InventoryData.Details(item.HeldIn, item.Item);
         _detail.AddChild(Ui.Label(d?.Kind is { Length: > 0 } kind ? kind : OwnedItems.Label(item.Category), "ItalicLabel"));
+        AddTierDetail(item);
 
         var origin = Ui.Label(item.Ported
             ? $"From {WorldStyle.For(item.Origin).Title}  ·  carried in {WorldStyle.For(item.HeldIn).Realm}"
@@ -801,15 +818,17 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     public void AddPadHints(PadHints hints, Control? focus)
     {
         if (ModelHints(hints, focus)) return;
+        FavoriteHints(hints, focus);
         if (_picker != null)
         {
             hints.Add(PadButton.DPad, "Slot").Add(PadButton.A, "Equip").Add(PadButton.B, "Cancel");
             return;
         }
-        if (focus is ItemTile && _grid.IsAncestorOf(focus) && _selected is { } s)
+        if (focus is ItemTile && (_grid.IsAncestorOf(focus) || InBoxPane(focus)) && _selected is { } s)
         {
-            if (!_boxView && EquipTarget(s) != null) hints.Add(PadButton.Y, "Equip");
-            else if (_boxMove != null) hints.Add(PadButton.Y, _boxView ? "Take out" : "Put in box");
+            if (!SplitActive && !IsBoxed(s) && EquipTarget(s) != null) hints.Add(PadButton.Y, "Equip");
+            else if (_boxMove != null) hints.Add(PadButton.Y, IsBoxed(s) ? "Take out" : "Put in box");
+            if (SplitActive) hints.Add(PadButton.DPadH, "Bag · Box");
         }
         hints.Add(PadButton.X, "Category");
     }
@@ -824,7 +843,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();
             return true;
         }
-        if (button == PadButton.Y && _selected is { } s && !_boxView && EquipTarget(s) != null)
+        if (button == PadButton.Y && SplitActive && _boxMove != null) return PadMove();
+        if (button == PadButton.Y && _selected is { } s && !IsBoxed(s) && EquipTarget(s) != null)
         {
             OpenPicker();
             return true;

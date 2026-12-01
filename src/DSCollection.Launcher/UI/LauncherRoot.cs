@@ -315,6 +315,13 @@ public partial class LauncherRoot : Control
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);
         carried.Loadout = _inventory;
         carried.Box = new SharedBoxService(_characters);
+        carried.SideBySide = _ui.InventorySideBySide;
+        carried.SideBySideChanged += on => { _ui.InventorySideBySide = on; _ui.Save(); };
+        // Starred items: kept with the shared character, the same list on the Inventory page and Equipment's picker.
+        var favorites = new ItemFavorites(_characters);
+        carried.Favorites = favorites;
+        _inventory.Favorites = favorites;
+        favorites.Changed += () => Callable.From(_inventory.RefreshFavorites).CallDeferred();
         carried.SetMode(_settings.PlayMode);
         _carried = carried;
         carried.WikiRequested += (meta, game) => { GoToPage("Codex"); _codex.FollowLink(meta, game); };
@@ -332,6 +339,7 @@ public partial class LauncherRoot : Control
         _map = new MapPage(_roster, _settings, _world);
         _map.WorldFocused += SetWorld;
         _map.TravelRequested += RequestTravel;
+        _map.GameActive = () => GameSessionActive;
         AddPage(_map);
         WireBonfires(bonfires);
 
@@ -632,6 +640,37 @@ public partial class LauncherRoot : Control
                     Input.ParseInputEvent(new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = true });
                     GetTree().CreateTimer(0.08).Timeout += () =>
                         Input.ParseInputEvent(new InputEventMouseButton { Position = point, GlobalPosition = point, ButtonIndex = MouseButton.Left, Pressed = false });
+                };
+            }
+            // DSC_DRAGS=seconds:x1,y1>x2,y2[:shift][:hold];... (window pixels): a left-button drag between two points in steps,
+            // Shift held at the drop when asked, held without letting go for "hold" (the drop highlight in a shot).
+            foreach (string step in (System.Environment.GetEnvironmentVariable("DSC_DRAGS") ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries))
+            {
+                var inv = System.Globalization.CultureInfo.InvariantCulture;
+                var parts = step.Split(':');
+                if (parts.Length < 2 || !double.TryParse(parts[0], inv, out double when) || parts[1].Split('>') is not { Length: 2 } ends) continue;
+                Vector2? Pt(string s) => s.Split(',') is { Length: 2 } xy && float.TryParse(xy[0], inv, out float x) && float.TryParse(xy[1], inv, out float y) ? new Vector2(x, y) : null;
+                if (Pt(ends[0]) is not { } from || Pt(ends[1]) is not { } to) continue;
+                bool shift = parts.Contains("shift"), hold = parts.Contains("hold");
+                GetTree().CreateTimer(when).Timeout += () =>
+                {
+                    Input.ParseInputEvent(new InputEventMouseMotion { Position = from, GlobalPosition = from });
+                    Input.ParseInputEvent(new InputEventMouseButton { Position = from, GlobalPosition = from, ButtonIndex = MouseButton.Left, Pressed = true });
+                    const int steps = 12;
+                    for (int i = 1; i <= steps; i++)
+                    {
+                        var at = from.Lerp(to, i / (float)steps);
+                        var prev = from.Lerp(to, (i - 1) / (float)steps);
+                        GetTree().CreateTimer(0.05 * i).Timeout += () => Input.ParseInputEvent(new InputEventMouseMotion
+                            { Position = at, GlobalPosition = at, Relative = at - prev, ButtonMask = MouseButtonMask.Left });
+                    }
+                    if (hold) return;
+                    GetTree().CreateTimer(0.05 * steps + 0.2).Timeout += () =>
+                    {
+                        if (shift) Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = true });
+                        Input.ParseInputEvent(new InputEventMouseButton { Position = to, GlobalPosition = to, ButtonIndex = MouseButton.Left, Pressed = false, ShiftPressed = shift });
+                        if (shift) GetTree().CreateTimer(0.1).Timeout += () => Input.ParseInputEvent(new InputEventKey { Keycode = Key.Shift, PhysicalKeycode = Key.Shift, Pressed = false });
+                    };
                 };
             }
             // DSC_HOVER=x,y (window pixels): the mouse moves there two seconds before the shot, for hover states.
