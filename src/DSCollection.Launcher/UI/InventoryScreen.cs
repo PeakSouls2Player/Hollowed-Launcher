@@ -82,6 +82,9 @@ public partial class InventoryScreen : Control
     LoadedCharacter? _liveBase, _beforeLive;
     IReadOnlyList<uint>? _liveIds;
     Loadout? _liveGear;
+    // ... and the inventory it last sent: as received, and as the page's character holds it (held + the game's box).
+    (IReadOnlyList<LiveItem> Items, bool BoxKnown)? _liveRaw;
+    IReadOnlyList<InventoryItem>? _liveItems;
     EquipSlot? _selectedSlot;
     Tab _tab = Tab.Status;
     Sort _sort = Sort.Name;
@@ -146,7 +149,7 @@ public partial class InventoryScreen : Control
     {
         bool classic = _mode == PlayMode.Classic, own = OwnView;
         ModeStyle.PaintInfo(_modeInfo, _mode, _live is Game live
-            ? $"Live from {GameInfo.Of(live).Name}: what your character has on in the game right now. Change it in the game's own menu; it shows here at once and travels with you."
+            ? $"Live from {GameInfo.Of(live).Name}: what your character has on and carries in the game right now. Change it in the game's own menus; it shows here at once and travels with you. {SharedBoxService.WaitsFor(live)}"
             : classic
             ? "Each of the three games keeps its own characters. Shown as their saves hold them; nothing here changes them."
             : "One character shared across all three games. Changes here travel with it.");
@@ -449,11 +452,12 @@ public partial class InventoryScreen : Control
     void LoadCharacters()
     {
         // Over a running game the page stays on it: its save is read again, its live gear put back on.
-        if (_live is Game liveGame && _liveIds is { } liveIds)
+        if (_live is Game liveGame && (_liveIds != null || _liveRaw != null))
         {
+            var (ids, raw) = (_liveIds, _liveRaw);
             _liveBase = null;
-            _liveGear = null;
-            ShowLive(liveGame, liveIds);
+            if (ids != null) ShowLive(liveGame, ids);
+            if (raw is { } r) ShowLiveInventory(liveGame, r.Items, r.BoxKnown);
             return;
         }
         if (_mode == PlayMode.Classic)
@@ -1238,50 +1242,91 @@ public partial class InventoryScreen : Control
     /// </summary>
     public void ShowLive(Game game, IReadOnlyList<uint> ids)
     {
-        if (_name == null) return;
-        if (_live != game || _liveBase == null)
-        {
-            string? path = null;
-            int? slot = null;
-            try
-            {
-                if (_mode == PlayMode.Classic) { path = ClassicSaveOf(game); slot = ClassicSlotOf(game); }
-                else if (LiveSlotOf(game) is { } where) { path = where.Path; slot = where.Slot; }
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { GD.Print($"Equipment: live: {ex.Message}"); }
-            if (path == null || !File.Exists(path)) { GD.Print($"Equipment: live {game}: no save known for it; the page stays as it was"); return; }
-            var read = _loader.Load(game, path);
-            var c = slot is int s ? read.Characters.FirstOrDefault(x => x.Character.Slot == s) : read.Characters.FirstOrDefault();
-            if (c == null) { GD.Print($"Equipment: live {game}: slot {slot} not in {path}; the page stays as it was"); return; }
-            if (_live == null) _beforeLive = _current;
-            _liveBase = c;
-            _liveGear = null;
-        }
-        var gear = LiveEquipment.ToLoadout(game, ids, _liveBase.Character.Equipped?.Spells);
+        if (!EnsureLiveBase(game)) return;
+        var gear = LiveEquipment.ToLoadout(game, ids, _liveBase!.Character.Equipped?.Spells);
         if (gear == null) return;
         _liveIds = ids;
         if (_live == game && LiveEquipment.SameGear(gear, _liveGear)) return;
-        bool entering = _live != game;
-        _live = game;
         _liveGear = gear;
         GD.Print($"Equipment: live {game}: R {string.Join(",", gear.RightHand)} L {string.Join(",", gear.LeftHand)} head {gear.Head} chest {gear.Chest} hands {gear.Hands} legs {gear.Legs} rings {string.Join(",", gear.Rings)}");
+        ApplyLive(game);
+    }
+
+    /// <summary>
+    /// What the player carries in the running game right now (the overlay's "inv" batch, sent on every change): held
+    /// items and, when the DLL reads it, the game's own box. The page's character gets exactly these items (converted
+    /// with its save reader's rules, <see cref="LiveInventory"/>); without the game's box the save's box stays.
+    /// </summary>
+    public void ShowLiveInventory(Game game, IReadOnlyList<LiveItem> items, bool boxKnown)
+    {
+        if (!EnsureLiveBase(game)) return;
+        _liveRaw = (items, boxKnown);
+        var converted = LiveInventory.Merge(_liveBase!.Character.Inventory, LiveInventory.ToItems(game, items), boxKnown);
+        if (_live == game && LiveInventory.Same(converted, _liveItems)) return;
+        _liveItems = converted;
+        GD.Print($"Inventory: live {game}: {converted.Count(i => !i.InStorage)} held, {converted.Count(i => i.InStorage)} in the box{(boxKnown ? "" : " (the save's box: the game's is not read)")}");
+        ApplyLive(game);
+    }
+
+    /// <summary>The game's own character as its save holds it, read once per live session (again after <see cref="LoadCharacters"/>).</summary>
+    bool EnsureLiveBase(Game game)
+    {
+        if (_name == null) return false;
+        if (_live == game && _liveBase != null) return true;
+        string? path = null;
+        int? slot = null;
+        try
+        {
+            if (_mode == PlayMode.Classic) { path = ClassicSaveOf(game); slot = ClassicSlotOf(game); }
+            else if (LiveSlotOf(game) is { } where) { path = where.Path; slot = where.Slot; }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { GD.Print($"Equipment: live: {ex.Message}"); }
+        if (path == null || !File.Exists(path)) { GD.Print($"Equipment: live {game}: no save known for it; the page stays as it was"); return false; }
+        var read = _loader.Load(game, path);
+        var c = slot is int s ? read.Characters.FirstOrDefault(x => x.Character.Slot == s) : read.Characters.FirstOrDefault();
+        if (c == null) { GD.Print($"Equipment: live {game}: slot {slot} not in {path}; the page stays as it was"); return false; }
+        if (_live == null) _beforeLive = _current;
+        if (_live != null && _live != game) { _liveIds = null; _liveRaw = null; }
+        _liveBase = c;
+        _liveGear = null;
+        _liveItems = null;
+        return true;
+    }
+
+    /// <summary>Shows the save's character with the live gear and items it has so far, and tells the root (<see cref="LiveCharacterChanged"/>).</summary>
+    void ApplyLive(Game game)
+    {
+        bool entering = _live != game;
+        _live = game;
         if (entering) ApplyModeChrome();
         // The same tab and selection stay when only a piece changed.
         var tab = _tab;
-        ShowCharacter(_liveBase with { Character = _liveBase.Character with { Equipped = gear } });
+        var ch = _liveBase!.Character;
+        var shown = _liveBase with { Character = ch with { Equipped = _liveGear ?? ch.Equipped, Inventory = _liveItems ?? ch.Inventory } };
+        ShowCharacter(shown);
         if (_live != null) _characterPicker.Visible = false;
         if (!entering && tab != Tab.Status) ShowTab(tab, null);
         SetStatus($"Live from {GameInfo.Of(game).Name}");
+        LiveCharacterChanged?.Invoke(game, shown);
     }
+
+    /// <summary>
+    /// The running game's character as the page shows it now (save + live gear + live items), on every change; null when
+    /// the live view ends. The root hands it to the other pages (Roster, the box) in memory only: nothing is saved.
+    /// </summary>
+    public event Action<Game, LoadedCharacter?>? LiveCharacterChanged;
 
     /// <summary>The game is gone (its save read back): the page shows the shared character again, read afresh.</summary>
     public void EndLive()
     {
-        if (_live == null) return;
+        if (_live is not Game ended) return;
         _live = null;
         _liveBase = _beforeLive = null;
         _liveIds = null;
         _liveGear = null;
+        _liveItems = null;
+        _liveRaw = null;
+        LiveCharacterChanged?.Invoke(ended, null);
         ApplyModeChrome();
         LoadCharacters();
     }

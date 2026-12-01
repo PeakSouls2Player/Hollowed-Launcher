@@ -154,6 +154,7 @@ public partial class LauncherRoot
                 if (e is OverlayEvent.LauncherOverlayRequested) PerfProbe.OverlayReceived();
                 Callable.From(() => OnOverlayEvent(e)).CallDeferred();
             };
+            _overlay.Dropped += why => GD.Print($"Inventory: live batch dropped ({why})");
             // The lit bonfires of all three games for the game's own travel list (LauncherRoot.CrossTravel.cs).
             WireDestinations();
             _overlay.Start();
@@ -207,6 +208,10 @@ public partial class LauncherRoot
             case OverlayEvent.Equipped equipped:
                 // What the player has on in the running game, on every change: Equipment shows it live.
                 _inventory.ShowLive(equipped.Game, equipped.Ids);
+                break;
+            case OverlayEvent.Inventory carried:
+                // What the player carries in the running game (held and the game's own box), on every change.
+                _inventory.ShowLiveInventory(carried.Game, carried.Items, carried.BoxKnown);
                 break;
             case OverlayEvent.LauncherOverlayRequested request:
                 GD.Print($"Overlay: the game asks for the launcher ({request.Width}x{request.Height}, embedded: {Embedded}, in game: {_inGame})");
