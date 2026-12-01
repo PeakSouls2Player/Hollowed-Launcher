@@ -116,6 +116,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         InventoryData.Loaded += OnDataLoaded;
         InventoryData.StatusChanged += UpdateNote;
         if (Loadout != null) Loadout.DraftChanged += OnDraftChanged;
+        AddChild(new FavoriteKeys { Browser = this });
         // The master catalog and the item standard (categories, where a ported item comes from): read once, off the main thread.
         Task.Run(() =>
         {
@@ -259,9 +260,15 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
 
         _sortPicker = new OptionButton { TooltipText = "Sort" };
         foreach (var s in new[] { "By name", "By type", "By game", "By quantity", "Last picked up" }) _sortPicker.AddItem(s);
-        _sortPicker.ItemSelected += i => { _sort = (OwnedSort)(int)i; RefreshGrid(); };
-        top.AddChild(_sortPicker);
+        AddTierSorts(_sortPicker);
+        _sortPicker.ItemSelected += i => { SetSortIndex((int)i); RefreshGrid(); };
         col.AddChild(top);
+        // Show (favorites, a rarity, a tier) and the sort on their own line: beside the search they pushed the card off a 2560 px window.
+        var order = Ui.HBox(14);
+        order.Alignment = BoxContainer.AlignmentMode.End;
+        order.AddChild(BuildShowPicker());
+        order.AddChild(_sortPicker);
+        col.AddChild(order);
 
         _note = Ui.Label("", "DimLabel");
         _note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
@@ -327,6 +334,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         ApplyBoxToBag();
         ApplyDraft();
         ReloadBox();
+        ReloadFavorites();
         var home = _roster.Home?.Character;
         if (Classic)
             _who.Text = string.Join("\n", Worlds.Reverse().Select(g => $"{ModeStyle.Short(g)}: " +
@@ -363,7 +371,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _grid.QueueFreeChildren();
         _tiles.Clear();
         int version = ++_listVersion;
-        var items = OwnedItems.Sort(matching.Where(i => (_category == null || i.Category == _category) && (!_usableFilter || Check(i).Met)), _sort).ToList();
+        var items = SortItems(matching.Where(i => (_category == null || i.Category == _category) && (!_usableFilter || Check(i).Met) && PassesShow(i))).ToList();
         var group = new ButtonGroup();
         _empty.Visible = items.Count == 0;
         _empty.Text = EmptyText();
@@ -432,7 +440,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     ItemTile MakeTile(OwnedItem item, ButtonGroup group, Func<bool> current, BoxSide side)
     {
         bool unusable = !Check(item).Met;
-        var tile = new ItemTile(TileSize) { ButtonGroup = group, TooltipText = Tooltip(item) + (unusable ? "\nRequirements not met" : "") };
+        var tile = new ItemTile(TileSize) { ButtonGroup = group, TooltipText = Tooltip(item) + TierTooltip(item) + (unusable ? "\nRequirements not met" : "") };
         tile.SetItem(OwnedItems.Corner(item), item.Equipped);
         tile.SetUnusable(unusable);
         // Until an icon arrives (or for items no icon is found for), the name.
@@ -447,6 +455,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         name.AddThemeConstantOverride("line_spacing", -2);
         tile.AddChild(name);
         tile.AddChild(Badge(item.Origin, item.Ported));
+        AddTileMarks(tile, item);
         var it = item;
         tile.FocusEntered += () => { PressOnly(tile); Select(it); };
         tile.Pressed += () => { PressOnly(tile); Select(it); };
@@ -706,6 +715,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _detail.AddChild(name);
         var d = InventoryData.Details(item.HeldIn, item.Item);
         _detail.AddChild(Ui.Label(d?.Kind is { Length: > 0 } kind ? kind : OwnedItems.Label(item.Category), "ItalicLabel"));
+        AddTierDetail(item);
 
         var origin = Ui.Label(item.Ported
             ? $"From {WorldStyle.For(item.Origin).Title}  ·  carried in {WorldStyle.For(item.HeldIn).Realm}"
@@ -808,6 +818,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     public void AddPadHints(PadHints hints, Control? focus)
     {
         if (ModelHints(hints, focus)) return;
+        FavoriteHints(hints, focus);
         if (_picker != null)
         {
             hints.Add(PadButton.DPad, "Slot").Add(PadButton.A, "Equip").Add(PadButton.B, "Cancel");
