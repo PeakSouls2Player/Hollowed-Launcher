@@ -329,7 +329,7 @@ public partial class MapPage
     // ---- Area panel and schematic
 
     /// <summary>Called from ShowDetail(): the area's pins and notes, and a way to add one.</summary>
-    void AddAreaPins(MapNode node)
+    void AddAreaPins(MapNode node, Control into)
     {
         var pins = _pins.InArea(node.Game, node.Area);
         var head = Ui.HBox(8);
@@ -340,9 +340,9 @@ public partial class MapPage
         add.AddThemeFontSizeOverride("font_size", 13);
         add.Pressed += () => NewPin(null, null, node.Area);
         head.AddChild(add);
-        _detail.AddChild(head);
-        foreach (var pin in pins.Take(4)) _detail.AddChild(PinRow(pin));
-        if (pins.Count > 4) _detail.AddChild(Ui.Label($"and {pins.Count - 4} more in Pins", "DimLabel"));
+        into.AddChild(head);
+        foreach (var pin in pins.Take(4)) into.AddChild(PinRow(pin));
+        if (pins.Count > 4) into.AddChild(Ui.Label($"and {pins.Count - 4} more in Pins", "DimLabel"));
     }
 
     /// <summary>Called from MapCanvas._Draw(): a small pin with the count beside an area that holds open pins.</summary>

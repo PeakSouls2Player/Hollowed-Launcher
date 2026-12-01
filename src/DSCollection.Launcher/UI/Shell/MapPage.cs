@@ -36,7 +36,22 @@ public partial class MapPage : Control
     AtlasView? _atlasView;
     Game? _atlasGame;
     Button _realButton = null!, _schematicButton = null!, _minimapButton = null!, _buildButton = null!, _floorUp = null!, _floorDown = null!, _checklistButton = null!, _tiltButton = null!;
-    bool _schematic, _building, _checklist;
+    bool _building, _checklist, _routesAll, _pickedOnRoutes;
+    readonly Dictionary<Game, bool> _routesChosen = new();
+
+    /// <summary>
+    /// Routes (the road chart) instead of the real map. Each world keeps the view last chosen for it. Until one is chosen
+    /// the real map shows where it is drawn, except Drangleic while the character has not rested there: its areas are
+    /// separate drawings that do not join into one land, so the road chart is the better first look.
+    /// </summary>
+    bool _schematic
+    {
+        get => _routesAll || (_routesChosen.TryGetValue(_game, out bool chosen) ? chosen : _game == Game.Ds2 && _atlasView?.Player == null);
+        set { _routesAll = false; _routesChosen[_game] = value; }
+    }
+
+    /// <summary>Set by the launcher: a game is running or starting (the map is not drawn from the level files then).</summary>
+    public Func<bool>? GameActive { get; set; }
     VBoxContainer _detail = null!;
 
     public event Action<Game>? WorldFocused;
@@ -129,7 +144,7 @@ public partial class MapPage : Control
         // DSC_MAP_CHECKLIST=1 opens the checklist, DSC_MAP_AREA=<area> picks an area, DSC_MAP_ROUTES=1 shows the schematic,
         // DSC_MAP_TILT=0|1 the flat or the 3D look, DSC_MAP_ZOOM=<pixels per metre> how close.
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_CHECKLIST") == "1") { _checklist = true; _checklistButton.SetPressedNoSignal(true); }
-        if (System.Environment.GetEnvironmentVariable("DSC_MAP_ROUTES") == "1") { _schematic = true; _schematicButton.SetPressedNoSignal(true); }
+        if (System.Environment.GetEnvironmentVariable("DSC_MAP_ROUTES") == "1") { _routesAll = true; _schematicButton.SetPressedNoSignal(true); }
         // Built once while hidden: its first showing then rebuilds a warmed page (a first build costs twice a rebuild).
         Show(_game);
         if (System.Environment.GetEnvironmentVariable("DSC_MAP_AREA") is { Length: > 0 } shotArea)
@@ -195,9 +210,9 @@ public partial class MapPage : Control
         if (!_selected.TryGetValue(_game, out var area) || _view.Node(area) == null)
             area = nodes.Where(n => n.Reached).OrderByDescending(n => n.AreaTier).FirstOrDefault()?.Area
                 ?? nodes.FirstOrDefault(n => n.Area is "Firelink Shrine" or "Majula")?.Area ?? nodes.FirstOrDefault()?.Area;
+        ShowAtlas(); // first: the side panel shows the area's drawing from the atlas
         Select(area, focus: false); // the map view opens on the player, not the area picked for the side panel
         _canvas.QueueRedraw();
-        ShowAtlas();
     }
 
     internal WorldMapView? View => _view;
@@ -212,6 +227,7 @@ public partial class MapPage : Control
         _selected[_game] = area;
         if (focus && _checklist) SetChecklist(false); // picking an area opens its own panel
         if (focus) _editing = null;
+        if (focus && _canvas.Visible) _pickedOnRoutes = true;
         if (focus && _pinList) SetPinList(false);
         if (_editing != null && !focus) { _canvas.QueueRedraw(); return; } // a pin being written keeps the panel
         if (_pinList) ShowPinList();
@@ -258,22 +274,27 @@ public partial class MapPage : Control
         }
         _detail.AddChild(new ColorRect { Color = new Color(colour, 0.6f), CustomMinimumSize = new Vector2(0, 2) });
 
-        _detail.AddChild(Heading("BONFIRES", node.LitCount, node.Bonfires.Count, "lit"));
+        // The lists scroll inside the panel: an area with many bonfires and lords never pushes the page past the window.
+        var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
+        var rows = Ui.VBox(8);
+        rows.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        scroll.AddChild(rows);
+        _detail.AddChild(scroll);
+        rows.AddChild(Heading("BONFIRES", node.LitCount, node.Bonfires.Count, "lit"));
         if (!node.BonfiresKnown)
-            _detail.AddChild(Ui.Label(node.Game == Game.Dsr ? "No warp bonfire here (Lordran's save keeps only those)" : "None listed here", "DimLabel"));
+            rows.AddChild(Ui.Label(node.Game == Game.Dsr ? "No warp bonfire here (Lordran's save keeps only those)" : "None listed here", "DimLabel"));
         else
             foreach (var b in node.Bonfires)
-                _detail.AddChild(Line(b.Bonfire.Name, b.Lit, b.Lit ? colour : new Color(LauncherTheme.TextDim, 0.5f)));
+                rows.AddChild(Line(b.Bonfire.Name, b.Lit, b.Lit ? colour : new Color(LauncherTheme.TextDim, 0.5f)));
 
         if (node.Bosses.Count > 0)
         {
-            _detail.AddChild(Heading("LORDS", node.FelledCount, node.Bosses.Count, "felled"));
+            rows.AddChild(Heading("LORDS", node.FelledCount, node.Bosses.Count, "felled"));
             foreach (var boss in node.Bosses)
-                _detail.AddChild(Line(boss.Name + BossTag(boss), boss.Felled, boss.Felled ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.5f)));
+                rows.AddChild(Line(boss.Name + BossTag(boss), boss.Felled, boss.Felled ? LauncherTheme.Accent : new Color(LauncherTheme.TextDim, 0.5f)));
         }
-        AddAreaPins(node);
+        AddAreaPins(node, rows);
 
-        _detail.AddChild(Ui.Spacer(horizontal: false));
         var travel = new Button
         {
             Text = _settings.PlayMode == DSCollection.Launcher.Model.Launch.Classic.PlayMode.Classic
@@ -525,8 +546,30 @@ public partial class MapPage : Control
             (_schematic ? _schematicButton : _realButton).SetPressedNoSignal(true);
             (_schematic ? _realButton : _schematicButton).SetPressedNoSignal(false);
             ShowAtlas();
+            // From the road chart to the real map: the area picked there is the one to look at.
+            if (next == 0 && _pickedOnRoutes) FocusSelectedOnMap();
+            _pickedOnRoutes = false;
         }
         ShowViewName();
+    }
+
+    /// <summary>The real map glides to the selected area (once it has its size).</summary>
+    void FocusSelectedOnMap()
+    {
+        if (_atlasView is not { } av || SelectedArea is not { } area || av.Atlas.Maps.FirstOrDefault(m => m.Areas.Contains(area)) is not { } map) return;
+        Callable.From(() => { if (IsInstanceValid(av) && av.Visible && !av.Minimap) av.Focus(map); }).CallDeferred();
+    }
+
+    /// <summary>Opens the real map on the selected area (the side panel picture, a double click on the chart).</summary>
+    internal void OpenAreaOnMap()
+    {
+        if (_atlasView == null) return;
+        if (_checklist) SetChecklist(false);
+        _schematic = false;
+        ShowAtlas();
+        ShowDetail(_view?.Node(SelectedArea ?? ""));
+        FocusSelectedOnMap();
+        _pickedOnRoutes = false;
     }
 
     void ShowViewName()
@@ -563,15 +606,17 @@ public partial class MapPage : Control
             }
         }
         UpdateAtlasPins();
+        if (_atlasView != null) UpdatePlayer(); // before the view is chosen: Drangleic opens on its roads until you have rested there
         bool real = _atlasView != null && !_schematic;
         if (_atlasView != null)
         {
             _atlasView.Visible = real;
             if (!real && _atlasView.Minimap) _minimapButton.ButtonPressed = false;
             _atlasView.ReduceMotion = ReduceMotion;
-            UpdatePlayer();
         }
         _canvas.Visible = !real;
+        _mapKey.Visible = real;
+        _routesKey.Visible = !real;
         _atlasView?.QueueRedraw(); // the checklist counts on its labels follow the save
         // (Map and Routes are one option now, the View row: CycleView leaves Map out while there is no real map.)
         _minimapButton.Visible = real && _atlasView!.Player != null;
@@ -582,9 +627,37 @@ public partial class MapPage : Control
         _floorUp.Visible = _floorDown.Visible = false;
         if (!_building)
             _atlasStatus.Text = !can ? $"The real map of {WorldStyle.For(_game).Realm} is coming; this shows its areas and roads."
-                : _atlasView == null ? $"Draw {WorldStyle.For(_game).Realm} from above using your installed game's level files."
+                : _atlasView == null ? NoMapNote(_game)
                 : real ? _atlasView.PlayerNote : "";
+        if (can && _atlasView == null && !_building) Callable.From(AutoDraw).CallDeferred();
     }
+
+    /// <summary>Why there is no real map yet, in one line beside the views.</summary>
+    string NoMapNote(Game game) => _settings.ResolveMapData(game) != null
+        ? $"The map of {WorldStyle.For(game).Realm} has not been drawn from your game files yet."
+        : game == Game.Dsr ? $"No map folder in {_settings.ExeDirOf(game)}. Check the game folder in Settings."
+        : $"{WorldStyle.For(game).Realm}'s level files are packed in the game's archives; unpack them once with UXM and its real map is drawn here.";
+
+    /// <summary>Worlds whose map this run has already tried to draw without being asked (once each: a failure is not retried).</summary>
+    static readonly HashSet<Game> AutoDrawn = [];
+
+    /// <summary>
+    /// No real map yet and the level files are there: the page draws it by itself the first time it is on show, so nobody
+    /// has to find "Draw the map". Not while a game runs (it reads a few hundred MB for about a minute), and not on a
+    /// screenshot run unless DSC_MAP_AUTODRAW=1 asks.
+    /// </summary>
+    void AutoDraw()
+    {
+        if (!IsInstanceValid(this) || !IsVisibleInTree() || _building || _atlasView != null || !CanDraw(_game)) return;
+        if (GameActive?.Invoke() == true) return;
+        if (System.Environment.GetEnvironmentVariable("DSC_MAP_AUTODRAW") != "1" && System.Environment.GetEnvironmentVariable("DSC_SCREENSHOT") is { Length: > 0 }) return;
+        if (_settings.ResolveMapData(_game) == null || !AutoDrawn.Add(_game)) return;
+        BuildAtlas();
+    }
+
+    /// <summary>How far the drawing is (0 to 1) while the map is being drawn, for the chart's progress line.</summary>
+    internal float? BuildProgress => _building ? _buildProgress : null;
+    float _buildProgress;
 
     /// <summary>The level arrows show while the map in view has more than one level.</summary>
     void UpdateFloorLabel()
@@ -641,8 +714,20 @@ public partial class MapPage : Control
         }
         _building = true;
         _buildButton.Visible = false;
-        _atlasStatus.Text = "Reading the level files…";
-        void Post(string line) => Callable.From(() => { if (IsInstanceValid(this)) _atlasStatus.Text = line; }).CallDeferred();
+        string realmName = WorldStyle.For(game).Realm;
+        _atlasStatus.Text = $"Drawing {realmName} from your game files…";
+        _buildProgress = 0;
+        _canvas.QueueRedraw();
+        // One line per map file as it is drawn: "Forest of Fallen Giants: 702x442".
+        int total = Math.Max(1, File.ReadLines(tsv).Count(l => l.Length > 0 && !l.StartsWith('#')) - 1), drawn = 0;
+        void Post(string line) => Callable.From(() =>
+        {
+            if (!IsInstanceValid(this)) return;
+            drawn = Math.Min(total, drawn + 1);
+            _buildProgress = (float)drawn / total;
+            _atlasStatus.Text = $"Drawing {realmName} from your game files  ·  {line.Split(':')[0]}  ·  {drawn} of {total}";
+            _canvas.QueueRedraw();
+        }).CallDeferred();
         Task.Run(() =>
         {
             var atlas = game switch
@@ -659,6 +744,7 @@ public partial class MapPage : Control
             _building = false;
             _atlasGame = null; // reload
             ShowAtlas();
+            _canvas.QueueRedraw();
             if (t.IsFaulted) _atlasStatus.Text = $"Could not draw the map: {t.Exception?.GetBaseException().Message}";
         }).CallDeferred());
     }
@@ -699,7 +785,9 @@ public partial class MapPage : Control
         return line;
     }
 
-    static Control Legend()
+    HBoxContainer _mapKey = null!, _routesKey = null!;
+
+    Control Legend()
     {
         var row = Ui.HBox(6);
         // The key in the serif (not Cinzel capitals): in capitals the row was wider than the map and pushed the page past the window.
@@ -715,14 +803,49 @@ public partial class MapPage : Control
             row.AddChild(l);
         }
         row.AddChild(Ui.Spacer());
-        row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, new Color("ffad55")), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        row.AddChild(Ui.Label("bonfire lit", "DimLabel"));
-        row.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
-        row.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, LauncherTheme.Accent), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
-        row.AddChild(Ui.Label("lord felled", "DimLabel"));
-        row.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
-        row.AddChild(Ui.Label("dim = not reached", "DimLabel"));
+        _mapKey = Ui.HBox(6);
+        _mapKey.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, new Color("ffad55")), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+        _mapKey.AddChild(Ui.Label("bonfire lit", "DimLabel"));
+        _mapKey.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
+        _mapKey.AddChild(new HollowDiamond { Colour = new Color("ffad55"), CustomMinimumSize = new Vector2(10, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _mapKey.AddChild(Ui.Label("not lit yet", "DimLabel"));
+        row.AddChild(_mapKey);
+        _routesKey = Ui.HBox(6);
+        _routesKey.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(8, LauncherTheme.Bone), StretchMode = TextureRect.StretchModeEnum.KeepCentered });
+        _routesKey.AddChild(Ui.Label("reached", "DimLabel"));
+        _routesKey.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
+        _routesKey.AddChild(new HollowDiamond { Colour = LauncherTheme.TextDim, CustomMinimumSize = new Vector2(10, 10), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _routesKey.AddChild(Ui.Label("not yet", "DimLabel"));
+        _routesKey.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
+        _routesKey.AddChild(new DoneMark { CustomMinimumSize = new Vector2(16, 16), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _routesKey.AddChild(Ui.Label("nothing left there", "DimLabel"));
+        _routesKey.AddChild(new Control { CustomMinimumSize = new Vector2(14, 0) });
+        _routesKey.AddChild(new RestedMark { CustomMinimumSize = new Vector2(18, 18), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        _routesKey.AddChild(Ui.Label("last rested", "DimLabel"));
+        row.AddChild(_routesKey);
         return row;
+    }
+
+    /// <summary>The road chart's mark for an area with nothing left: a diamond in a gold frame.</summary>
+    sealed partial class DoneMark : Control
+    {
+        public override void _Draw()
+        {
+            var c = Size / 2;
+            DrawColoredPolygon([c + new Vector2(0, -4), c + new Vector2(4, 0), c + new Vector2(0, 4), c + new Vector2(-4, 0)], LauncherTheme.Bone);
+            DrawPolyline([c + new Vector2(0, -7.5f), c + new Vector2(7.5f, 0), c + new Vector2(0, 7.5f), c + new Vector2(-7.5f, 0), c + new Vector2(0, -7.5f)], LauncherTheme.Accent, 1.2f, true);
+        }
+    }
+
+    /// <summary>The road chart's mark for the area the character last rested in: an ember ring.</summary>
+    sealed partial class RestedMark : Control
+    {
+        public override void _Draw()
+        {
+            var c = Size / 2;
+            DrawColoredPolygon([c + new Vector2(0, -4), c + new Vector2(4, 0), c + new Vector2(0, 4), c + new Vector2(-4, 0)], LauncherTheme.Bone);
+            DrawArc(c, 8, 0, Mathf.Tau, 32, new Color("ffad55"), 1.3f, true);
+        }
     }
 
     /// <summary>An outlined diamond: a checklist item still to do.</summary>
@@ -738,192 +861,4 @@ public partial class MapPage : Control
         }
     }
 
-    /// <summary>Draws one world: roads, area nodes in tier colours, bonfire and lord marks, names. Mouse, keys and pad pick areas.</summary>
-    sealed partial class MapCanvas : Control
-    {
-        const float Pad = 28, LabelRoom = 190, Radius = 9;
-        static readonly Color Ember = new("ffad55");
-        readonly MapPage _page;
-        string? _hover;
-        float _time;
-
-        public MapCanvas(MapPage page)
-        {
-            _page = page;
-            FocusMode = FocusModeEnum.All;
-            MouseFilter = MouseFilterEnum.Stop;
-            ClipContents = true;
-        }
-
-        public override void _Process(double delta)
-        {
-            if (!IsVisibleInTree() || _page.ReduceMotion) return;
-            _time += (float)delta;
-            QueueRedraw();
-        }
-
-        /// <summary>
-        /// Where an area sits: the table's 0-100 layout stretched to fill the canvas (the worlds use only part of that
-        /// range, which packed Drangleic's 36 areas into two thirds of the height, names on top of each other).
-        /// </summary>
-        Vector2 At(MapNode n)
-        {
-            var nodes = _page.View?.Nodes;
-            float minX = 0, maxX = 100, minY = 0, maxY = 100;
-            if (nodes is { Count: > 1 })
-            {
-                minX = nodes.Min(m => m.X); maxX = nodes.Max(m => m.X);
-                minY = nodes.Min(m => m.Y); maxY = nodes.Max(m => m.Y);
-            }
-            float fx = maxX > minX ? (n.X - minX) / (maxX - minX) : 0.5f, fy = maxY > minY ? (n.Y - minY) / (maxY - minY) : 0.5f;
-            return new(Pad + fx * (Size.X - Pad * 2 - LabelRoom), PadTop + fy * (Size.Y - PadTop - PadBottom));
-        }
-
-        const float PadTop = 36, PadBottom = 44;
-
-        /// <summary>
-        /// Which areas carry their name on the left of the node: those whose name on the right would run into another
-        /// node or a name already placed, when the left side is free. Placed in table order, so the result is stable.
-        /// </summary>
-        HashSet<string> LeftLabels(IReadOnlyList<MapNode> nodes, Font font)
-        {
-            var left = new HashSet<string>();
-            var taken = nodes.Select(n => new Rect2(At(n) - new Vector2(Radius + 6, Radius + 4), new Vector2(Radius * 2 + 12, Radius * 2 + 16))).ToList();
-            Rect2 Right(int k) { var q = At(nodes[k]); return new Rect2(q.X + Radius + 6, q.Y - 12, font.GetStringSize(nodes[k].Area, fontSize: 16).X + 26, 36); }
-            for (int i = 0; i < nodes.Count; i++)
-            {
-                var p = At(nodes[i]);
-                float w = font.GetStringSize(nodes[i].Area, fontSize: 16).X + 26;
-                var right = Right(i);
-                var other = new Rect2(p.X - Radius - 6 - w, p.Y - 12, w, 36);
-                bool Hits(Rect2 r) => taken.Where((_, k) => k != i).Any(t => t.Intersects(r));
-                // The left side must also be clear of the names still to be placed (on their right, as most stay).
-                bool goLeft = Hits(right) && other.Position.X > 4 && !Hits(other) && !Enumerable.Range(i + 1, nodes.Count - i - 1).Any(k => Right(k).Intersects(other));
-                if (goLeft) left.Add(nodes[i].Area);
-                taken.Add(goLeft ? other : right);
-            }
-            return left;
-        }
-
-        MapNode? NodeAt(Vector2 p) =>
-            _page.View?.Nodes.Select(n => (n, d: At(n).DistanceTo(p))).Where(x => x.d < 22).OrderBy(x => x.d).Select(x => x.n).FirstOrDefault();
-
-        public override void _GuiInput(InputEvent e)
-        {
-            if (e is InputEventMouseMotion m)
-            {
-                var hover = NodeAt(m.Position)?.Area;
-                if (hover != _hover) { _hover = hover; QueueRedraw(); }
-                MouseDefaultCursorShape = hover != null ? CursorShape.PointingHand : CursorShape.Arrow;
-            }
-            else if (e is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } b && NodeAt(b.Position) is { } hit)
-            {
-                GrabFocus();
-                if (b.DoubleClick && hit.Area == _page.SelectedArea) _page.Travel();
-                else _page.Select(hit.Area);
-                AcceptEvent();
-            }
-            else if (e.IsActionPressed("ui_accept") && _page.SelectedArea != null) { _page.Travel(); AcceptEvent(); }
-            else if (Step(e) is Vector2 dir) { MoveSelection(dir); AcceptEvent(); }
-        }
-
-        static Vector2? Step(InputEvent e) =>
-            e.IsActionPressed("ui_left") ? Vector2.Left : e.IsActionPressed("ui_right") ? Vector2.Right
-            : e.IsActionPressed("ui_up") ? Vector2.Up : e.IsActionPressed("ui_down") ? Vector2.Down : null;
-
-        /// <summary>The nearest area roughly in that direction (within 60 degrees), favouring ones straight ahead.</summary>
-        void MoveSelection(Vector2 dir)
-        {
-            var view = _page.View;
-            if (view?.Node(_page.SelectedArea ?? "") is not { } from) return;
-            var origin = At(from);
-            var next = view.Nodes.Where(n => n != from)
-                .Select(n => (n, v: At(n) - origin))
-                .Where(x => x.v.Normalized().Dot(dir) > 0.5f)
-                .OrderBy(x => x.v.Length() * (2 - x.v.Normalized().Dot(dir)))
-                .Select(x => x.n).FirstOrDefault();
-            if (next != null) _page.Select(next.Area);
-        }
-
-        public override void _Draw()
-        {
-            var view = _page.View;
-            var style = WorldStyle.For(_page.World);
-            DrawRect(new Rect2(Vector2.Zero, Size), new Color(LauncherTheme.Background, 0.45f));
-            // A faint survey grid, tinted by the world's glow.
-            var grid = new Color(style.Glow, 0.035f);
-            for (float x = Pad; x < Size.X; x += 64) DrawLine(new Vector2(x, 0), new Vector2(x, Size.Y), grid, 1);
-            for (float y = Pad; y < Size.Y; y += 64) DrawLine(new Vector2(0, y), new Vector2(Size.X, y), grid, 1);
-            DrawRect(new Rect2(Vector2.Zero, Size), LauncherTheme.Border, filled: false, width: 1);
-            if (view == null) return;
-
-            var byArea = view.Nodes.ToDictionary(n => n.Area);
-            foreach (var r in view.Routes)
-            {
-                var a = byArea[r.From];
-                var b = byArea[r.To];
-                bool walked = a.Reached && b.Reached;
-                if (walked) DrawLine(At(a), At(b), new Color(LauncherTheme.Accent, 0.7f), 2, antialiased: true);
-                else DrawDashedLine(At(a), At(b), new Color(LauncherTheme.AccentDim, 0.6f), 1.5f, 6, antialiased: true);
-            }
-
-            var font = LauncherTheme.Serif;
-            var leftLabels = LeftLabels(view.Nodes, font);
-            var display = LauncherTheme.Display;
-            foreach (var n in view.Nodes)
-            {
-                var p = At(n);
-                var colour = new Color(TierStyle.Colour(n.EffectiveTier));
-                bool selected = n.Area == _page.SelectedArea, hovered = n.Area == _hover;
-                if (selected)
-                {
-                    float pulse = _page.ReduceMotion ? 0.5f : 0.5f + 0.5f * Mathf.Sin(_time * 2.4f);
-                    DrawCircle(p, Radius + 10 + 3 * pulse, new Color(colour, 0.10f + 0.08f * pulse));
-                    DrawArc(p, Radius + 6, 0, Mathf.Tau, 40, LauncherTheme.Accent, 1.5f, true);
-                }
-                if (n.Reached) DrawCircle(p, Radius + 4, new Color(colour, 0.18f));
-                DrawCircle(p, Radius, n.Reached ? colour : new Color(colour, 0.32f));
-                DrawArc(p, Radius, 0, Mathf.Tau, 32, hovered ? LauncherTheme.Bone : new Color(colour, n.Reached ? 1f : 0.7f), 1.5f, true);
-
-                // Lit bonfires: an ember diamond above the node with the count; lords: diamonds under it.
-                if (n.LitCount > 0)
-                {
-                    Diamond(p + new Vector2(0, -Radius - 9), 5, Ember);
-                    if (n.LitCount > 1) DrawString(font, p + new Vector2(8, -Radius - 4), n.LitCount.ToString(), fontSize: 13, modulate: Ember);
-                }
-                for (int i = 0; i < n.Bosses.Count; i++)
-                {
-                    var c = p + new Vector2((i - (n.Bosses.Count - 1) / 2f) * 11, Radius + 9);
-                    if (n.Bosses[i].Felled) Diamond(c, 4, LauncherTheme.Accent);
-                    else DiamondOutline(c, 4, new Color(LauncherTheme.TextDim, 0.7f));
-                }
-                _page.DrawAreaPins(this, n, p, Radius);
-
-                var nameColour = selected || hovered ? LauncherTheme.Bone : n.Reached ? LauncherTheme.Text : new Color(LauncherTheme.TextDim, 0.85f);
-                float w = font.GetStringSize(n.Area, fontSize: 16).X;
-                string numeral = TierStyle.Numeral(n.EffectiveTier);
-                bool onLeft = leftLabels.Contains(n.Area);
-                float nameX = onLeft ? -(Radius + 8) - display.GetStringSize(numeral, fontSize: 11).X - 6 - w : Radius + 8;
-                DrawString(font, p + new Vector2(nameX, 5), n.Area, fontSize: 16, modulate: nameColour);
-                DrawString(display, p + new Vector2(nameX + w + 6, 5), numeral, fontSize: 14, modulate: new Color(colour, 0.9f));
-                // The checklist: what is left here, or done, on a dark tab so routes and marks under it do not cross it.
-                int left = n.BossesLeft + n.BonfiresLeft;
-                if (n.Done || left > 0)
-                {
-                    string tag = n.Done ? "Done" : $"{left} left";
-                    var tsz = display.GetStringSize(tag, fontSize: 11);
-                    var at = p + new Vector2(onLeft ? -(Radius + 8) - tsz.X : Radius + 8, 21);
-                    DrawRect(new Rect2(at + new Vector2(-4, -tsz.Y + 2), tsz + new Vector2(8, 3)), new Color(LauncherTheme.Background, 0.85f));
-                    DrawString(display, at, tag, fontSize: 14,
-                        modulate: n.Done ? LauncherTheme.Accent : new Color(LauncherTheme.Bone, n.Reached ? 0.85f : 0.6f));
-                }
-            }
-        }
-
-        void Diamond(Vector2 c, float r, Color colour) =>
-            DrawColoredPolygon([c + new Vector2(0, -r), c + new Vector2(r, 0), c + new Vector2(0, r), c + new Vector2(-r, 0)], colour);
-
-        void DiamondOutline(Vector2 c, float r, Color colour) =>
-            DrawPolyline([c + new Vector2(0, -r), c + new Vector2(r, 0), c + new Vector2(0, r), c + new Vector2(-r, 0), c + new Vector2(0, -r)], colour, 1, true);
-    }
 }

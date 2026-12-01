@@ -332,6 +332,7 @@ public partial class LauncherRoot : Control
         _map = new MapPage(_roster, _settings, _world);
         _map.WorldFocused += SetWorld;
         _map.TravelRequested += RequestTravel;
+        _map.GameActive = () => GameSessionActive;
         AddPage(_map);
         WireBonfires(bonfires);
 
