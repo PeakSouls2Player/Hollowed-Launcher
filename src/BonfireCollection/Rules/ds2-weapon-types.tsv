@@ -29,6 +29,7 @@
 350	359	13050000	Chime (Talisman)
 360	369	14060000	Bow (Longbow)
 370	379	13600000	Greatbow
+385	385	14090000	Avelyn (DS2 type 385: every shot fires three bolts, DS2 anim 42210011; DS3's own Avelyn, spAtk 84 triple shot. Until 2026-12-01 it fell to the Light Crossbow line below and fired one bolt)
 380	389	14040000	Crossbow (Light Crossbow)
 410	429	20000000	Small Shield (Buckler)
 430	459	20120000	Medium Shield (Kite Shield)
