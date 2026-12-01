@@ -50,7 +50,14 @@ Formats (decoded from in-game deposits on copies, 2026-11-18):
   P+0x1E490.
 - DS2: the same 3840-record main list as the bag; record byte +5 == 1 means in the box. A split stack is two records.
 - DS3: `Ds3SlotLayout.Storage`, same shape as the held list: count, 0x780 records (handle, typed id, quantity,
-  index), last index at +0x880C = 0x80 + last position. Weapons and armour need gaitem entries.
+  index), last index at +0x880C = 0x80 + last position. Weapons and armour need gaitem entries. The boxed part of a
+  stack that is also held shares the held record's goods handle and copies its index (as the game writes it).
+
+In-game check on copies (2026-12-01): DSR, DS2 and DS3 show the written box items with the right icons and counts,
+items move in and out in game, and the saves read back as played. DS3 caveat, game behaviour: with the storage box's
+Auto-refill ON, resting at a bonfire moves boxed consumables back into the bag up to the held cap. The game's own
+deposits do the same (3 Throwing Knives stored in the box menu were back in the bag at the next rest), so a boxed
+DS3 stack only stays in the box with Auto-refill OFF; the next read-back then sees it in the bag.
 
 Tests: `NativeBoxWriterTests` (every slot of the real saves written with its own bag and box, then a weapon and part
 of a stack moved in and out), `NativeBoxMigrationTests` (put, take out, the slot's own box, import).
