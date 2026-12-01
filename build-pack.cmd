@@ -13,6 +13,8 @@ if /i not "%~1"=="force" (
   exit /b 1
 )
 set B=C:\Modding\Ds2Collection
+rem the pack apply.cmd and tag-text.cmd work on: always this one here (they take DS2PACK for scratch tests)
+set DS2PACK=%B%\pack
 set G=C:\Program Files (x86)\Steam\steamapps\common\Dark Souls II Scholar of the First Sin\Game
 set W=C:\Modding\GearPort\out\ds2\movesets
 copy /y "%G%\enc_regulation.bnd.dcx" "%B%\vanilla-enc_regulation.bnd.dcx" > %B%\build.log 2>&1
@@ -23,4 +25,12 @@ echo gearport exit %errorlevel% >> %B%\build.log
 rem DS1 gear (2026-11-09): applied only over the regulation it was built on, else it says to rebuild it
 call %B%\ds1gear\apply.cmd >> %B%\build.log 2>&1
 if exist "%W%\weapons.txt.off" ren "%W%\weapons.txt.off" weapons.txt
+rem 2026-12-01: merge-ds2 and ds1gear\apply.cmd write detailedexplanation.fmg over whole; tag-text.cmd puts the can't-carry
+rem lines back (GearPort port-tags --game ds2) and checks them; apply.cmd already ran it, this covers a refused DS1 apply.
+call %B%\tag-text.cmd >> %B%\build.log 2>&1
+if errorlevel 1 (
+  echo *** build-pack: description tag lines MISSING in pack\gamedata\menu\text\english\detailedexplanation.fmg, see %B%\build.log
+  echo FAILED: tag-text> %B%\build-done.txt
+  exit /b 1
+)
 echo done> %B%\build-done.txt
