@@ -51,7 +51,7 @@ public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog 
             var category = item?.ModelCategory ?? ItemCategory.Other;
             // Standard items (goods, rings, ammo) read their category from the native row.
             if (item?.Standard?.Native(n.Game, n.Id) is { } sn) category = sn.ReaderCategory;
-            var inSlot = master.Links.Where(l => l.Value.WrittenItems.Any(w => w.Uid == e.Uid && w.Quantity > 0)).Select(l => l.Key).ToList();
+            var inSlot = master.Links.Where(l => l.Value.WrittenItems.Any(w => w.Uid == e.Uid && w.Quantity > 0 && !w.InBox)).Select(l => l.Key).ToList();
             list.Add(new BoxEntry(e.Uid, e.Key, item?.Name ?? e.Key,
                 new InventoryItem(category, n.Id, e.Quantity, n.Level, n.Infusion, item?.Name),
                 n.Game, e.Quantity, item?.Stackable ?? e.Quantity > 1, inSlot));

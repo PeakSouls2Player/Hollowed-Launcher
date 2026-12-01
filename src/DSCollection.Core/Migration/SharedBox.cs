@@ -8,22 +8,26 @@ public sealed record BoxMove(bool Ok, string Message, int? Uid = null);
 /// <summary>
 /// The shared Bottomless Box (Michael 2026-11-18: "a master bottomless box shared between all games, accessed via the
 /// launcher and the overlay"). It is part of the one character: an entry with <see cref="LauncherItem.InBox"/> set is
-/// carried in every game but never written to a held inventory (<see cref="Migrator.Plan"/> leaves it out), so what goes in
-/// while playing one game comes out in any other.
+/// carried in every game but never written to a held inventory, so what goes in while playing one game comes out in any
+/// other.
 /// <para>
-/// A move changes only the master file and no revision: the launch that follows reads the played slot back first (the
-/// boxed entry is still matched there, so nothing is lost or doubled), then writes the slot without it. A stack split by a
-/// partial move takes its share of every link's written snapshot with it, so a read-back sees the slot unchanged.
+/// Each game's own storage box (DSR Bottomless Box, DS2 item box, DS3 storage, all decoded 2026-11-18 from in-game deposits,
+/// docs/shared-box.md) IS the shared box there (<see cref="NativeBox"/>): <see cref="Migrator.Plan"/> writes the boxed entries
+/// into it, and a read-back takes what the player put in or took out of the game's box as a move of the shared box. The
+/// slot's own box records from before (another character's) stay in that box and are not the master's (the vault's Storage).
 /// </para>
 /// <para>
-/// A game's own storage box (DSR Bottomless Box, DS2 item box, DS3 storage) is not written yet: <see cref="NativeBox"/>
-/// is false for all three until each save's box is decoded (docs/shared-box.md).
+/// A move in the launcher or the overlay changes only the master file and no revision: the launch that follows reads the
+/// played slot back first (the entry is still matched where it was written, so nothing is lost or doubled), then writes the
+/// slot with the entry in its new place. A stack split by a partial move takes its share of every link's written snapshot
+/// with it, so a read-back sees the slot unchanged.
 /// </para>
 /// </summary>
 public static class SharedBox
 {
-    /// <summary>Whether the writers put the shared box into <paramref name="game"/>'s own storage box. None yet.</summary>
-    public static bool NativeBox(Game game) => false;
+    /// <summary>Whether the writers put the shared box into <paramref name="game"/>'s own storage box (all three since
+    /// 2026-11-18).</summary>
+    public static bool NativeBox(Game game) => game is Game.Dsr or Game.Ds2 or Game.Ds3;
 
     /// <summary>Where boxed items are in <paramref name="game"/>, for notes.</summary>
     public static string Where(Game game) => NativeBox(game) ? $"they are in {game}'s own box" : "the launcher keeps them until they are taken out";
@@ -126,7 +130,7 @@ public static class SharedBox
         }
         int left = count ?? record.Quantity;
         BoxMove? last = null;
-        foreach (var w in link.WrittenItems.Where(w => w.Category == record.Category && w.Id == record.Id && w.Quantity > 0).ToList())
+        foreach (var w in link.WrittenItems.Where(w => !w.InBox && w.Category == record.Category && w.Id == record.Id && w.Quantity > 0).ToList())
         {
             if (left <= 0) break;
             var e = ch.Item(w.Uid);
@@ -144,12 +148,12 @@ public static class SharedBox
     /// <summary>
     /// Boxed entries <paramref name="game"/>'s slot still holds in its bag (put in the box since that slot was last written):
     /// (category, id, upgrade, infusion, count) as the slot holds them, so a view of the save can leave them out until the
-    /// next write takes them out of the slot.
+    /// next write moves them into the game's box.
     /// </summary>
     public static IReadOnlyList<(ItemCategory Category, int Id, int Upgrade, string? Infusion, int Count)> StillInSlot(LauncherCharacter ch, Game game)
     {
-        if (NativeBox(game) || !ch.Links.TryGetValue(game, out var link)) return [];
-        return link.WrittenItems.Where(w => w.Quantity > 0 && ch.Item(w.Uid) is { InBox: true })
+        if (!ch.Links.TryGetValue(game, out var link)) return [];
+        return link.WrittenItems.Where(w => w.Quantity > 0 && !w.InBox && ch.Item(w.Uid) is { InBox: true })
             .Select(w => (w.Category, w.Id, w.Upgrade, w.Infusion, w.Quantity)).ToList();
     }
 

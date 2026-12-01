@@ -68,6 +68,10 @@ public static class Ds2SaveLayout
     /// <summary>Key items and gestures.</summary>
     public const int KeyInventoryStart = 0x10E34, KeyInventoryEnd = 0x11DF4;
     public const int RecordSize = 16, RecId = 0, RecCount = 8, RecUpgrade = 12, RecInfusion = 13;
+    /// <summary>Item box flag: 1 = the record is in the item box (Bottomless Box), 0 = carried. Decoded 2026-11-18 from items
+    /// put in the box in game on a copy of a real save (docs/shared-box.md): the u32 at +4 went 0 -> 0x100 and nothing else
+    /// changed; a part of a stack put in the box is a second record of the same id with the flag set. Main list only.</summary>
+    public const int RecInBox = 5;
 
     // ---- world entry (USER_DATA011..020)
     /// <summary>Global event-flag section: category 10 (flags 100000-109999) at +0, category 20 at +0x4E4.</summary>

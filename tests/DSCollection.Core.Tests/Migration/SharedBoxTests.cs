@@ -4,7 +4,8 @@ using static DSCollection.Core.Tests.Migration.TestData;
 
 namespace DSCollection.Core.Tests.Migration;
 
-/// <summary>The shared Bottomless Box (SharedBox): boxed entries ride on the master and stay out of every held inventory.</summary>
+/// <summary>The shared Bottomless Box (SharedBox): boxed entries ride on the master, stay out of every held inventory and
+/// are written into each game's own box.</summary>
 public class SharedBoxTests
 {
     static readonly InventoryItem LongSword = new(ItemCategory.Weapon, 2010003, 1, 3, null, "Long Sword");
@@ -43,14 +44,16 @@ public class SharedBoxTests
 
         var (ds3, r3) = M.Plan(ch, Game.Ds3, 0, slot);
         Assert.True(r3.Ok, string.Join("; ", r3.Problems));
-        Assert.DoesNotContain(ds3.Items!, p => p.CanonicalKey == "long-sword");
+        Assert.True(ds3.ReplaceStorage);
+        Assert.Single(ds3.Items!, p => p.CanonicalKey == "long-sword" && p.InStorage);    // in DS3's own box, not the bag
+        Assert.DoesNotContain(ds3.Items!, p => p.CanonicalKey == "long-sword" && !p.InStorage);
         Assert.DoesNotContain(r3.Vaulted, v => v.Uid == uid);
-        Assert.Contains(r3.Notes, n => n.Contains("Bottomless Box"));
-        Assert.DoesNotContain(r3.Committed!.Links[Game.Ds3].WrittenItems, w => w.Uid == uid);
+        Assert.Contains(r3.Committed!.Links[Game.Ds3].WrittenItems, w => w.Uid == uid && w.InBox);
+        Assert.Null(ds3.Equipped!.RightHand[0]);
 
         var (dsr, rr) = M.Plan(ch, Game.Dsr, 2, DsrWarrior(), new MigrationOptions { TargetClass = "Warrior" });
         Assert.True(rr.Ok, string.Join("; ", rr.Problems));
-        Assert.DoesNotContain(dsr.Items!, p => p.CanonicalKey == "long-sword");
+        Assert.Single(dsr.Items!, p => p.CanonicalKey == "long-sword" && p.InStorage);
         Assert.True(rr.Committed!.Item(uid)!.InBox);
     }
 
@@ -67,11 +70,12 @@ public class SharedBoxTests
         Assert.True(back.Item(uid)!.InBox);
         Assert.Null(back.Loadout.RightHand[0]);            // the box move is newer than the slot's loadout
         Assert.Equal(ch.Revision, back.Revision);           // nothing changed in the game
-        // Then the write leaves it out of the slot, and the next read-back neither loses nor doubles it.
+        // Then the write moves it into DS3's own box, and the next read-back neither loses nor doubles it.
         var (plan, rep) = M.Plan(back, Game.Ds3, 0, slot);
         Assert.True(rep.Ok, string.Join("; ", rep.Problems));
         var after = AfterWrite(plan, slot);
-        Assert.DoesNotContain(after.Inventory, i => i.Id == 2010003);
+        Assert.DoesNotContain(after.Inventory, i => i.Id == 2010003 && !i.InStorage);
+        Assert.Single(after.Inventory, i => i.Id == 2010003 && i.InStorage);
         var rb2 = M.ReadBackDetailed(rep.Committed!, Game.Ds3, after);
         Assert.Empty(rb2.Problems);
         Assert.False(rb2.Changed);
@@ -116,10 +120,11 @@ public class SharedBoxTests
         Assert.Equal([100, 50], ShardEntries(rb.Character).Select(e => e.Quantity).ToArray());
 
         var (plan, rep) = M.Plan(rb.Character, Game.Ds3, 0, slot);
-        Assert.Equal(100, plan.Items!.Single(p => p.CanonicalKey == "upgrade.t1").Quantity);
+        Assert.Equal(100, plan.Items!.Single(p => p.CanonicalKey == "upgrade.t1" && !p.InStorage).Quantity);
+        Assert.Equal(50, plan.Items!.Single(p => p.CanonicalKey == "upgrade.t1" && p.InStorage).Quantity);
         // Using 10 in game takes them from the bag's stack, not the box.
         var after = AfterWrite(plan, slot);
-        after = after with { Inventory = after.Inventory.Select(i => i.Id == 1000 && i.Category == ItemCategory.Goods ? i with { Quantity = 90 } : i).ToList() };
+        after = after with { Inventory = after.Inventory.Select(i => i.Id == 1000 && i.Category == ItemCategory.Goods && !i.InStorage ? i with { Quantity = 90 } : i).ToList() };
         var rb2 = M.ReadBackDetailed(rep.Committed!, Game.Ds3, after);
         Assert.Equal([90, 50], ShardEntries(rb2.Character).Select(e => e.Quantity).ToArray());
     }
@@ -132,7 +137,7 @@ public class SharedBoxTests
         SharedBox.Deposit(ch, shards.Uid);
         var (plan, rep) = M.Plan(ch, Game.Ds3, 0, slot);
         var after = AfterWrite(plan, slot);
-        Assert.DoesNotContain(after.Inventory, i => i.Id == 1000 && i.Category == ItemCategory.Goods);
+        Assert.DoesNotContain(after.Inventory, i => i.Id == 1000 && i.Category == ItemCategory.Goods && !i.InStorage);
         after = after with { Inventory = [.. after.Inventory, new InventoryItem(ItemCategory.Goods, 1000, 2)] };
         var rb = M.ReadBackDetailed(rep.Committed!, Game.Ds3, after);
         Assert.Equal([(150, true), (2, false)], ShardEntries(rb.Character).Select(e => (e.Quantity, e.InBox)).ToArray());
@@ -191,6 +196,104 @@ public class SharedBoxTests
         Assert.Contains(still, s => s.Category == ItemCategory.Weapon && s.Id == 2010003 && s.Upgrade == 3 && s.Count == 1);
         var taken = new HashSet<int>();
         Assert.Null(SharedBox.UidOf(ch, Game.Ds3, slot.Inventory.Single(i => i.Id == 2010003), taken));   // boxed: not a bag item any more
+    }
+}
+
+/// <summary>Each game's own storage box is the shared box there: what the player moves in game moves the shared box.</summary>
+public class NativeBoxMigrationTests
+{
+    static readonly InventoryItem LongSword = new(ItemCategory.Weapon, 2010003, 1, 3, null, "Long Sword");
+    static readonly InventoryItem Shards = new(ItemCategory.Goods, 1000, 150);
+
+    static GameCharacter Ds3Knight(params InventoryItem[] box) => Character(Game.Ds3, 0, "Knight", [LongSword, Shards, .. box],
+        new Loadout([null, null, null], [null, null, null], null, null, null, null, [null, null, null, null], []));
+
+    static (LauncherCharacter Master, GameCharacter Slot) Synced()
+    {
+        var ch = M.Import(Ds3Knight(), Game.Ds3, "Knight");
+        var (plan, rep) = M.Plan(ch, Game.Ds3, 0, Ds3Knight());
+        Assert.True(rep.Ok, string.Join("; ", rep.Problems));
+        return (rep.Committed!, AfterWrite(plan, Ds3Knight()));
+    }
+
+    static GameCharacter Moved(GameCharacter slot, Func<InventoryItem, IEnumerable<InventoryItem>> f) =>
+        slot with { Inventory = slot.Inventory.SelectMany(f).ToList() };
+
+    [Fact]
+    public void Put_in_the_games_own_box_in_game_it_is_in_the_shared_box()
+    {
+        var (ch, slot) = Synced();
+        // In game: the sword and 30 shards go in DS3's storage box.
+        var after = Moved(slot, i => i.Id == 2010003 ? [i with { InStorage = true }]
+            : i.Id == 1000 ? [i with { Quantity = 120 }, i with { Quantity = 30, InStorage = true }] : [i]);
+        var rb = M.ReadBackDetailed(ch, Game.Ds3, after);
+        Assert.Empty(rb.Problems);
+        var m = rb.Character;
+        Assert.True(m.Inventory.Single(i => i.Key == "long-sword").InBox);
+        Assert.Equal([(120, false), (30, true)], m.Inventory.Where(i => i.Key == "upgrade.t1").OrderBy(i => i.InBox).Select(i => (i.Quantity, i.InBox)).ToArray());
+        Assert.Equal(2, SharedBox.Contents(m).Count);
+
+        // DSR's box gets them; and DS3, written again, keeps them in its box (the next read-back changes nothing).
+        var (dsr, rr) = M.Plan(m, Game.Dsr, 2, Character(Game.Dsr, 2, "Warrior", [], new Loadout([null, null], [null, null], null, null, null, null, [null, null], [])),
+            new MigrationOptions { TargetClass = "Warrior" });
+        Assert.True(rr.Ok, string.Join("; ", rr.Problems));
+        Assert.Contains(dsr.Items!, p => p.CanonicalKey == "long-sword" && p.InStorage);
+        var (ds3, r3) = M.Plan(m, Game.Ds3, 0, after);
+        Assert.True(r3.Ok, string.Join("; ", r3.Problems));
+        var again = AfterWrite(ds3, after);
+        var rb2 = M.ReadBackDetailed(r3.Committed!, Game.Ds3, again);
+        Assert.Empty(rb2.Problems);
+        Assert.False(rb2.Changed);
+        Assert.Equal(m.Inventory.Sum(i => i.Quantity), rb2.Character.Inventory.Sum(i => i.Quantity));
+    }
+
+    [Fact]
+    public void Taken_out_of_the_games_own_box_in_game_it_leaves_the_shared_box()
+    {
+        var (ch, slot) = Synced();
+        int uid = ch.Inventory.Single(i => i.Key == "long-sword").Uid;
+        Assert.True(SharedBox.Deposit(ch, uid).Ok);
+        var (plan, rep) = M.Plan(ch, Game.Ds3, 0, slot);
+        var written = AfterWrite(plan, slot);
+        Assert.Single(written.Inventory, i => i.Id == 2010003 && i.InStorage);
+        var after = Moved(written, i => i.Id == 2010003 ? [i with { InStorage = false }] : [i]);
+        var rb = M.ReadBackDetailed(rep.Committed!, Game.Ds3, after);
+        Assert.Empty(rb.Problems);
+        Assert.False(rb.Character.Item(uid)!.InBox);
+        Assert.Null(rb.Character.Item(uid)!.BoxedUtc);
+    }
+
+    [Fact]
+    public void The_slots_own_box_from_before_stays_there_and_is_not_the_masters()
+    {
+        var own = new InventoryItem(ItemCategory.Goods, 1000, 7, InStorage: true);
+        var ch = M.Import(Character(Game.Dsr, 2, "Warrior", [new InventoryItem(ItemCategory.Goods, 201, 5)],
+            new Loadout([null, null], [null, null], null, null, null, null, [null, null], [])), Game.Dsr, "Warrior");
+        var slot = Ds3Knight(own);
+        var (plan, rep) = M.Plan(ch, Game.Ds3, 0, slot, new MigrationOptions { TargetClass = "Knight" });
+        Assert.True(rep.Ok, string.Join("; ", rep.Problems));
+        Assert.Single(plan.Items!, p => p.Id == 1000 && p.Quantity == 7 && p.InStorage && p.CanonicalKey != null);
+        var m = rep.Committed!;
+        Assert.Single(m.Vault(Game.Ds3).Storage);
+        Assert.DoesNotContain(m.Inventory, i => i.Key == "upgrade.t1");
+        var after = AfterWrite(plan, slot);
+        var rb = M.ReadBackDetailed(m, Game.Ds3, after);
+        Assert.Empty(rb.Problems);
+        Assert.False(rb.Changed);
+        Assert.DoesNotContain(rb.Character.Inventory, i => i.Key == "upgrade.t1");
+        Assert.Single(rb.Character.Vault(Game.Ds3).Storage);
+        // The player adds 3 more of the same to the box: those 3 are the master's.
+        var more = Moved(after, i => i.Id == 1000 && i.InStorage ? [i with { Quantity = 10 }] : [i]);
+        var rb2 = M.ReadBackDetailed(rb.Character, Game.Ds3, more);
+        Assert.Equal([(3, true)], rb2.Character.Inventory.Where(i => i.Key == "upgrade.t1").Select(i => (i.Quantity, i.InBox)).ToArray());
+        Assert.Equal(7, rb2.Character.Vault(Game.Ds3).Storage.Single().Quantity);
+    }
+
+    [Fact]
+    public void An_imported_characters_box_is_the_shared_box()
+    {
+        var ch = M.Import(Ds3Knight(new InventoryItem(ItemCategory.Weapon, 2010003, 1, 5, null, InStorage: true)), Game.Ds3, "Knight");
+        Assert.Equal([(3, false), (5, true)], ch.Inventory.Where(i => i.Key == "long-sword").OrderBy(i => i.InBox).Select(i => (i.Native.Level, i.InBox)).ToArray());
     }
 }
 

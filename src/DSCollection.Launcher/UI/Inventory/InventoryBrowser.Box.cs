@@ -187,7 +187,7 @@ public partial class InventoryBrowser
                 AddDim($"Still in your {Words(e.InSlot.Select(ChipLabel).ToList())} bag until you next travel there.");
             return;
         }
-        if (item.Item.InStorage) { AddDim("In that game's own box. The shared box is separate for now: take it out in the game to carry it everywhere."); return; }
+        if (item.Item.InStorage) { AddDim("In the shared Bottomless Box. Every game's own box is this box, so it is there in all three games, the launcher and the overlay."); return; }
         if (!_bagRecordOf.TryGetValue((item.HeldIn, item.Order), out var record)) return;
         var probe = SharedBox.UidOf(master, item.HeldIn, record);
         if (probe == null)

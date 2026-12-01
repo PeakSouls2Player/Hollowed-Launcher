@@ -166,6 +166,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
         public byte[] B = new byte[L.RecordSize];
         public int NewPos = -1;
         public int Id => BitConverter.ToInt32(B, 0);
+        /// <summary>In the item box (L.RecInBox, main list only).</summary>
+        public bool InBox => !Key && B[L.RecInBox] == 1;
         public int OldGlobal => Ds2EquipTable.GlobalIndex(OldKey, OldPos);
         public int NewGlobal => Ds2EquipTable.GlobalIndex(Key, NewPos);
     }
@@ -177,6 +179,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         public ItemCategory Cat;
         public int Id, Qty, Upgrade;
         public byte Infusion;
+        public bool InBox;
         public Rec? Rec;
     }
 
@@ -236,6 +239,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
             SoulLevel = mirror && statsOk ? sl : null,
             Souls = U32(c, L.Souls),
             Items = items,
+            ReplaceStorage = true,   // the plan lists the item box's records as they are
             Equipped = loadout,
         };
     }
@@ -248,7 +252,7 @@ public sealed class Ds2SaveWriter : ISaveWriter
         string? inf = null;
         if (cat == ItemCategory.Weapon && r.B[L.RecInfusion] > 0)
             inf = r.B[L.RecInfusion] < Ds2SaveReader.InfusionNames.Count ? Ds2SaveReader.InfusionNames[r.B[L.RecInfusion]] : $"Unknown({r.B[L.RecInfusion]})";
-        return new PlannedItem(cat, r.Id, qty, upg, inf);
+        return new PlannedItem(cat, r.Id, qty, upg, inf, InStorage: r.InBox);
     }
 
     // =====================================================================================================================
@@ -651,7 +655,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
         for (int i = 0; i < plan.Items.Count; i++)
         {
             var p = plan.Items[i];
-            var it = new PItem { Index = i, P = p, Cat = p.Category, Id = p.Id, Qty = p.Quantity, Upgrade = p.Upgrade };
+            var it = new PItem { Index = i, P = p, Cat = p.Category, Id = p.Id, Qty = p.Quantity, Upgrade = p.Upgrade, InBox = p.InStorage };
+            if (p.InStorage && !plan.ReplaceStorage) { ctx.Fail($"Items[{i}]: InStorage needs ReplaceStorage (the item box is left alone otherwise)"); continue; }
             items.Add(it);
             string what = $"Items[{i}] ({p.Category} {p.Id})";
             var cat = Ds2ItemNames.Categorize(p.Id);
@@ -689,8 +694,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
         var high = items.Where(x => x.Cat == ItemCategory.Weapon && x.Upgrade > 5 && WeaponMax(x.Id) == null).Select(x => x.Id).Distinct().ToList();
         if (high.Count > 0)
             ctx.Warnings.Add($"weapons above +5 ({string.Join(", ", high)}): the writer does not know each weapon's maximum (boss-soul and other special weapons stop at +5); check they are regular weapons");
-        foreach (var dup in items.Where(x => Stackable(x.Cat)).GroupBy(x => x.Id).Where(g => g.Count() > 1))
-            ctx.Fail($"goods id {dup.Key} is listed {dup.Count()} times; DS2 keeps one stack per id (merge the quantities)");
+        foreach (var dup in items.Where(x => Stackable(x.Cat)).GroupBy(x => (x.Id, x.InBox)).Where(g => g.Count() > 1))
+            ctx.Fail($"goods id {dup.Key.Id} is listed {dup.Count()} times{(dup.Key.InBox ? " in the item box" : "")}; DS2 keeps one stack per id (and one in the box: merge the quantities)");
         if (modIds.Count > 0)
             ctx.Warnings.Add($"ids not in the DS2S row names, accepted as rows of the Collection's DS2 pack (GearPort; they exist in game only with the pack): {string.Join(", ", modIds)}");
 
@@ -715,7 +720,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
                     if (i < 0 || i >= items.Count) { ctx.Fail($"Equipped {s.Name}: index {i} is outside Items (0-{items.Count - 1})"); continue; }
                     var it = items[i];
                     var need = s.Kind switch { Ds2EquipKind.Hand => ItemCategory.Weapon, Ds2EquipKind.Armor => ItemCategory.Armor, Ds2EquipKind.Ammo => ItemCategory.Ammo, _ => ItemCategory.Ring };
-                    if (it.Cat != need) ctx.Fail($"Equipped {s.Name}: Items[{i}] is {it.Cat} {it.Id}, the slot takes {need}");
+                    if (it.InBox) ctx.Fail($"Equipped {s.Name}: Items[{i}] is in the item box; a boxed item cannot be equipped");
+                    else if (it.Cat != need) ctx.Fail($"Equipped {s.Name}: Items[{i}] is {it.Cat} {it.Id}, the slot takes {need}");
                     else if (s.Kind == Ds2EquipKind.Armor && it.Id % 100 != s.Piece) ctx.Fail($"Equipped {s.Name}: armor {it.Id} is not a {s.Name.ToLowerInvariant()} piece (id ends in {it.Id % 100:D2})");
                 }
                 foreach (var g in plannedSlots.GroupBy(x => x.Item).Where(g => g.Count() > 1))
@@ -743,11 +749,24 @@ public sealed class Ds2SaveWriter : ISaveWriter
             var r = all.FirstOrDefault(r => r.Id == it.Id && !claimed.Contains(r) && equippedRecs.Contains(r));
             if (r != null) Claim(it, r);
         }
+        // With ReplaceStorage a record in the right place (bag or item box) first; the flag is set below either way.
+        if (plan.ReplaceStorage)
+            foreach (var it in items.Where(x => x.Rec == null)) // 3a: same id and place, same upgrade and infusion
+            {
+                var r = all.FirstOrDefault(r => r.Id == it.Id && r.InBox == it.InBox && !claimed.Contains(r) && Same(ToPlanned(r), it));
+                if (r != null) Claim(it, r);
+            }
         foreach (var it in items.Where(x => x.Rec == null)) // 3: same id, same upgrade and infusion
         {
-            var r = all.FirstOrDefault(r => r.Id == it.Id && !claimed.Contains(r) && Same(ToPlanned(r), it));
+            var r = all.FirstOrDefault(r => r.Id == it.Id && !claimed.Contains(r) && Same(ToPlanned(r), it) && (!plan.ReplaceStorage || r.InBox == it.InBox));
             if (r != null) Claim(it, r);
         }
+        if (plan.ReplaceStorage)
+            foreach (var it in items.Where(x => x.Rec == null)) // 3b: same id and place
+            {
+                var r = all.FirstOrDefault(r => r.Id == it.Id && r.InBox == it.InBox && !claimed.Contains(r));
+                if (r != null) Claim(it, r);
+            }
         foreach (var it in items.Where(x => x.Rec == null)) // 4: same id
         {
             var r = all.FirstOrDefault(r => r.Id == it.Id && !claimed.Contains(r));
@@ -778,6 +797,8 @@ public sealed class Ds2SaveWriter : ISaveWriter
                 }
                 if (it.Cat is ItemCategory.Weapon or ItemCategory.Armor) r.B[L.RecUpgrade] = (byte)it.Upgrade;
                 if (it.Cat == ItemCategory.Weapon) r.B[L.RecInfusion] = it.Infusion;
+                // The item box flag (ReplaceStorage; else the record keeps its own, as before the box was decoded).
+                if (plan.ReplaceStorage) r.B[L.RecInBox] = it.InBox ? (byte)1 : (byte)0;
                 continue;
             }
             var n = new Rec();
@@ -807,8 +828,10 @@ public sealed class Ds2SaveWriter : ISaveWriter
             }
             if (it.Cat is ItemCategory.Weapon or ItemCategory.Armor) n.B[L.RecUpgrade] = (byte)it.Upgrade;
             if (it.Cat == ItemCategory.Weapon) n.B[L.RecInfusion] = it.Infusion;
+            if (it.InBox) n.B[L.RecInBox] = 1;
             var where = same.FirstOrDefault();
             n.Key = KeyByType(it.Id) ?? GoesToKeyList(it.Id, where?.Key);
+            if (n.Key && it.InBox) ctx.Fail($"{what}: a key-list item; the item box is in the main list only");
             it.Rec = n;
         }
         if (ctx.Problems.Count > problemsBefore) return (null, null, null);
@@ -1161,14 +1184,16 @@ public sealed class Ds2SaveWriter : ISaveWriter
 
     void VerifyItems(Ds2SaveFile outFile, GameCharacter g, WritePlan plan, List<PItem> items, List<Rec> newMain, List<Rec> newKey, Ctx ctx)
     {
-        static string K(ItemCategory c, int id, int q, int u, string? inf) =>
-            $"{c}:{id}:x{q}:+{u}:{(string.IsNullOrEmpty(inf) || inf == "Normal" ? "" : inf)}";
+        static string K(ItemCategory c, int id, int q, int u, string? inf, bool box = false) =>
+            $"{(box ? "box " : "")}{c}:{id}:x{q}:+{u}:{(string.IsNullOrEmpty(inf) || inf == "Normal" ? "" : inf)}";
         // The plan's infusion as the reader names it (review fix: "fire" was accepted, written as Fire, then failed this check).
         static string? InfName(byte b) => b == 0 ? null : b < Ds2SaveReader.InfusionNames.Count ? Ds2SaveReader.InfusionNames[b] : $"Unknown({b})";
-        var want = items.Select(x => K(x.Cat, x.Id, Stackable(x.Cat) ? x.Qty : 1, x.Cat is ItemCategory.Weapon or ItemCategory.Armor ? x.Upgrade : 0, x.Cat == ItemCategory.Weapon ? InfName(x.Infusion) : null)).ToList();
+        // Without ReplaceStorage a kept record keeps its own box flag: compare without the place then.
+        bool place = plan.ReplaceStorage;
+        var want = items.Select(x => K(x.Cat, x.Id, Stackable(x.Cat) ? x.Qty : 1, x.Cat is ItemCategory.Weapon or ItemCategory.Armor ? x.Upgrade : 0, x.Cat == ItemCategory.Weapon ? InfName(x.Infusion) : null, place && x.InBox)).ToList();
         var keptGestures = newKey.Where(r => IsGesture(r.Id) && !items.Any(x => ReferenceEquals(x.Rec, r))).Select(r => K(ItemCategory.Other, r.Id, Math.Max(1, (int)U16(r.B, 8)), 0, null));
         want.AddRange(keptGestures);
-        var got = g.Inventory.Select(x => K(x.Category, x.Id, x.Quantity, x.Upgrade, x.Infusion)).ToList();
+        var got = g.Inventory.Select(x => K(x.Category, x.Id, x.Quantity, x.Upgrade, x.Infusion, place && x.InStorage)).ToList();
         var missing = Diff(want, got); var extra = Diff(got, want);
         if (missing.Count > 0 || extra.Count > 0)
             ctx.Fail($"re-read inventory differs from the plan: missing [{string.Join(", ", missing.Take(8))}] extra [{string.Join(", ", extra.Take(8))}]");

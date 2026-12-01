@@ -179,7 +179,7 @@ public sealed class Migrator
         // ---- the slot must still hold what the launcher last wrote or read
         if (existingTarget != null && sameSlot && oldLink!.ItemsTracked && !options.DiscardUnsyncedTargetChanges)
         {
-            var diff = UnsyncedChanges(target, oldLink, existingTarget);
+            var diff = UnsyncedChanges(target, oldLink, existingTarget, ch.Vault(target).Storage);
             if (diff.Count > 0)
                 problems.Add($"{target} slot {targetSlot} changed since the launcher last wrote or read it ({string.Join("; ", diff.Take(5))}{(diff.Count > 5 ? $"; {diff.Count - 5} more" : "")}): read it back first (Migrator.ReadBack), or set DiscardUnsyncedTargetChanges");
         }
@@ -202,7 +202,7 @@ public sealed class Migrator
         var slotOwnItems = new List<NativeItem>();
         SoulConversion? conversion = null;
         long soulsAdded = 0;
-        int inBox = 0;
+        int inBox = 0, boxNotHere = 0;
 
         if (existingTarget != null)
         {
@@ -211,12 +211,17 @@ public sealed class Migrator
             var keptIndexOfInventory = new Dictionary<InventoryItem, int>(ReferenceEqualityComparer.Instance);
             // What the launcher put in this slot last time (a linked slot): those records are the master's own items.
             var known = new Dictionary<string, int>();
+            // The game's own storage box holds the shared Bottomless Box (SharedBox.NativeBox): the records the launcher put
+            // there last time are the master's boxed entries; any other record is the slot's own and stays in the box.
+            bool nativeBox = SharedBox.NativeBox(target);
+            var knownBox = new Dictionary<string, int>();
             if (sameSlot && oldLink!.ItemsTracked)
                 foreach (var w in oldLink.WrittenItems)
                 {
                     bool st = _catalog[w.Key]?.Stackable == true;
                     string k = Sig(w.Category, w.Id, w.Upgrade, w.Infusion, st);
-                    known[k] = known.GetValueOrDefault(k) + (st ? w.Quantity : 1);
+                    var into = w.InBox ? knownBox : known;
+                    into[k] = into.GetValueOrDefault(k) + (st ? w.Quantity : 1);
                 }
             if (sameSlot && oldLink!.ItemsTracked && oldLink.Conversion is { } oc)
                 foreach (var cs in oc.Items)
@@ -230,7 +235,27 @@ public sealed class Migrator
             var masterKeys = ch.Inventory.Select(e => e.Key).ToHashSet(StringComparer.Ordinal);
             foreach (var it in existingTarget.Inventory)
             {
-                if (it.InStorage) { storage.Add(NativeItem.From(it, _catalog.Find(target, it)?.Item.Key, "storage box (left alone)")); continue; }
+                if (it.InStorage)
+                {
+                    var sh = _catalog.Find(target, it);
+                    if (!nativeBox) { storage.Add(NativeItem.From(it, sh?.Item.Key, "storage box (left alone)")); continue; }
+                    bool st = sh?.Item.Stackable ?? it.Category is ItemCategory.Goods or ItemCategory.Ammo;
+                    string k = Sig(it.Category, it.Id, it.Upgrade, it.Infusion, st);
+                    int have = knownBox.GetValueOrDefault(k), q = st ? it.Quantity : 1;
+                    knownBox[k] = Math.Max(0, have - q);
+                    if (q <= have) continue;   // the master's boxed entry: planned again below
+                    var own = st ? it with { Quantity = q - have } : it;
+                    if (!InGame(target, it.Id))
+                    {
+                        displaced.Add(NativeItem.From(own, sh?.Item.Key, $"in the {target} slot {targetSlot} storage box, not an item of the Collection's {target}: left the box"));
+                        continue;
+                    }
+                    var p = new PlannedItem(own.Category, own.Id, own.Quantity, own.Upgrade, own.Infusion, sh?.Item.Key, InStorage: true);
+                    items.Add(p);
+                    kept.Add(p);
+                    storage.Add(NativeItem.From(own, sh?.Item.Key, "the slot's own storage box item (not the shared character's): kept in the box"));
+                    continue;
+                }
                 var hit = _catalog.Find(target, it);
                 // The slot's own multiplayer items (DS3 Way of White Circlet...) stay in the slot, as before the item standard:
                 // the DS3 writer keeps an item one of the unknown extra records points at, so displacing it cannot be written.
@@ -289,22 +314,27 @@ public sealed class Migrator
             // 2. The master's canonical items. Stacks (goods, ammo) that land on the same target id are merged into one
             //    planned stack; each entry's share is recorded on the link, so read-back can split the stack again.
             var stackIndex = new Dictionary<(ItemCategory, int), int>();
+            var boxIndex = new Dictionary<(ItemCategory, int), int>();   // boxed stacks: one per item, apart from the held one
             var shares = new List<StackShare>();
             var pool = new List<(LauncherItem E, CatalogItem Item)>();
             foreach (var e in ch.Inventory)
             {
-                // The shared Bottomless Box: carried by the master, never in the held inventory (SharedBox).
-                if (e.InBox) { inBox++; continue; }
+                // The shared Bottomless Box: carried by the master, never in the held inventory. With the game's own box it
+                // is written there (SharedBox.NativeBox); else the launcher keeps it.
+                if (e.InBox && !nativeBox) { inBox++; continue; }
                 var item = _catalog[e.Key];
+                if (item == null && e.InBox) { boxNotHere++; continue; }
                 if (item == null) { vaulted.Add(new VaultEntry { Uid = e.Uid, Key = e.Key, Reason = "catalog key not found (catalog changed?)" }); lossy.Add(new("vault", e.Key, "not in the item catalog; kept on the master")); continue; }
                 if (item.Standard is { Rule: StandardRule.Value } && e.Native.Game != target && !StandardTargets(item, target, options).Any())
                 {
+                    if (e.InBox) { boxNotHere++; continue; }   // a boxed soul item is not converted: it waits in the launcher's box
                     pool.Add((e, item));   // converted by soul value below
                     continue;
                 }
                 (int Id, int Level, string? Infusion, ItemCategory Cat, int Units)? r = null;
                 if (item.Standard != null) r = ResolveStandard(e, item, target, options, lossy, check);
                 else if (Resolve(e, item, target, options, lossy, check) is { } rr) r = (rr.Id, rr.Level, rr.Infusion, item.ModelCategory, 1);
+                if (r == null && e.InBox) { boxNotHere++; continue; }
                 if (r == null)
                 {
                     string reason = item.Standard != null ? StandardVaultReason(item, target, options) : VaultReason(item, target, options);
@@ -318,11 +348,12 @@ public sealed class Migrator
                 if (!item.Stackable)
                 {
                     written[e.Uid] = items.Count;
-                    items.Add(new PlannedItem(cat, id, 1, level, infusion, item.Key));
-                    writtenItems.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = cat, Id = id, Upgrade = level, Infusion = infusion, Quantity = 1 });
+                    items.Add(new PlannedItem(cat, id, 1, level, infusion, item.Key, e.InBox));
+                    writtenItems.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = cat, Id = id, Upgrade = level, Infusion = infusion, Quantity = 1, InBox = e.InBox });
                     continue;
                 }
                 int qty = e.Quantity / units, rest = e.Quantity % units;
+                if (qty == 0 && e.InBox) { boxNotHere++; continue; }
                 if (qty == 0)
                 {
                     string reason = $"{e.Quantity} unit(s) are less than one {target} item of {units} units";
@@ -331,10 +362,11 @@ public sealed class Migrator
                     continue;
                 }
                 if (rest > 0) lossy.Add(new("units", e.Key, $"{item.Name}: {e.Quantity} units -> {qty} {target} item(s) of {units} units; {rest} unit(s) stay on the master"));
-                if (!stackIndex.TryGetValue((cat, id), out int idx))
+                var at = e.InBox ? boxIndex : stackIndex;
+                if (!at.TryGetValue((cat, id), out int idx))
                 {
-                    stackIndex[(cat, id)] = idx = items.Count;
-                    items.Add(new PlannedItem(cat, id, 0, 0, null, item.Key));
+                    at[(cat, id)] = idx = items.Count;
+                    items.Add(new PlannedItem(cat, id, 0, 0, null, item.Key, e.InBox));
                 }
                 shares.Add(new StackShare(e, item, idx, cat, id, qty, units, rest));
             }
@@ -397,7 +429,7 @@ public sealed class Migrator
             // The planned stacks, with each share recorded on the link.
             foreach (var grp in shares.GroupBy(sh => sh.Index))
             {
-                int total = grp.Sum(sh => sh.Qty) + (conversion?.Items.Where(c => (c.Category, c.Id) == (grp.First().Cat, grp.First().Id)).Sum(c => c.Quantity) ?? 0);
+                int total = grp.Sum(sh => sh.Qty) + (items[grp.Key].InStorage ? 0 : conversion?.Items.Where(c => (c.Category, c.Id) == (grp.First().Cat, grp.First().Id)).Sum(c => c.Quantity) ?? 0);
                 items[grp.Key] = items[grp.Key] with { Quantity = total };
                 foreach (var sh in grp)
                 {
@@ -408,7 +440,7 @@ public sealed class Migrator
                         continue;
                     }
                     written[sh.E.Uid] = grp.Key;
-                    writtenItems.Add(new WrittenItem { Uid = sh.E.Uid, Key = sh.E.Key, Category = sh.Cat, Id = sh.Id, Quantity = sh.Qty, Units = sh.Units, HeldBack = sh.HeldBack });
+                    writtenItems.Add(new WrittenItem { Uid = sh.E.Uid, Key = sh.E.Key, Category = sh.Cat, Id = sh.Id, Quantity = sh.Qty, Units = sh.Units, HeldBack = sh.HeldBack, InBox = sh.E.InBox });
                 }
             }
             foreach (var c in conversion?.Items ?? [])
@@ -420,8 +452,10 @@ public sealed class Migrator
             // 2b. Room: DSR's inventory array has a fixed number of records. A character that does not fit keeps its most
             //     needed items in the slot and the rest in the DSR vault (Held), as for items with no DSR version.
             if (inBox > 0) notes.Add($"{inBox} item(s) in the shared Bottomless Box are not written to the held inventory ({SharedBox.Where(target)})");
+            if (boxNotHere > 0) notes.Add($"{boxNotHere} item(s) in the shared Bottomless Box have no {target} version: the launcher keeps them in the box, they are not in {target}'s own box");
+            if (nativeBox) FitBox(ch, target, items, written, writtenItems, keptIndexOfInventory, notes);
 
-            if (target == Game.Dsr && items.Count > DsrRecordBudget)
+            if (target == Game.Dsr && items.Count(p => !p.InStorage) > DsrRecordBudget)
                 TrimToRecordBudget(ch, target, items, written, writtenItems, keptIndexOfInventory, conversion, vaulted, lossy);
 
             // 3. Equipment.
@@ -464,6 +498,7 @@ public sealed class Migrator
             SoulLevel = build?.SoulLevel,
             Souls = ch.Souls + soulsAdded,
             Items = items,
+            ReplaceStorage = items != null && SharedBox.NativeBox(target),
             Equipped = equipped,
             Attuned = attuned,
             MakeLastPlayed = options.MakeLastPlayed,
@@ -537,6 +572,53 @@ public sealed class Migrator
     /// <summary>Records left free for the game (pickups, placeholders) when a DSR plan has to be trimmed.</summary>
     public const int DsrRecordHeadroom = 48;
 
+    /// <summary>Records each game's own storage box holds (DSR: its Bottomless Box array; DS2: the box shares the main list,
+    /// counted there by the writer; DS3: the storage list).</summary>
+    public static int BoxCapacity(Game game) => game switch
+    {
+        Game.Dsr => Games.Dsr.DsrSaveLayout.BoxCapacity,
+        Game.Ds3 => Games.Ds3.Ds3SlotLayout.CommonCap,
+        _ => int.MaxValue,
+    };
+
+    /// <summary>
+    /// A shared box with more records than <paramref name="target"/>'s own box holds: the last boxed entries (newest in)
+    /// are not written there. They stay in the shared box on the master (not in the written snapshot, so a read-back leaves
+    /// them alone) and are in every other game's box that has room.
+    /// </summary>
+    static void FitBox(LauncherCharacter ch, Game target, List<PlannedItem> items, Dictionary<int, int> written, List<WrittenItem> writtenItems,
+        Dictionary<InventoryItem, int> keptIndexOfInventory, List<string> notes)
+    {
+        int cap = BoxCapacity(target);
+        var box = Enumerable.Range(0, items.Count).Where(i => items[i].InStorage).ToList();
+        if (box.Count <= cap) return;
+        // The slot's own box records (no master entry) stay; then the master's, oldest in first.
+        var ownIdx = box.Where(i => !written.ContainsValue(i)).ToHashSet();
+        var masterIdx = box.Where(i => !ownIdx.Contains(i))
+            .OrderBy(i => written.Where(w => w.Value == i).Select(w => ch.Item(w.Key)?.BoxedUtc ?? DateTimeOffset.MinValue).DefaultIfEmpty(DateTimeOffset.MinValue).Min())
+            .ToList();
+        var drop = masterIdx.Skip(Math.Max(0, cap - ownIdx.Count)).ToHashSet();
+        if (drop.Count == 0) return;
+        var map = new Dictionary<int, int>();
+        var keep = new List<PlannedItem>();
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (drop.Contains(i)) continue;
+            map[i] = keep.Count;
+            keep.Add(items[i]);
+        }
+        foreach (var (uid, idx) in written.ToList())
+        {
+            if (map.TryGetValue(idx, out int n)) { written[uid] = n; continue; }
+            written.Remove(uid);
+            writtenItems.RemoveAll(w => w.Uid == uid);
+        }
+        foreach (var k in keptIndexOfInventory.Keys.ToList()) keptIndexOfInventory[k] = map[keptIndexOfInventory[k]];
+        items.Clear();
+        items.AddRange(keep);
+        notes.Add($"{drop.Count} item(s) of the shared Bottomless Box do not fit {target}'s own box ({cap} records): the launcher keeps them in the box, they are not in {target}'s box");
+    }
+
     /// <summary>
     /// Trims a DSR plan to <see cref="DsrRecordBudget"/> records. The slot's own kept records always stay; the master's
     /// records are kept by priority: (1) equipped or attuned, and stacks that carry a soul conversion; (2) non-stacking goods
@@ -563,8 +645,9 @@ public sealed class Migrator
             if (stack) return 4;
             return 5;
         }
-        var mine = uidsAt.Keys.Where(i => i < items.Count).ToList();
-        int keptCount = items.Count - mine.Count;
+        // Boxed items are in DSR's own Bottomless Box array, not in the inventory array: never trimmed here.
+        var mine = uidsAt.Keys.Where(i => i < items.Count && !items[i].InStorage).ToList();
+        int keptCount = items.Count(p => !p.InStorage) - mine.Count;
         int room = Math.Max(0, DsrRecordBudget - keptCount);
         if (mine.Count <= room) return;
 
@@ -576,6 +659,7 @@ public sealed class Migrator
         while (queues.Any(q => q.Count > 0))
             foreach (var q in queues) if (q.Count > 0) order.Add(q.Dequeue());
         var dropped = order.Skip(room).ToHashSet();
+        if (dropped.Count == 0) return;
 
         // Rebuild the plan without the dropped records; every index that points into it moves with it.
         var map = new Dictionary<int, int>();
@@ -964,7 +1048,7 @@ public sealed class Migrator
     };
 
     /// <summary>Differences between what the launcher last wrote/read for a slot and what the slot holds now (empty = in sync).</summary>
-    List<string> UnsyncedChanges(Game game, GameLink link, GameCharacter now)
+    List<string> UnsyncedChanges(Game game, GameLink link, GameCharacter now, IReadOnlyList<NativeItem> ownStorage)
     {
         var diff = new List<string>();
         if (link.WrittenStats is { } ws)
@@ -972,7 +1056,8 @@ public sealed class Migrator
             var read = StatTranslator.StatsOf(now);
             if (!read.SequenceEqual(ws)) diff.Add($"stats [{string.Join(" ", ws)}] -> [{string.Join(" ", read)}]");
         }
-        var expected = link.WrittenItems.GroupBy(w => Sig(w.Category, w.Id, w.Upgrade, w.Infusion, _catalog[w.Key]?.Stackable == true))
+        bool nativeBox = SharedBox.NativeBox(game);
+        var expected = link.WrittenItems.GroupBy(w => (w.InBox ? "box " : "") + Sig(w.Category, w.Id, w.Upgrade, w.Infusion, _catalog[w.Key]?.Stackable == true))
             .ToDictionary(g => g.Key, g => g.Sum(w => w.Quantity));
         foreach (var c in link.Conversion?.Items ?? [])
         {
@@ -988,12 +1073,51 @@ public sealed class Migrator
             string s = Sig(it.Category, it.Id, it.Upgrade, it.Infusion, hit.Item.Stackable);
             actual[s] = actual.GetValueOrDefault(s) + (hit.Item.Stackable ? it.Quantity : 1);
         }
+        if (nativeBox)
+        {
+            var ownLeft = ownStorage.Select(CopyOf).ToList();
+            foreach (var it in now.Inventory.Where(i => i.InStorage))
+            {
+                var hit = _catalog.Find(game, it);
+                if (hit == null || hit.Item.Scope == ItemScope.GameBound) continue;
+                int q = hit.Item.Stackable ? it.Quantity : 1;
+                q -= TakeOwn(ownLeft, it, hit.Item.Stackable);
+                if (q <= 0) continue;
+                string s = "box " + Sig(it.Category, it.Id, it.Upgrade, it.Infusion, hit.Item.Stackable);
+                actual[s] = actual.GetValueOrDefault(s) + q;
+            }
+        }
         foreach (var k in expected.Keys.Union(actual.Keys).OrderBy(k => k, StringComparer.Ordinal))
         {
             int a = expected.GetValueOrDefault(k), b = actual.GetValueOrDefault(k);
             if (a != b) diff.Add($"{k} x{a} -> x{b}");
         }
         return diff;
+    }
+
+    static NativeItem CopyOf(NativeItem o) => new()
+    {
+        Category = o.Category, Id = o.Id, Quantity = o.Quantity, Upgrade = o.Upgrade, Infusion = o.Infusion, Name = o.Name, Key = o.Key, Reason = o.Reason,
+    };
+
+    /// <summary>How much of storage record <paramref name="it"/> is the slot's own (<paramref name="own"/>: the vault's
+    /// Storage as last read, consumed as matched).</summary>
+    static int TakeOwn(List<NativeItem> own, InventoryItem it, bool stackable)
+    {
+        int took = 0;
+        for (int k = 0; k < own.Count; k++)
+        {
+            var o = own[k];
+            if (o.Category != it.Category || o.Id != it.Id) continue;
+            if (!stackable && (o.Upgrade != it.Upgrade || !string.Equals(o.Infusion, it.Infusion, StringComparison.OrdinalIgnoreCase))) continue;
+            int want = (stackable ? it.Quantity : 1) - took;
+            int n = stackable ? Math.Min(want, o.Quantity) : 1;
+            took += n;
+            if (stackable && o.Quantity > n) { o.Quantity -= n; own[k] = o; }
+            else { own.RemoveAt(k); k--; }
+            if (took >= (stackable ? it.Quantity : 1)) break;
+        }
+        return took;
     }
 
     static string Sig(ItemCategory cat, int id, int upgrade, string? infusion, bool stackable) =>
@@ -1103,16 +1227,33 @@ public sealed class Migrator
     {
         var uidOf = new Dictionary<InventoryItem, int>(ReferenceEqualityComparer.Instance);
         var vault = ch.Vault(game);
+        // The game's own storage box holds the shared Bottomless Box (SharedBox.NativeBox): its records are the master's
+        // boxed entries, except the slot's own ones from before (the vault's Storage as last read), which stay the slot's.
+        bool nativeBox = SharedBox.NativeBox(game);
+        var priorOwn = vault.Storage.Select(CopyOf).ToList();
         vault.NativeOnly = [];
         vault.Storage = [];
         var shared = new List<(InventoryItem It, CatalogItem Item)>();
         var estus = new Dictionary<string, int>(StringComparer.Ordinal);
         var ownLeft = snapshot != null ? link.SlotOwn.Select(x => (x.Category, x.Id)).ToList() : [];
         var ownNow = new List<NativeItem>();
-        foreach (var it in c.Inventory)
+        foreach (var rec in c.Inventory)
         {
+            var it = rec;
             var hit = _catalog.Find(game, it);
-            if (it.InStorage) { vault.Storage.Add(NativeItem.From(it, hit?.Item.Key, "storage box (not migrated)")); continue; }
+            if (it.InStorage)
+            {
+                if (!nativeBox) { vault.Storage.Add(NativeItem.From(it, hit?.Item.Key, "storage box (not migrated)")); continue; }
+                if (hit == null || hit.Item.Scope == ItemScope.GameBound)
+                { vault.Storage.Add(NativeItem.From(it, hit?.Item.Key, hit == null ? "storage box, no catalog row (kept in the game's box)" : "storage box, game-bound (kept in the game's box)")); continue; }
+                int q = hit.Item.Stackable ? it.Quantity : 1;
+                int own = TakeOwn(priorOwn, it, hit.Item.Stackable);
+                if (own > 0) vault.Storage.Add(NativeItem.From(hit.Item.Stackable ? it with { Quantity = own } : it, hit.Item.Key, "the slot's own storage box item (not the shared character's): kept in the box"));
+                if (own >= q) continue;
+                if (own > 0) it = it with { Quantity = q - own };
+                shared.Add((it, hit.Item));
+                continue;
+            }
             // The held flask's +N is Estus progress (bones used); its charges are not read yet, so shards only come from games
             // that store them in the flask (none yet). Highest across games wins.
             if (it.Category == ItemCategory.Goods && EstusProgress.FlaskLevel(game, it.Id) is int level)
@@ -1134,7 +1275,9 @@ public sealed class Migrator
             }
             shared.Add((it, hit.Item));
         }
-        if (vault.Storage.Count > 0) notes.Add($"{vault.Storage.Count} item(s) in the {game} storage box are not migrated (kept in the game)");
+        if (vault.Storage.Count > 0) notes.Add(nativeBox
+            ? $"{vault.Storage.Count} item(s) in the {game} storage box are the slot's own, not the shared character's (kept in the box)"
+            : $"{vault.Storage.Count} item(s) in the {game} storage box are not migrated (kept in the game)");
         // Estus shards and bones are recorded for information only (the spells thread owns Estus).
         ch.HistoryOf(game).EstusItems = estus.Count > 0 ? estus : null;
 
@@ -1153,8 +1296,12 @@ public sealed class Migrator
                 bool Same((InventoryItem It, CatalogItem Item) s) => s.Item.Key == w.Key ||
                     (s.It.Category == w.Category && ItemCatalog.BaseId(game, s.It.Category, s.It.Id) == ItemCatalog.BaseId(game, w.Category, w.Id));
                 // The exact record first, then the same item with another level/infusion (upgraded in game).
-                var exact = shared.FirstOrDefault(s => !consumed.Contains(s.It) && s.It.Category == w.Category && s.It.Id == w.Id && s.It.Upgrade == w.Upgrade && s.It.Infusion == w.Infusion);
-                var any = exact.It != null ? exact : shared.FirstOrDefault(s => !consumed.Contains(s.It) && Same(s));
+                // Where it was written (held or the game's box) first: a copy of the same item elsewhere is another entry's.
+                bool Exact((InventoryItem It, CatalogItem Item) s) => !consumed.Contains(s.It) && s.It.Category == w.Category && s.It.Id == w.Id && s.It.Upgrade == w.Upgrade && s.It.Infusion == w.Infusion;
+                var exact = shared.FirstOrDefault(s => Exact(s) && s.It.InStorage == w.InBox);
+                if (exact.It == null) exact = shared.FirstOrDefault(Exact);
+                var any = exact.It != null ? exact : shared.FirstOrDefault(s => !consumed.Contains(s.It) && Same(s) && s.It.InStorage == w.InBox);
+                if (any.It == null) any = shared.FirstOrDefault(s => !consumed.Contains(s.It) && Same(s));
                 if (any.It == null)
                 {
                     notes.Add($"{item.Name} {(w.Upgrade > 0 ? $"+{w.Upgrade} " : "")}is gone from {game} (sold, dropped or used): removed from the master");
@@ -1164,6 +1311,13 @@ public sealed class Migrator
                 }
                 consumed.Add(any.It);
                 uidOf[any.It] = e.Uid;
+                if (any.It.InStorage != w.InBox)
+                {
+                    // Moved between the bag and the game's own box in game: the shared box follows (it is the same box).
+                    e.InBox = any.It.InStorage;
+                    e.BoxedUtc = e.InBox ? DateTimeOffset.UtcNow : null;
+                    notes.Add(e.InBox ? $"{item.Name} was put in the {game} box: it is in the shared Bottomless Box" : $"{item.Name} was taken out of the {game} box: it is out of the shared Bottomless Box");
+                }
                 if (exact.It == null && any.Item.Key != w.Key)
                 {
                     // Written as a stand-in (base ring) and changed in game: the master now holds the game's item.
@@ -1177,7 +1331,7 @@ public sealed class Migrator
                     e.Native = new NativeState { Game = game, Id = any.It.Id, Level = any.It.Upgrade, Infusion = any.It.Infusion };
                 }
                 // Unchanged: the entry keeps its native state (it may be native to another game; the round trip stays exact).
-                newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = any.It.Category, Id = any.It.Id, Upgrade = any.It.Upgrade, Infusion = any.It.Infusion, Quantity = 1 });
+                newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = any.It.Category, Id = any.It.Id, Upgrade = any.It.Upgrade, Infusion = any.It.Infusion, Quantity = 1, InBox = any.It.InStorage });
             }
 
             // ---- stacks, by the (category, id) written: shares of master entries, plus a soul-value conversion
@@ -1185,16 +1339,19 @@ public sealed class Migrator
             var convLeft = new Dictionary<(ItemCategory, int), int>();
             foreach (var cs in conv?.Items ?? []) convLeft[(cs.Category, cs.Id)] = convLeft.GetValueOrDefault((cs.Category, cs.Id)) + cs.Quantity;
             bool convUsed = false;
+            // One group per (item, held or the game's box): a stack split between the bag and the box is two groups.
             var groups = snapshot.Where(w => _catalog[w.Key]?.Stackable == true && ch.Item(w.Uid) != null)
-                .GroupBy(w => (w.Category, w.Id)).Select(g => g.Key).Union(convLeft.Keys).ToList();
+                .GroupBy(w => (w.Category, w.Id, w.InBox)).Select(g => g.Key).Union(convLeft.Keys.Select(k => (k.Item1, k.Item2, false))).ToList();
             foreach (var key in groups)
             {
-                var recs = shared.Where(s => !consumed.Contains(s.It) && s.Item.Stackable && s.It.Category == key.Item1 && s.It.Id == key.Item2).ToList();
+                var ck = (key.Item1, key.Item2);
+                bool boxGroup = key.Item3;
+                var recs = shared.Where(s => !consumed.Contains(s.It) && s.Item.Stackable && s.It.Category == key.Item1 && s.It.Id == key.Item2 && s.It.InStorage == boxGroup).ToList();
                 int found = recs.Sum(s => s.It.Quantity);
                 // Shares: entries read from this game first, then the others; the conversion is reduced last.
-                var mine = snapshot.Where(w => (w.Category, w.Id) == key && _catalog[w.Key]?.Stackable == true && ch.Item(w.Uid) != null)
+                var mine = snapshot.Where(w => (w.Category, w.Id) == ck && w.InBox == boxGroup && _catalog[w.Key]?.Stackable == true && ch.Item(w.Uid) != null)
                     .OrderBy(w => ch.Item(w.Uid)!.Native.Game == game ? 0 : 1).ToList();
-                int conversionQty = convLeft.GetValueOrDefault(key);
+                int conversionQty = boxGroup ? 0 : convLeft.GetValueOrDefault(ck);
                 int expected = mine.Sum(w => w.Quantity) + conversionQty;
                 foreach (var s in recs) { consumed.Add(s.It); if (mine.Count > 0) uidOf[s.It] = mine[0].Uid; }
                 int deficit = Math.Max(0, expected - found), excess = Math.Max(0, found - expected);
@@ -1210,7 +1367,7 @@ public sealed class Migrator
                     int total = keep * w.Units + w.HeldBack;
                     if (cut == 0 && add == 0 && total == e.Quantity)
                     {
-                        newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = w.Category, Id = w.Id, Quantity = w.Quantity, Units = w.Units, HeldBack = w.HeldBack });
+                        newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = w.Category, Id = w.Id, Quantity = w.Quantity, Units = w.Units, HeldBack = w.HeldBack, InBox = w.InBox });
                         continue;   // untouched: the entry keeps its origin, so it goes home without the stack limit
                     }
                     notes.Add($"{item.Name}: x{e.Quantity} -> x{total}{(w.HeldBack > 0 ? $" (incl. {w.HeldBack} held back)" : "")}");
@@ -1218,22 +1375,22 @@ public sealed class Migrator
                     e.Quantity = total;
                     // Changed here: the stack is now native to this game.
                     e.Native = new NativeState { Game = game, Id = w.Id };
-                    if (keep > 0) newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = w.Category, Id = w.Id, Quantity = keep, Units = w.Units, HeldBack = w.HeldBack });
+                    if (keep > 0) newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = w.Category, Id = w.Id, Quantity = keep, Units = w.Units, HeldBack = w.HeldBack, InBox = w.InBox });
                 }
                 if (conversionQty > 0)
                 {
                     int cut = Math.Min(deficit, conversionQty);
                     deficit -= cut;
-                    if (cut > 0) { convUsed = true; convLeft[key] = conversionQty - cut; }
+                    if (cut > 0) { convUsed = true; convLeft[ck] = conversionQty - cut; }
                 }
                 if (excess > 0)
                 {
                     // More than written and no entry to give it to (only the conversion wrote this id): a new stack.
                     var s0 = recs[0];
-                    var e = AddStack(ch, game, s0.Item, s0.It.Id, excess * UnitsOf(s0.Item, game, s0.It.Id));
+                    var e = AddStack(ch, game, s0.Item, s0.It.Id, excess * UnitsOf(s0.Item, game, s0.It.Id), boxGroup);
                     uidOf[s0.It] = e.Uid;
-                    notes.Add($"new in {game}: {s0.Item.Name} x{excess}");
-                    newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = key.Item1, Id = key.Item2, Quantity = excess, Units = UnitsOf(s0.Item, game, s0.It.Id) });
+                    notes.Add(boxGroup ? $"{s0.Item.Name} x{excess} put in the {game} box: in the shared Bottomless Box" : $"new in {game}: {s0.Item.Name} x{excess}");
+                    newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = key.Item1, Id = key.Item2, Quantity = excess, Units = UnitsOf(s0.Item, game, s0.It.Id), InBox = boxGroup });
                 }
             }
 
@@ -1270,21 +1427,23 @@ public sealed class Migrator
             {
                 int units = UnitsOf(item, game, it.Id);
                 // One stack per key and native item: an entry of the same item from this game's same row takes it.
-                var stack = ch.Inventory.FirstOrDefault(x => !x.InBox && x.Key == item.Key && x.Native.Game == game && x.Native.Id == it.Id);
+                // One stack per key, native item and place (the bag or the shared box): an entry of the same item from this
+                // game's same row takes it.
+                var stack = ch.Inventory.FirstOrDefault(x => x.InBox == it.InStorage && x.Key == item.Key && x.Native.Game == game && x.Native.Id == it.Id);
                 if (stack != null)
                 {
                     stack.Quantity += it.Quantity * units;
                     uidOf[it] = stack.Uid;
-                    if (snapshot != null) notes.Add($"{item.Name} x{it.Quantity} found in {game}: added to the master's stack");
+                    if (snapshot != null) notes.Add($"{item.Name} x{it.Quantity} found in {game}{(it.InStorage ? "'s box" : "")}: added to the master's {(it.InStorage ? "boxed " : "")}stack");
                     var w = newWritten.FirstOrDefault(x => x.Uid == stack.Uid);
                     if (w != null) w.Quantity += it.Quantity;
-                    else newWritten.Add(new WrittenItem { Uid = stack.Uid, Key = stack.Key, Category = it.Category, Id = it.Id, Quantity = it.Quantity, Units = units, HeldBack = Math.Max(0, stack.Quantity - it.Quantity * units) });
+                    else newWritten.Add(new WrittenItem { Uid = stack.Uid, Key = stack.Key, Category = it.Category, Id = it.Id, Quantity = it.Quantity, Units = units, HeldBack = Math.Max(0, stack.Quantity - it.Quantity * units), InBox = it.InStorage });
                     continue;
                 }
-                var ns = AddStack(ch, game, item, it.Id, it.Quantity * units);
+                var ns = AddStack(ch, game, item, it.Id, it.Quantity * units, it.InStorage);
                 uidOf[it] = ns.Uid;
-                if (snapshot != null) notes.Add($"new in {game}: {item.Name} x{it.Quantity}");
-                newWritten.Add(new WrittenItem { Uid = ns.Uid, Key = ns.Key, Category = it.Category, Id = it.Id, Quantity = it.Quantity, Units = units });
+                if (snapshot != null) notes.Add(it.InStorage ? $"{item.Name} x{it.Quantity} in the {game} box: in the shared Bottomless Box" : $"new in {game}: {item.Name} x{it.Quantity}");
+                newWritten.Add(new WrittenItem { Uid = ns.Uid, Key = ns.Key, Category = it.Category, Id = it.Id, Quantity = it.Quantity, Units = units, InBox = it.InStorage });
                 continue;
             }
             var e = new LauncherItem
@@ -1293,12 +1452,14 @@ public sealed class Migrator
                 Key = item.Key,
                 Quantity = 1,
                 Native = new NativeState { Game = game, Id = it.Id, Level = it.Upgrade, Infusion = it.Infusion },
+                InBox = it.InStorage,
+                BoxedUtc = it.InStorage ? DateTimeOffset.UtcNow : null,
             };
             ch.Inventory.Add(e);
             uidOf[it] = e.Uid;
-            if (snapshot != null) notes.Add($"new in {game}: {item.Name}{(it.Upgrade > 0 ? $" +{it.Upgrade}" : "")}");
+            if (snapshot != null) notes.Add(it.InStorage ? $"{item.Name}{(it.Upgrade > 0 ? $" +{it.Upgrade}" : "")} in the {game} box: in the shared Bottomless Box" : $"new in {game}: {item.Name}{(it.Upgrade > 0 ? $" +{it.Upgrade}" : "")}");
             if (it.Quantity > 1) notes.Add($"{item.Name}: a non-stackable record holds quantity {it.Quantity}; read as one copy");
-            newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = it.Category, Id = it.Id, Upgrade = it.Upgrade, Infusion = it.Infusion, Quantity = 1 });
+            newWritten.Add(new WrittenItem { Uid = e.Uid, Key = e.Key, Category = it.Category, Id = it.Id, Upgrade = it.Upgrade, Infusion = it.Infusion, Quantity = 1, InBox = it.InStorage });
         }
 
         // The slot now holds exactly these canonical entries (and the unsettled conversion's soul items).
@@ -1314,11 +1475,11 @@ public sealed class Migrator
     static int UnitsOf(CatalogItem item, Game game, int id) => item.Standard?.Native(game, id)?.Units ?? 1;
 
     /// <summary>Adds <paramref name="units"/> to the master's stack of (key, game, id), creating it when needed.</summary>
-    static LauncherItem AddStack(LauncherCharacter ch, Game game, CatalogItem item, int id, int units)
+    static LauncherItem AddStack(LauncherCharacter ch, Game game, CatalogItem item, int id, int units, bool inBox = false)
     {
-        var e = ch.Inventory.FirstOrDefault(x => !x.InBox && x.Key == item.Key && x.Native.Game == game && x.Native.Id == id);
+        var e = ch.Inventory.FirstOrDefault(x => x.InBox == inBox && x.Key == item.Key && x.Native.Game == game && x.Native.Id == id);
         if (e != null) { e.Quantity += units; return e; }
-        e = new LauncherItem { Uid = ch.NextUid++, Key = item.Key, Quantity = units, Native = new NativeState { Game = game, Id = id } };
+        e = new LauncherItem { Uid = ch.NextUid++, Key = item.Key, Quantity = units, Native = new NativeState { Game = game, Id = id }, InBox = inBox, BoxedUtc = inBox ? DateTimeOffset.UtcNow : null };
         ch.Inventory.Add(e);
         return e;
     }
