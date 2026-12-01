@@ -85,6 +85,21 @@ public class InventoryTests
     }
 
     [Fact]
+    public void A_draft_is_edited_only_once_the_player_changes_a_slot()
+    {
+        // Travel takes only an edited draft along (InventoryScreen.RequestFor): an untouched one is the save as last read.
+        var d = new LoadoutDraft(Character(), Rules);
+        Assert.False(d.Edited);
+        d.Unequip(new EquipSlot(SlotKind.Chest, 0));   // already empty: nothing changes
+        Assert.False(d.Edited);
+        d.Unequip(new EquipSlot(SlotKind.Head, 0));
+        Assert.True(d.Edited);
+        var other = new LoadoutDraft(Character(), Rules);
+        Assert.True(other.Equip(new EquipSlot(SlotKind.Chest, 0), other.Held.First(i => i.Name == "Knight Armor")));
+        Assert.True(other.Edited);
+    }
+
+    [Fact]
     public void ToLoadout_gives_ids_and_packs_spells()
     {
         var d = new LoadoutDraft(Character(), Rules);

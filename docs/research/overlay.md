@@ -47,6 +47,7 @@ Game to launcher:
 |---|---|
 | `hello <game> <pid> <calls>` | connected; `calls` = `travel,quit` when the build matched, empty otherwise |
 | `rest <0/1> [anim]` | seated state changed |
+| `equip <game> <ids>` | what is equipped now, on every change and on connect (`src/equip_live.h`): comma separated u32 in the save's slot order (DSR 20, DS3 22, DS2 20); the launcher reads them with `LiveEquipment` and shows that game's character live on Equipment |
 | `overlay <open/closed>` | the panel opened or closed |
 | `travel <game> <bonfire id>` | the player picked a bonfire in another game |
 | `open_launcher` | raise the launcher window |

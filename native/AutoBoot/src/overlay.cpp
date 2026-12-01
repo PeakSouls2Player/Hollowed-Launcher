@@ -43,6 +43,7 @@
 #include "overlay_model.h"
 #include "photo.h"
 #include "pipe.h"
+#include "equip_live.h"
 #include "realinput.h"
 #include "selftest.h"
 #include "shutdown.h"
@@ -184,6 +185,7 @@ static void SendHello() {
     pipe::Send({"hello", GameName(g_game), std::to_string(GetCurrentProcessId()),
                 calls::OfferedCalls()});
     pipe::Send({"rest", g_resting ? "1" : "0"});
+    equip_live::Resend();  // a new launcher: tell it what is equipped
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3028,6 +3030,11 @@ DWORD WINAPI Run(LPVOID) {
                 Log("overlay: calls offered now: \"%s\"; hello again", offered.c_str());
                 SendHello();
             }
+        }
+        // What is equipped right now, on every change (equip_live.h): the launcher's Equipment page and the next game follow it.
+        if (pipe::Connected()) {
+            std::vector<std::string> equipped;
+            if (equip_live::Poll(g_game, now, state.PlayerLoaded() == Tri::Yes, equipped)) pipe::Send(equipped);
         }
         for (auto& msg : pipe::Receive()) {
             // "photo" "on" / "off": Photo mode from the launcher over the game (it closes itself first).

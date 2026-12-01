@@ -280,6 +280,8 @@ public partial class LauncherRoot : Control
         _inventory.Roster = _roster;
         _inventory.ClassicSaveOf = ClassicSaveOf;
         _inventory.ClassicSlotOf = ClassicSlotOf;
+        // Over a running game Equipment shows that game's own character live: the slot the launcher wrote it to.
+        _inventory.LiveSlotOf = g => SaveSyncRecord.Load(_characters.Directory, g) is { SavePath.Length: > 0 } r ? (r.SavePath, r.Slot) : null;
         _inventory.SetMode(_settings.PlayMode, _ui.ClassicGame);
         _inventory.ClassicSlotChosen += SetClassicDefault;
         _inventory.ClassicGameChosen += g => { _ui.ClassicGame = g; _ui.Save(); };
@@ -1047,6 +1049,8 @@ public partial class LauncherRoot : Control
                 {
                     GD.Print(t.IsCompletedSuccessfully ? string.Join("\n", t.Result) : $"read-back: {t.Exception?.GetBaseException().Message}");
                     RecapAfterTrip(request.Game);
+                    // The page (and what the next Travel takes along) follows the save just read back.
+                    _inventory.SessionEnded(RunningGame() != null);
                     // A game outside the launcher (Play inside the launcher off) ends here; inside it, EndEmbedding did.
                     if (!_launching && !GameSessionActive) _audio.SetGameActive(false);
                     _ = _roster.RefreshAsync(a => Callable.From(a).CallDeferred());
