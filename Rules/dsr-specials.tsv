@@ -1,0 +1,45 @@
+# DSR weapon specials (GearPort port-dsr-specials, after port-dsr-movesets; everyitem runs 12 + 19, = the installed set).
+# Per line: the weapon family gets a behaviour variation 9100+ (one per weapon, in file order) whose judge 850+ (one per line)
+# fires a clone of DSR bullet chain "bullet" (bullets 1990000+100k, AtkParam_Pc 9990000+10k = corr% of the weapon AR;
+# corr 0 = the template bullet's own attack), from TAE event 2 at "dummy" in the listed entries ("locals") of the weapon's
+# category TAE, at "times" (seconds, or "hit" = the entry's first hit). overrides: Bullet field=value;... on the first bullet.
+# Column 11 "clone=F;cat=N;dsr=ID": an item outside the moveset porter (shields): new override TAE aN of class aF entries.
+# Bullet templates: docs/dsr-bullets.txt. Weapons port-dsr-movesets did not port are skipped (reported).
+# game	srcId	name	locals	times	dummy	bullet	corr	overrides	note
+ds3	2240000	Onyx Blade	4310	0.77,0.83,0.9	100	7010	50		Elfriede's Blackflame (art 38700): flame bursts along the blade
+ds3	4130000	Demon's Scar	4310	0.8	1	11200	110		Spin Slash (art 36420): fire projectile
+ds3	5060000	Frayed Blade	4310	0.63	100	7010	100		Hold (art 36230): burst
+ds3	7110000	Dragonslayer Greataxe	4310	1.23	100	1110	120		Falling Bolt (art 38400): lightning burst
+ds3	7180000	Earth Seeker	4310	0.8	9	1080	145		Earthen Wrath (art 37670): ground shockwave
+ds3	8320000	Ledo's Great Hammer	4310	1.43	9	1080	145		Call to Stone (art 36710): ground shockwave
+ds3	9160000	Dragonslayer Swordspear	4310	1.8	100	1110	120		Falling Bolt (art 38400): lightning burst
+ds3	9230000	Follower Javelin	4310	0.9	100	3080	120		Hurl Spear (art 38400): spear projectile
+ds3	9240000	Ringed Knight Spear	4310	0.8	100	7010	100		Ember (art 36720): burst
+ds3	10070000	Pontiff Knight Great Scythe	4310	1.13	9	1090	130		Frost (art 38400): area burst (DSR has no frostbite)
+ds3	10170000	Splitleaf Greatsword	4310	0.8,0.93,1.07,1.2,1.33	1	10000	40		Wind Wheel (art 36200): wind pushes
+ds3	10180000	Friede's Great Scythe	4310	1.0	1	14000	100		Elfriede's Stance (art 36240): blackflame projectile
+ds3	11020000	Manikin Claws	3310	1.03	1	1070	80		Leaping Slash (art 38300): shockwave
+ds3	11030000	Demon's Fist	3310	0.57,0.63	100	7010	100		Flame Whirlwind (art 36400): fire bursts
+ds3	16150000	Crow Quills	4310	0.8	1	14100	30	numShoot=4	Quill Dart (art 36420): 4 darts
+ds3	16160000	Ringed Knight Paired Greatswords	4310	1.67	1	14000	120		Ember (art 36400): projectile
+ds2	1260000	Possessed Armor Sword	4310	hit	100	7110	120		2H special: fire burst
+ds2	1790000	Bewitched Alonne Sword	4310	hit	1	1100	0		2H special (Seppuku): attack buff (DSR Channeler buff, +20% AP 30 s; the self-damage is not carried)
+ds2	1960000	Defender Greatsword	4310	hit	1	1100	0		2H special: weapon buff (DSR Channeler buff, +20% AP 30 s)
+ds2	1970000	Watcher Greatsword	4310	hit	1	1100	0		2H special: weapon buff (DSR Channeler buff, +20% AP 30 s)
+ds2	1390000	Ivory Straight Sword	3000,3001,3002,3030,3300,3310,3500,3600,3900,4000,4001,4002,4030,4300,4310,4500,4600,4900	hit	100	7010	25	sfxId_Bullet=20197	frost bursts on every swing (crystal look)
+ds2	1580000	Ice Rapier	3300,3310,4300,4310	hit	100	7010	80	sfxId_Bullet=20197	R2 ice burst
+ds2	1630000	Eleum Loyce	3300,3310,4300,4310	hit	1	1120	110		R2 frost wave
+ds2	1670000	Spider Fang	3300,3310,4300,4310	hit	1	14200	0		R2 poison cloud (DSR Dark Fog: toxic)
+ds2	1860000	Thorned Greatsword	3300,3310,4300,4310	hit	1	14100	40	numShoot=3	R2 thorns (3 projectiles)
+ds2	2660000	Iron King Hammer	3300,4300	hit	9	7110	130		R2 fire explosion
+ds2	2750000	Sacred Chime Hammer	4300,4310	hit	1	10100	110		2H R2 lightning burst
+ds2	2850000	Spitfire Spear	3300,3310,4300,4310	hit	100	11200	70		R2 fire breath
+ds2	5040000	Curved Dragon Greatsword	3300,4300	hit	101	1130	145		R2 dragon breath wave
+ds2	5220000	Smelter Sword	3300,3310,4300,4310	hit	100	7110	110		R2 fire burst
+ds2	5225000	Aged Smelter Sword	3300,3310,4300,4310	hit	100	7110	110		R2 fire burst
+ds2	5230000	Drakewing Ultra Greatsword	4300,4310	hit	101	1130	145		2H R2 dragon breath wave
+ds2	5255000	Ivory King Ultra Greatsword	4000,4001,4002,4030,4500,4900	hit	100	7010	40	sfxId_Bullet=20197	2H swings: frost bursts
+ds2	5255000	Ivory King Ultra Greatsword	4300,4310	hit	1	1120	110		2H R2 frost wave
+ds3	20310000	Dragonhead Shield	3300,3310,4300,4310	hit	101	1130	100		Dragon Breath (art): fire breath on the right-hand heavies (DSR dragon breath wave chain)	clone=48;cat=201;dsr=7184000
+ds3	21310000	Dragonhead Greatshield	3300,3310,4300,4310	hit	1	1090	110		Dragon Roar (art): area burst on the right-hand heavies	clone=47;cat=202;dsr=7186000
+ds3	22040000	Dragonslayer Greatshield	3300,3310,4300,4310	hit	1	1110	120		lightning burst on the right-hand heavies (DS3 a225 slam)	clone=47;cat=202;dsr=7143000

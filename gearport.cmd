@@ -14,7 +14,11 @@ rem                               --dsr DIR (default the Steam DARK SOULS REMAST
 rem                               game's layout (param\GameParam, msg\ENGLISH, parts) to copy over the game's files (back them up first)
 rem   gearport.cmd port-dsr-movesets --weapons all --budget 150 --resume 1   after all-dsr: the DS3 / DS2 weapons' own attack
 rem                               animations (new spAtkcategory TAEs + clips in out\dsr\chr, spAtkcategory in out\dsr\param); exit 3 =
-rem                               call again; report out\dsr\movesets\report.txt; verify-dsr-movesets re-checks the output
+rem                               call again; report out\dsr\movesets\report.txt; verify-dsr-movesets re-checks the output.
+rem                               Uses Rules\dsr-unique-specs.tsv (--unique FILE|none); when complete it runs port-dsr-specials,
+rem                               port-dsr-burst and port-dsr-tags (Rules\dsr-specials.tsv, dsr-bursts.tsv, dsr-tags.tsv; --specials 0 = not)
+rem   gearport.cmd port-dsr-specials | port-dsr-burst | port-dsr-tags   one of those on out\dsr (--resume 1 skips an unchanged
+rem                               step; --orig-param GAMEPARAM when out\dsr already holds specials but movesets\specials-variations.tsv is missing)
 rem Inputs default to ..\BonfireCollection\data, ..\BonfireCollection\tools\smithbox and Echoes' regulation-loaded.bnd.
 setlocal
 set ROOT=%~dp0

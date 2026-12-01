@@ -112,7 +112,7 @@ public static class DsrMovesetPorter
         public bool Unique;
     }
 
-    /// <summary>run 12 --unique FILE (game, srcId, name, keep, tpl, art, host): only the listed own slots get the source clip;
+    /// <summary>run 12 --unique FILE (default Rules/dsr-unique-specs.tsv; game, srcId, name, keep, tpl, art, host): only the listed own slots get the source clip;
     /// "tpl" slots keep the DSR template's clip and events (an own entry so a special can add a bullet event to it); "art" is
     /// the DS3 art local (or a DS2 WeaponActionCategoryParam field) whose clip is hosted on slot "host" (DSR has no art input).</summary>
     public sealed record UniqueSpec(int[] Keep, int[] Tpl, string Art, int Host);
@@ -121,7 +121,9 @@ public static class DsrMovesetPorter
     {
         if (uniques != null) return uniques;
         uniques = [];
-        if (!Program.Paths.TryGetValue("unique", out var p)) return uniques;
+        // 2026-12-01: Rules/dsr-unique-specs.tsv by default (the list the installed run 12 ports were made with); --unique none = off
+        var p = Program.Paths.GetValueOrDefault("unique", Path.Combine(AppContext.BaseDirectory, "Rules", "dsr-unique-specs.tsv"));
+        if (p == "none" || !File.Exists(p)) return uniques;
         int[] Ints(string s) => s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(int.Parse).ToArray();
         foreach (var c in File.ReadLines(p).Where(l => !l.StartsWith('#') && !l.StartsWith("game\t")).Select(l => l.Split('\t')).Where(c => c.Length >= 7))
             uniques[(c[0], int.Parse(c[1]))] = new UniqueSpec(Ints(c[3]), Ints(c[4]), c[5].Trim(), c[6].Trim() == "" ? 0 : int.Parse(c[6]));

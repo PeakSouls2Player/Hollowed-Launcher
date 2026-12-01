@@ -12,6 +12,11 @@ public static class ConverterVersions
     public static readonly DateTime DsrWeaponModel = new(2026, 11, 17, 20, 50, 0);   // empty fist templates give way to Caestus WP_A_1000 (was: 11-17 17:40 own texture names exactly NAME+role; 11-13 mips, WP_ texture refs renamed by role, bow/crossbow skin weights, skinned verts not re-transformed)
     public static readonly DateTime DsrArmor = new(2026, 11, 13, 20, 20, 0);         // mips, old-style g_* params, other-gender TPF, own-texture fallback, chainmail tiling
     public static readonly DateTime DsrFromDs2 = new(2026, 11, 13, 21, 5, 0);       // mips (shares DsrArmor.Core / DsrWeaponModel; its weapon parts also go by DsrWeaponModel's stamp), other-gender DS2 TPF, DS2 common skin
+    // port-dsr-specials / -burst / -tags (src/MovesetsDsr/DsrSpecials.cs): --resume skips a step whose specials.done entry
+    // carries an older stamp than these
+    public static readonly DateTime DsrSpecials = new(2026, 12, 1, 18, 0, 0);       // run 19 specials as a GearPort command (was scratch dsrspecials run 19b)
+    public static readonly DateTime DsrBurst = new(2026, 12, 1, 18, 0, 0);          // run 19 Repeating Crossbow burst (was scratch probe dsrburst)
+    public static readonly DateTime DsrTags = new(2026, 12, 1, 18, 0, 0);           // spell-parry description tags (was scratch probe dsrtag)
     public static readonly DateTime DsrFromDs2Weapons = new(2026, 11, 17, 20, 50, 0); // DS2 fists in the fist frame (was: 11-17 17:55 DS2 staves/chimes turned head-down on DSR catalyst templates; weapon parts only, armour keeps DsrFromDs2)
 
     static readonly object gate = new();

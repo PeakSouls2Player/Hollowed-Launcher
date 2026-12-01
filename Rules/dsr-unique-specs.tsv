@@ -1,0 +1,78 @@
+# DSR moveset ports with their own attacks / specials (port-dsr-movesets reads this by default; --unique FILE or none).
+# everyitem run 12 (2026-11-10): only the "keep" slots get the source clip; "tpl" slots keep the DSR template clip and
+# events in an own entry (so port-dsr-specials can add a bullet event); "art" (DS3 art local, or a DS2
+# WeaponActionCategoryParam field) is hosted on slot "host" (DSR has no weapon-art input). Unique groups get categories first.
+game	srcId	name	keep	tpl	art	host
+ds3	2240000	Onyx Blade			38700	4310
+ds3	4130000	Demon's Scar			36420	4310
+ds3	5030000	Black Blade	3300,4300			
+ds3	5060000	Frayed Blade			36230	4310
+ds3	6070000	Astora Greatsword	3300			
+ds3	6190000	Cathedral Knight Greatsword	4300			
+ds3	6200000	Farron Greatsword	4000,4001,4002,4030,4500,4900			
+ds3	6300000	Wolf Knight's Greatsword	3300,4300			
+ds3	6310000	Hollowslayer Greatsword	4000,4001,4002,4500,4900			
+ds3	6330000	Drakeblood Greatsword	4000,4001,4002			
+ds3	6350000	Fume Ultra Greatsword	4300			
+ds3	7100000	Thrall Axe	3000,3001,3002,4000,4001,4002			
+ds3	7110000	Dragonslayer Greataxe			38400	4310
+ds3	7180000	Earth Seeker			37670	4310
+ds3	8270000	Smough's Great Hammer	3300,4300			
+ds3	8320000	Ledo's Great Hammer	3300,4300		36710	4310
+ds3	9080000	Greatlance	3000,3001,3002,3300,3310,4000,4001,4002,4300,4310			
+ds3	9090000	Lothric Knight Long Spear	3300,4000,4001,4002,4300			
+ds3	9160000	Dragonslayer Swordspear			38400	4310
+ds3	9230000	Follower Javelin			38400	4310
+ds3	9240000	Ringed Knight Spear			36720	4310
+ds3	9260000	Crucifix of the Mad King	3300,3310,3600,4300,4310,4600			
+ds3	10070000	Pontiff Knight Great Scythe			38400	4310
+ds3	10140000	Red Hilted Halberd	3000,3001,3002,4000,4001,4002			
+ds3	10150000	Black Knight Glaive	3300,4300			
+ds3	10170000	Splitleaf Greatsword			36200	4310
+ds3	10180000	Friede's Great Scythe	4000,4001,4002		36240	4310
+ds3	11020000	Manikin Claws			38300	3310
+ds3	11030000	Demon's Fist			36400	3310
+ds3	12070000	Rose of Ariandel	3300,4300			
+ds3	14180000	Millwood Greatbow	4000			
+ds3	16000000	Sellsword Twinblades	4000,4001,4002,4030			
+ds3	16020000	Warden Twinblades	4000,4001,4002,4030			
+ds3	16030000	Winged Knight Twinaxes	4000,4001,4002,4030,4500,4900			
+ds3	16040000	Dancer's Enchanted Swords	4000,4001,4002,4030,4500,4900			
+ds3	16070000	Gotthard Twinswords	4000,4001,4002,4500,4900			
+ds3	16090000	Onikiri and Ubadachi	4000,4001,4002,4030			
+ds3	16100000	Drang Twinspears	4000,4001,4002,4030,4500,4900			
+ds3	16120000	Giant Door Shield	4000,4001,4002,4030,4500,4900			
+ds3	16130000	Drang Hammers	4000,4001,4002,4030,4500,4900			
+ds3	16140000	Valorheart	4000,4001,4002,4030,4500,4600,4900			
+ds3	16150000	Crow Quills	4000,4001,4002,4030,4500,4900		36420	4310
+ds3	16160000	Ringed Knight Paired Greatswords	4000,4001,4002,4030,4500,4900		36400	4310
+ds3	23010000	Follower Torch	3300,3310,4300,4310			
+ds2	1040000	Mytha's Bent Blade	3300			
+ds2	1150000	Umbral Dagger	3300			
+ds2	1250000	Puzzling Stone Sword	3300,3310,4300,4310			
+ds2	1260000	Possessed Armor Sword			atkIdOppositeSingle2HandStrong	4310
+ds2	1390000	Ivory Straight Sword	4300,4310	3000,3001,3002,3030,3300,3310,3500,3600,3900,4000,4001,4002,4030,4500,4600,4900		
+ds2	1580000	Ice Rapier	3300,4300	3310,4310		
+ds2	1630000	Eleum Loyce	3300,3310,4300,4310			
+ds2	1670000	Spider Fang	3300,3310,4300,4310			
+ds2	1690000	Monastery Scimitar	3300			
+ds2	1790000	Bewitched Alonne Sword			atkIdOppositeSingle2HandStrong	4310
+ds2	1860000	Thorned Greatsword	3310	3300,4300,4310		
+ds2	1960000	Defender Greatsword			atkIdOppositeSingle2HandStrong	4310
+ds2	1970000	Watcher Greatsword			atkIdOppositeSingle2HandStrong	4310
+ds2	2090000	Butcher's Knife	3300,4300			
+ds2	2500000	Handmaid's Ladle	3000,3002,3030,3900			
+ds2	2660000	Iron King Hammer		3300,4300		
+ds2	2750000	Sacred Chime Hammer	4300,4310			
+ds2	2850000	Spitfire Spear		3300,3310,4300,4310		
+ds2	2855000	Yorgh's Spear	3030,3310,3900			
+ds2	2960000	Smelter Hammer	3030,3300,3310,3900,4030,4310,4500,4900			
+ds2	3530000	Bone Fist	3000,3001,3002,3030,3300,3310,3900,4000,4001,4002,4300,4310,4500			
+ds2	5040000	Curved Dragon Greatsword		3300,4300		
+ds2	5050000	Curved Nil Greatsword	4001,4300			
+ds2	5220000	Smelter Sword		3300,3310,4300,4310		
+ds2	5225000	Aged Smelter Sword		3300,3310,4300,4310		
+ds2	5230000	Drakewing Ultra Greatsword		4300,4310		
+ds2	5255000	Ivory King Ultra Greatsword		4000,4001,4002,4030,4300,4310,4500,4900		
+ds2	5270000	Pursuer's Ultra Greatsword	3000,3001,3002,3300			
+ds2	5295000	Lost Sinner's Sword	3000,3001,3002,3300			

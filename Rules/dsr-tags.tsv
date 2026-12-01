@@ -1,0 +1,48 @@
+# Description lines on DSR weapon families (GearPort port-dsr-tags; all-dsr and the port-dsr-movesets chain run it).
+# Entries dsrId..dsrId+999 of every Weapon_long_desc FMG get "line" after their first line (the origin tag), once.
+# Spell parry (DS3 weapon art / DS2 shield property) has no DSR counterpart.
+# dsrId	name	line
+7127000	Sacred Bloom Shield	Spell parry: no effect in DS1
+7128000	Ancient Dragon Greatshield	Spell parry: no effect in DS1
+7129000	Lothric Knight Shield	Spell parry: no effect in DS1
+7130000	Pontiff Knight Shield	Spell parry: no effect in DS1
+7131000	Carthus Shield	Spell parry: no effect in DS1
+7132000	Sunset Shield	Spell parry: no effect in DS1
+7133000	Golden Wing Crest Shield	Spell parry: no effect in DS1
+7134000	Blue Wooden Shield	Spell parry: no effect in DS1
+7135000	Silver Eagle Kite Shield	Spell parry: no effect in DS1
+7136000	Stone Parma	Spell parry: no effect in DS1
+7137000	Spirit Tree Crest Shield	Spell parry: no effect in DS1
+7138000	Porcine Shield	Spell parry: no effect in DS1
+7139000	Shield of Want	Spell parry: no effect in DS1
+7140000	Wargod Wooden Shield	Spell parry: no effect in DS1
+7141000	Lothric Knight Greatshield	Spell parry: no effect in DS1
+7142000	Cathedral Knight Greatshield	Spell parry: no effect in DS1
+7680000	Cleric's Parma	Spell parry: no effect in DS1
+7681000	Cleric's Small Shield	Spell parry: no effect in DS1
+7682000	Magic Shield	Spell parry: no effect in DS1
+7683000	Cursed Bone Shield	Spell parry: no effect in DS1
+7684000	Sanctum Shield	Spell parry: no effect in DS1
+7685000	Varangian Shield	Spell parry: no effect in DS1
+7686000	Watcher's Shield	Spell parry: no effect in DS1
+7687000	Drangleic Shield	Spell parry: no effect in DS1
+7688000	Lion Clan Shield	Spell parry: no effect in DS1
+7689000	Archdrake Shield	Spell parry: no effect in DS1
+7690000	King's Shield	Spell parry: no effect in DS1
+7691000	Mirrah Shield	Spell parry: no effect in DS1
+7692000	Old Knight's Shield	Spell parry: no effect in DS1
+7695000	Spirit Tree Shield	Spell parry: no effect in DS1
+7696000	Golden Wing Shield	Spell parry: no effect in DS1
+7697000	Vessel Shield	Spell parry: no effect in DS1
+7698000	Shield of the Insolent	Spell parry: no effect in DS1
+7699000	Silverblack Shield	Spell parry: no effect in DS1
+7700000	Grand Spirit Tree Shield	Spell parry: no effect in DS1
+7701000	Moon Butterfly Shield	Spell parry: no effect in DS1
+7702000	Slumbering Dragon Shield	Spell parry: no effect in DS1
+7703000	Chaos Shield	Spell parry: no effect in DS1
+7704000	Royal Kite Shield	Spell parry: no effect in DS1
+7705000	Red Rust Shield	Spell parry: no effect in DS1
+7706000	Rampart Golem Shield	Spell parry: no effect in DS1
+7707000	Bell Keeper Shield	Spell parry: no effect in DS1
+7708000	Defender's Shield	Spell parry: no effect in DS1
+7709000	Black Dragon Shield	Spell parry: no effect in DS1

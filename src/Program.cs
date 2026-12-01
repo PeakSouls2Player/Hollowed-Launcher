@@ -167,7 +167,10 @@ public static class Program
             "port-dsr-ds2-weapons" => DsrFromDs2.Weapons(),
             "port-dsr-ds2-armor" => DsrFromDs2.Armor(),
             "port-dsr-ds2-spells" => DsrFromDs2.Spells(),
-            "port-dsr-movesets" => MovesetsDsr.DsrMovesetPorter.Run(args),
+            "port-dsr-movesets" => PortDsrMovesets(args),
+            "port-dsr-specials" => MovesetsDsr.DsrSpecials.Specials(),   // weapon specials on the moveset ports (Rules/dsr-specials.tsv; after port-dsr-movesets)
+            "port-dsr-burst" => MovesetsDsr.DsrSpecials.Burst(),         // multi-bolt crossbow shots (Rules/dsr-bursts.tsv)
+            "port-dsr-tags" => MovesetsDsr.DsrSpecials.Tags(),           // description lines on weapon families (Rules/dsr-tags.tsv)
             "verify-dsr-movesets" => MovesetsDsr.DsrMovesetVerify.Command(),
             "port-ds3-fx-from-dsr" => Fx.DsrToDs3Fx.Run(args),   // DSR effects (FXR1) → DS3 (FXR3), prototype: src/Fx
             "port-ds3-fx-from-ds2" => Fx.Ds2ToDs3Fx.Run(args),   // DS2 effects (FFXDLSE) → DS3 (FXR3) through the DSR converter
@@ -191,12 +194,26 @@ public static class Program
     /// <summary>Every DS3→DSR step in order (weapons start from the game's params; the rest build on out\dsr).</summary>
     static int AllDsr()
     {
-        foreach (var (name, step) in new (string, Func<int>)[] { ("port-dsr-weapons", DsrWeapons.Run), ("port-dsr-armor", DsrArmor.Run), ("port-dsr-spells", DsrSpells.Run), ("port-dsr-ds2-weapons", DsrFromDs2.Weapons), ("port-dsr-ds2-armor", DsrFromDs2.Armor), ("port-dsr-ds2-spells", DsrFromDs2.Spells), ("port-dsr-icons", DsrIcons.Run) })
+        foreach (var (name, step) in new (string, Func<int>)[] { ("port-dsr-weapons", DsrWeapons.Run), ("port-dsr-armor", DsrArmor.Run), ("port-dsr-spells", DsrSpells.Run), ("port-dsr-ds2-weapons", DsrFromDs2.Weapons), ("port-dsr-ds2-armor", DsrFromDs2.Armor), ("port-dsr-ds2-spells", DsrFromDs2.Spells), ("port-dsr-icons", DsrIcons.Run),
+                                                                  ("port-dsr-tags", MovesetsDsr.DsrSpecials.Tags) })   // the text from port-dsr-weapons is fresh: re-tag
         {
             Console.WriteLine($"== {name}");
             if (step() is int rc and not (0 or 2)) return rc;
         }
+        // port-dsr-weapons restarted the params from the game's: port-dsr-movesets (which chains port-dsr-specials and
+        // port-dsr-burst) has to run again for the moveset ports and their specials
+        if (File.Exists(DsrWeapons.OutDsr("movesets", "movesets.tsv"))) Console.WriteLine("next: port-dsr-movesets --weapons all --budget 150 --resume 1 (moveset ports + specials)");
         return 0;
+    }
+
+    /// <summary>port-dsr-movesets, then (when it finished: exit 0) the specials that build on its TAEs and params:
+    /// port-dsr-specials, port-dsr-burst, port-dsr-tags (--specials 0 leaves them out). The porter rebuilds c0000.anibnd from
+    /// the vanilla file, so they must follow every complete porter run.</summary>
+    static int PortDsrMovesets(string[] args)
+    {
+        int rc = MovesetsDsr.DsrMovesetPorter.Run(args);
+        if (rc != 0 || Paths.GetValueOrDefault("specials", "1") == "0") return rc;
+        return MovesetsDsr.DsrSpecials.AfterMovesets();
     }
 
     static int Fail(string m) { Console.Error.WriteLine(m); return 1; }
