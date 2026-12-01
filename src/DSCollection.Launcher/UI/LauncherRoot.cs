@@ -1147,7 +1147,7 @@ public partial class LauncherRoot : Control
     DSCollection.Core.Migration.LauncherCharacter LiveMasterView(DSCollection.Core.Migration.LauncherCharacter master)
     {
         if (_liveCharacter is not { } live || LiveMigrator.Value is not { } m) return master;
-        var folded = LiveMaster.Fold(m, master, live.Game, live.Character, out var problem);
+        var folded = DSCollection.Core.Migration.LiveMaster.Fold(m, master, live.Game, live.Character, out var problem);
         if (problem != null) GD.Print($"Inventory: live {live.Game}: the box shows the character file as is ({problem})");
         return folded;
     }
