@@ -1,0 +1,6 @@
+# DS2 WeaponTypeParam id range -> DS3 EquipParamWeapon row giving only the BEHAVIOUR (2026-12-01 rule, Michael: a template
+# change only changes behaviour, never the item's numbers): wepmotionCategory, guardmotionCategory, spAtkCategory,
+# swordArtsParamId, behaviorVariationId, wepmotionOneHandId, wepmotionBothHandId, enableParry, enableGuard. Everything else
+# stays the class template's (Rules\ds2-weapon-types.tsv) and DS2's own values. First matching row wins.
+# fromType	toType	ds3BehaviourTemplate	why
+385	385	14090000	Avelyn (DS2 type 385: every shot fires three bolts, DS2 anim 42210011): DS3 Avelyn's triple-shot set spAtk 84; numbers stay the Light Crossbow line's

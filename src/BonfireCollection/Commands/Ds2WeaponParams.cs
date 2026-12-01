@@ -25,6 +25,11 @@ public static class Ds2WeaponParams
             .ToDictionary(c => (c[0], int.Parse(c[1])), c => (Kind: c[0], Ds3: int.Parse(c[2])));   // weapons and shields number their models separately
         var types = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-types.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t'))
             .Select(c => (From: int.Parse(c[0]), To: int.Parse(c[1]), Template: int.Parse(c[2]))).ToList();
+        string behaviourPath = Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-behaviour.tsv");
+        var behaviours = File.Exists(behaviourPath)
+            ? File.ReadLines(behaviourPath).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t'))
+                .Select(c => (From: int.Parse(c[0]), To: int.Parse(c[1]), Template: int.Parse(c[2]))).ToList()
+            : new List<(int From, int To, int Template)>();
 
         string regPath = Path.Combine(Program.BuildDir, "Data0.bdt");
         var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regPath);
@@ -52,6 +57,11 @@ public static class Ds2WeaponParams
             if (p.Rows.Any(x => x.ID == id)) continue;
             var row = new PARAM.Row(id, name, def);
             foreach (var cell in row.Cells) cell.Value = template[cell.Def.InternalName]!.Value;
+            // 2026-12-01 rule (Michael): a behaviour template (Rules\ds2-weapon-behaviour.tsv) changes only what the weapon
+            // does (moveset, art, behaviour variation, parry); the numbers stay the class template's and DS2's own
+            var bt = behaviours.FirstOrDefault(x => type >= x.From && type <= x.To);
+            if (bt.Template != 0 && p.Rows.FirstOrDefault(x => x.ID == bt.Template) is { } bRow)
+                foreach (var f in BehaviourFields) row[f]!.Value = bRow[f]!.Value;
             row["equipModelId"]!.Value = (short)m.Ds3;
             row["weight"]!.Value = Convert.ToSingle(r2["weight"]!.Value);
             short dura = (short)Math.Clamp(Convert.ToSingle(r2["durability"]!.Value), 1, short.MaxValue);
@@ -90,6 +100,11 @@ public static class Ds2WeaponParams
         if (problems.Count > 15) Console.WriteLine($"  ... {problems.Count} problems");
         return 0;
     }
+
+    /// <summary>DS3 EquipParamWeapon fields a behaviour template gives (2026-12-01 rule): what the weapon does, no numbers.</summary>
+    static readonly string[] BehaviourFields =
+        ["wepmotionCategory", "guardmotionCategory", "spAtkCategory", "swordArtsParamId", "behaviorVariationId",
+         "wepmotionOneHandId", "wepmotionBothHandId", "enableParry", "enableGuard"];
 
     /// <summary>DS2 catalyst classes (WeaponTypeParam): pyromancy flames 10-11, staves 330-349 and 730-739, chimes 350-359
     /// and 650-659. Their elemental minimums are spell buffs, not melee damage.</summary>
