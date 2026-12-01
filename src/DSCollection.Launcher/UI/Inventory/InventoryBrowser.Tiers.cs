@@ -1,3 +1,4 @@
+using DSCollection.Core.Difficulty;
 using DSCollection.Core.Model;
 using DSCollection.Launcher.Model.Inventory;
 using DSCollection.Launcher.Model.Items;
@@ -33,6 +34,44 @@ public partial class InventoryBrowser
     ItemTierInfo? TierOf(OwnedItem item) => Tiers?.For(item, _catalog);
 
     bool IsFavorite(OwnedItem item) => Favorites?.IsFavorite(item) == true;
+
+    /// <summary>A tier's colour: the same as the Map and Bonfires pages and the in-game banner use for that area tier.</summary>
+    public static Color TierColor(int tier) => new(TierStyle.Colour(tier));
+
+    /// <summary>The tier as a small chip in its colour (dark number on the tier's colour), in a tile's bottom middle above
+    /// the rarity line. Equipment's picker uses it too.</summary>
+    public static Control TierNumeral(int tier, int size = 12)
+    {
+        var chip = new PanelContainer
+        {
+            MouseFilter = MouseFilterEnum.Ignore, AnchorLeft = 0.5f, AnchorRight = 0.5f, AnchorTop = 1, AnchorBottom = 1,
+            OffsetLeft = -10, OffsetRight = 10, OffsetTop = -21, OffsetBottom = -6, GrowHorizontal = GrowDirection.Both,
+        };
+        var box = new StyleBoxFlat { BgColor = new Color(TierColor(tier), 0.92f), BorderColor = new Color(0, 0, 0, 0.7f) };
+        box.SetBorderWidthAll(1);
+        box.SetCornerRadiusAll(3);
+        box.ContentMarginLeft = box.ContentMarginRight = 4;
+        chip.AddThemeStyleboxOverride("panel", box);
+        var l = new Label { Text = TierStyle.Numeral(tier), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
+        l.AddThemeFontOverride("font", LauncherTheme.Serif);
+        l.AddThemeFontSizeOverride("font_size", size);
+        l.AddThemeColorOverride("font_color", new Color(0.08f, 0.06f, 0.04f));
+        l.AddThemeConstantOverride("line_spacing", -4);
+        chip.AddChild(l);
+        return chip;
+    }
+
+    /// <summary>The Show picker's entries get a diamond in their tier's or rarity's colour.</summary>
+    public static void TintShowEntries(OptionButton picker, IReadOnlyList<(bool Favorites, ItemRarity? Rarity, int? Tier)> choices)
+    {
+        for (int i = 0; i < choices.Count && i < picker.ItemCount; i++)
+        {
+            if (picker.IsItemSeparator(i)) continue;
+            var c = choices[i];
+            Color? colour = c.Tier is int t ? TierColor(t) : c.Rarity is ItemRarity r ? RarityColor(r) : c.Favorites ? LauncherTheme.Accent : null;
+            if (colour is Color col) picker.SetItemIcon(i, c.Favorites ? StarMark.Texture(12, true) : LauncherTheme.Diamond(9, col));
+        }
+    }
 
     public static Color RarityColor(ItemRarity r) => r switch
     {
@@ -72,6 +111,7 @@ public partial class InventoryBrowser
         _showPicker.AddSeparator();
         _showChoices.Add((false, null, null));
         for (int t = 1; t <= 10; t++) Add($"Tier {t}", (false, null, t));
+        TintShowEntries(_showPicker, _showChoices);
         _showPicker.ItemSelected += i => { _show = _showChoices[(int)i]; RefreshGrid(); };
         // DSC_INV_SHOW=favorites|boss|unique|rare|uncommon|common|tier<N> opens with that filter (screenshots).
         if (System.Environment.GetEnvironmentVariable("DSC_INV_SHOW")?.ToLowerInvariant() is { Length: > 0 } want)
@@ -129,6 +169,7 @@ public partial class InventoryBrowser
     {
         if (IsFavorite(item))
             tile.AddChild(new StarMark { Filled = true, Position = new Vector2(16, 3), Size = new Vector2(14, 14), MouseFilter = MouseFilterEnum.Ignore });
+        if (TierOf(item) is { } tier) tile.AddChild(TierNumeral(tier.Tier));
         if (TierOf(item) is { Rarity: not ItemRarity.Common } t)
             tile.AddChild(new ColorRect
             {
@@ -152,11 +193,8 @@ public partial class InventoryBrowser
         if (TierOf(item) is { } t)
         {
             var badge = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
-            badge.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0.06f, 0.05f, 0.04f, 0.85f), new Color(RarityColor(t.Rarity), 0.7f), 1, 2, 3));
-            var text = Ui.Label($"Tier {t.Tier}  ·  {t.Rarity}", "Caption");
-            text.AddThemeColorOverride("font_color", RarityColor(t.Rarity).Lightened(0.1f));
-            text.AddThemeFontSizeOverride("font_size", 15);
-            badge.AddChild(Ui.Margin(text, 8, 1, 8, 1));
+            badge.AddThemeStyleboxOverride("panel", LauncherTheme.Box(new Color(0.06f, 0.05f, 0.04f, 0.85f), new Color(TierColor(t.Tier), 0.75f), 1, 2, 3));
+            badge.AddChild(Ui.Margin(TierRarityText(t, 15), 8, 1, 8, 1));
             badge.TooltipText = $"Tier {t.Tier} of 10: where in {GameLabel(t.Game)} it can first be had. {RarityNote(t.Rarity)}";
             badge.MouseFilter = MouseFilterEnum.Pass;
             row.AddChild(badge);
@@ -169,6 +207,22 @@ public partial class InventoryBrowser
             how.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             _detail.AddChild(how);
         }
+    }
+
+    /// <summary>"Tier 4" in the tier's colour, a dot, then the rarity in its own colour.</summary>
+    public static HBoxContainer TierRarityText(ItemTierInfo t, int size)
+    {
+        var row = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
+        row.AddThemeConstantOverride("separation", 0);
+        foreach (var (text, colour) in new[] { ($"Tier {t.Tier}", TierColor(t.Tier)), ("  ·  ", LauncherTheme.TextDim), (t.Rarity.ToString(), RarityColor(t.Rarity).Lightened(0.1f)) })
+        {
+            var l = Ui.Label(text, "Caption");
+            l.AddThemeColorOverride("font_color", colour);
+            l.AddThemeFontSizeOverride("font_size", size);
+            l.MouseFilter = MouseFilterEnum.Ignore;
+            row.AddChild(l);
+        }
+        return row;
     }
 
     static string GameLabel(Game g) => g switch { Game.Dsr => "Dark Souls", Game.Ds2 => "Dark Souls II", _ => "Dark Souls III" };

@@ -36,6 +36,7 @@ public partial class InventoryScreen
         foreach (var r in new[] { ItemRarity.Boss, ItemRarity.Unique, ItemRarity.Rare, ItemRarity.Uncommon, ItemRarity.Common }) Add(r.ToString(), (false, r, null));
         _showPicker.AddSeparator(); _showChoices.Add((false, null, null));
         for (int t = 1; t <= 10; t++) Add($"Tier {t}", (false, null, t));
+        InventoryBrowser.TintShowEntries(_showPicker, _showChoices);
         _showPicker.ItemSelected += i => { _show = _showChoices[(int)i]; RefreshBrowser(); };
         // DSC_EQUIP_SORT=<index> (screenshots): the picker's sort, 4-6 being tier, rarity, favorites first.
         if (int.TryParse(System.Environment.GetEnvironmentVariable("DSC_EQUIP_SORT"), out int s) && s >= 0 && s < _sortPicker.ItemCount)
@@ -64,6 +65,7 @@ public partial class InventoryScreen
     {
         if (IsFavorite(item))
             tile.AddChild(new StarMark { Filled = true, Position = new Vector2(15, 3), Size = new Vector2(12, 12), MouseFilter = MouseFilterEnum.Ignore });
+        if (TierOf(item) is { } tier) tile.AddChild(InventoryBrowser.TierNumeral(tier.Tier, 12));
         if (TierOf(item) is { Rarity: not ItemRarity.Common } t)
             tile.AddChild(new ColorRect
             {
@@ -84,8 +86,7 @@ public partial class InventoryScreen
         if (IsFavorite(item)) row.AddChild(new StarMark { Filled = true, CustomMinimumSize = new Vector2(13, 13), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore });
         if (t != null)
         {
-            var l = Ui.Label($"Tier {t.Tier}  ·  {t.Rarity}", "Caption");
-            l.AddThemeColorOverride("font_color", InventoryBrowser.RarityColor(t.Rarity).Lightened(0.1f));
+            var l = InventoryBrowser.TierRarityText(t, 15);
             l.TooltipText = t.How;
             l.MouseFilter = MouseFilterEnum.Pass;
             row.AddChild(l);
