@@ -239,7 +239,7 @@ public partial class InventoryBrowser
         _boxCategoryPicker.Select(_boxCategoryPicker.GetItemIndex(_boxCategory is OwnedCategory sel ? (int)sel : AllId));
         _boxCountLabel.Text = _boxItems.Count == 1 ? "1 item" : $"{_boxItems.Count} items";
 
-        var items = OwnedItems.Sort(matching.Where(i => _boxCategory == null || i.Category == _boxCategory), _sort).ToList();
+        var items = SortItems(matching.Where(i => (_boxCategory == null || i.Category == _boxCategory) && PassesShow(i))).ToList();
         var group = new ButtonGroup();
         FitBoxColumns();
         foreach (var item in items)

@@ -65,7 +65,7 @@ public partial class InventoryScreen : Control
     static readonly (Tab Tab, string Title)[] Tabs =
         [(Tab.Status, "Status"), (Tab.Weapons, "Weapons"), (Tab.Armor, "Armor"), (Tab.Rings, "Rings"), (Tab.Spells, "Spells"), (Tab.Items, "Items")];
 
-    enum Sort { Name, Weight, Power, Newest }
+    enum Sort { Name, Weight, Power, Newest, Tier, Rarity, Favorites }
 
     LauncherSettings _settings = null!;
     GameLauncher _launcher = null!;
@@ -396,8 +396,9 @@ public partial class InventoryScreen : Control
         _browseTitle.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(_browseTitle);
         _sortPicker = new OptionButton { TooltipText = "Sort", FocusMode = FocusModeEnum.None };
-        foreach (var s in new[] { "By name", "By weight", "By power", "Newest first" }) _sortPicker.AddItem(s);
+        foreach (var s in new[] { "By name", "By weight", "By power", "Newest first", "By tier", "By rarity", "Favorites first" }) _sortPicker.AddItem(s);
         _sortPicker.ItemSelected += i => { _sort = (Sort)(int)i; RefreshBrowser(); };
+        head.AddChild(BuildShowPicker());
         head.AddChild(_sortPicker);
         browse.AddChild(head);
         _filter = new LineEdit { PlaceholderText = "Search", ClearButtonEnabled = true };
@@ -823,12 +824,15 @@ public partial class InventoryScreen : Control
         string filter = _filter.Text.Trim();
         _browseTitle.Text = _selectedSlot is EquipSlot slot ? slot.Label : Tabs.First(t => t.Tab == _tab).Title;
         _unequip.Disabled = _selectedSlot is not EquipSlot s2 || _draft?[s2] == null;
-        var items = ItemsForTab().Where(i => filter.Length == 0 || ItemText(i).Contains(filter, StringComparison.OrdinalIgnoreCase));
+        var items = ItemsForTab().Where(i => (filter.Length == 0 || ItemText(i).Contains(filter, StringComparison.OrdinalIgnoreCase)) && PassesShow(i));
         items = _sort switch
         {
             Sort.Weight => items.OrderBy(i => InventoryData.Ready?.Details(i)?.Weight ?? 0).ThenBy(ItemText),
             Sort.Power => items.OrderByDescending(Power).ThenBy(ItemText),
             Sort.Newest => items.Reverse(),
+            Sort.Tier => items.OrderBy(i => TierOf(i)?.Tier ?? 99).ThenBy(ItemText),
+            Sort.Rarity => items.OrderByDescending(i => TierOf(i) is { } t ? (int)t.Rarity : -1).ThenBy(i => TierOf(i)?.Tier ?? 99).ThenBy(ItemText),
+            Sort.Favorites => items.OrderByDescending(IsFavorite).ThenBy(ItemText),
             _ => items.OrderBy(i => i.Name ?? "￿").ThenBy(i => i.Id),
         };
         var group = new ButtonGroup();
@@ -839,10 +843,11 @@ public partial class InventoryScreen : Control
             var tile = new ItemTile(68)
             {
                 ButtonGroup = group,
-                TooltipText = ItemText(item) + (where is EquipSlot w ? $"  (equipped: {w.Label})" : "") + (unusable ? "\nRequirements not met" : ""),
+                TooltipText = ItemText(item) + (where is EquipSlot w ? $"  (equipped: {w.Label})" : "") + TierTooltip(item) + (unusable ? "\nRequirements not met" : ""),
             };
             tile.SetItem(item.Upgrade > 0 ? $"+{item.Upgrade}" : item.Quantity > 1 && item.Category != ItemCategory.Weapon ? item.Quantity.ToString() : "", where != null);
             tile.SetUnusable(unusable);
+            AddTileMarks(tile, item);
             var it = item;
             tile.FocusEntered += () => Highlight(it);
             tile.MouseEntered += () => Highlight(it);
@@ -949,6 +954,7 @@ public partial class InventoryScreen : Control
         name.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         titles.AddChild(name);
         titles.AddChild(Ui.Label(d?.Kind ?? item.Category.ToString(), "ItalicLabel"));
+        AddTierLine(titles, item);
         if (d != null && d.Weight > 0) titles.AddChild(Ui.Label($"Weight {d.Weight:0.0}" + Delta(d.Weight, e?.Weight, lowerIsBetter: true, "0.0"), "BodyLabel"));
         if (_draft?.SlotOf(item) is EquipSlot w) titles.AddChild(Ui.Label($"EQUIPPED  ·  {w.Label}", "Caption"));
         head.AddChild(titles);

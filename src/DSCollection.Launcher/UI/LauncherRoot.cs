@@ -317,6 +317,11 @@ public partial class LauncherRoot : Control
         carried.Box = new SharedBoxService(_characters);
         carried.SideBySide = _ui.InventorySideBySide;
         carried.SideBySideChanged += on => { _ui.InventorySideBySide = on; _ui.Save(); };
+        // Starred items: kept with the shared character, the same list on the Inventory page and Equipment's picker.
+        var favorites = new ItemFavorites(_characters);
+        carried.Favorites = favorites;
+        _inventory.Favorites = favorites;
+        favorites.Changed += () => Callable.From(_inventory.RefreshFavorites).CallDeferred();
         carried.SetMode(_settings.PlayMode);
         _carried = carried;
         carried.WikiRequested += (meta, game) => { GoToPage("Codex"); _codex.FollowLink(meta, game); };
