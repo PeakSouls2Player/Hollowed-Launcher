@@ -88,6 +88,8 @@ public sealed class UiSettings
     public Dictionary<DSCollection.Core.Model.Game, int> ClassicSlots { get; set; } = new();
     /// <summary>Classic Mode: the game whose own character Character &gt; Equipment last showed.</summary>
     public DSCollection.Core.Model.Game ClassicGame { get; set; } = DSCollection.Core.Model.Game.Ds3;
+    /// <summary>Character &gt; Inventory: the bag and the Bottomless Box side by side, to drag items between them.</summary>
+    public bool InventorySideBySide { get; set; }
 
     public static string DefaultPath => Path.Combine(LauncherSettings.DefaultDirectory, "ui.json");
 

@@ -133,6 +133,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     public override void _Notification(int what)
     {
         if (what == NotificationVisibilityChanged && _reloadPending && IsVisibleInTree()) Reload();
+        if (what == NotificationDragEnd) EndDrag();
     }
 
     public override void _ExitTree()
@@ -278,7 +279,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         inner.AddChild(Ui.Margin(_empty, 4, 12, 0, 0));
         _scroll.AddChild(inner);
         _scroll.Resized += FitColumns;
-        col.AddChild(_scroll);
+        // The bag's grid, and beside it the box's when side by side (InventoryBrowser.Split.cs).
+        col.AddChild(BuildPanes());
         return col;
     }
 
@@ -379,7 +381,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             int i = from;
             for (; i < items.Count && (i == from || budget.Elapsed.TotalMilliseconds < ms); i++)
             {
-                var tile = MakeTile(items[i], group, version);
+                var tile = MakeTile(items[i], group, () => version == _listVersion, BoxSide.Bag);
                 _grid.AddChild(tile);
                 _tiles.Add((items[i], tile));
             }
@@ -389,11 +391,15 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
                 GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => AddTiles(next)), (uint)ConnectFlags.OneShot);
                 return;
             }
+            RefreshBoxPane();
+            // Side by side, a selected box item stays selected while the bag refreshes.
+            if (KeepsBoxSelection()) { Refocus(); return; }
             var keep = _tiles.FirstOrDefault(t => t.Item == _selected);
             if (keep.Tile == null) keep = _tiles.FirstOrDefault();
             Select(keep.Item);
             keep.Tile?.SetPressedNoSignal(true);
             if (hadGridFocus) Callable.From(() => keep.Tile?.GrabFocus()).CallDeferred();
+            Refocus();
         }
     }
 
@@ -423,7 +429,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         UpdateBoxNote();
     }
 
-    ItemTile MakeTile(OwnedItem item, ButtonGroup group, int version)
+    ItemTile MakeTile(OwnedItem item, ButtonGroup group, Func<bool> current, BoxSide side)
     {
         bool unusable = !Check(item).Met;
         var tile = new ItemTile(TileSize) { ButtonGroup = group, TooltipText = Tooltip(item) + (unusable ? "\nRequirements not met" : "") };
@@ -442,11 +448,12 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         tile.AddChild(name);
         tile.AddChild(Badge(item.Origin, item.Ported));
         var it = item;
-        tile.FocusEntered += () => { tile.SetPressedNoSignal(true); Select(it); };
-        tile.Pressed += () => Select(it);
+        tile.FocusEntered += () => { PressOnly(tile); Select(it); };
+        tile.Pressed += () => { PressOnly(tile); Select(it); };
+        WireDrag(tile, it, side);
         InventoryData.Icon(item.HeldIn, item.Item, tex =>
         {
-            if (version != _listVersion || !IsInstanceValid(tile)) return;
+            if (!current() || !IsInstanceValid(tile)) return;
             tile.SetIcon(tex);
             name.Visible = false;
         });
@@ -536,7 +543,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     {
         ClosePicker(refocus: false);
         _actions.QueueFreeChildren();
-        if (!_boxView) ShowEquipActions(item);
+        if (!IsBoxed(item)) ShowEquipActions(item);
         AddBoxActions(item);
     }
 
@@ -806,10 +813,11 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             hints.Add(PadButton.DPad, "Slot").Add(PadButton.A, "Equip").Add(PadButton.B, "Cancel");
             return;
         }
-        if (focus is ItemTile && _grid.IsAncestorOf(focus) && _selected is { } s)
+        if (focus is ItemTile && (_grid.IsAncestorOf(focus) || InBoxPane(focus)) && _selected is { } s)
         {
-            if (!_boxView && EquipTarget(s) != null) hints.Add(PadButton.Y, "Equip");
-            else if (_boxMove != null) hints.Add(PadButton.Y, _boxView ? "Take out" : "Put in box");
+            if (!SplitActive && !IsBoxed(s) && EquipTarget(s) != null) hints.Add(PadButton.Y, "Equip");
+            else if (_boxMove != null) hints.Add(PadButton.Y, IsBoxed(s) ? "Take out" : "Put in box");
+            if (SplitActive) hints.Add(PadButton.DPadH, "Bag · Box");
         }
         hints.Add(PadButton.X, "Category");
     }
@@ -824,7 +832,8 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             Callable.From(() => PadFocus?.GrabFocus()).CallDeferred();
             return true;
         }
-        if (button == PadButton.Y && _selected is { } s && !_boxView && EquipTarget(s) != null)
+        if (button == PadButton.Y && SplitActive && _boxMove != null) return PadMove();
+        if (button == PadButton.Y && _selected is { } s && !IsBoxed(s) && EquipTarget(s) != null)
         {
             OpenPicker();
             return true;
