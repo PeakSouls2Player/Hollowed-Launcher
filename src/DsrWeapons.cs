@@ -127,7 +127,7 @@ public static class DsrWeapons
         }
 
         Directory.CreateDirectory(OutDsr("parts"));
-        var lines = new List<string> { "ds3Id\tname\tkind\thow\tdsrTemplate\ttemplateName\tdsrId\tdsrModel\ttemplateModel\tds3Model\tresult\tnotes\tds3Cat\tds3Motion" };
+        var lines = new List<string> { "ds3Id\tname\tkind\thow\tdsrTemplate\ttemplateName\tdsrId\tdsrModel\ttemplateModel\tds3Model\tresult\tnotes\tds3Cat\tds3Motion\tbehaviourTemplate" };
         var newRows = new List<PARAM.Row>();
         int ported = 0, same = 0, unmapped = 0, failed = 0;
         // families already handed out stay (saves carry the ids); new weapons (the DLC ones, 2026-11-09) take the next k
@@ -163,14 +163,18 @@ public static class DsrWeapons
                 if (matching.Count > 0) list = matching;
             }
             string how = curvedGreat ? "curved greatsword → 25" : m >= 0 ? $"moveset {motion}→{m}" : $"class {cat}→{c}";
-            if (list.Count > 0) { list = ShieldSet(d3, list, out string setWhy); how += setWhy; }
+            // 2026-12-01 rule: the shield set is a BEHAVIOUR template only (BehaviourFields); the family and its numbers come from the class pick
+            string setWhy = "";
+            var behaviourList = list.Count > 0 ? ShieldSet(d3, list, out setWhy) : list;
             if (list.Count == 0) { lines.Add($"{d3.ID}\t{name}\t{kind}\tUNMAPPED cat {cat} motion {motion}\t\t\t\t\t\t\tskip\t"); unmapped++; continue; }
             bool inf = Ds3Infusable(d3);
             double weight = Get(d3, "weight") * ratio["weight"];
             // the class's usual R2 set (DSR gives whole classes an spAtkcategory, e.g. 51 for curved greatswords); others are uniques
-            int usual = list.GroupBy(r => I(r, "spAtkcategory")).OrderByDescending(g => g.Count()).First().Key;
-            var template = list.OrderBy(r => I(r, "spAtkcategory") == usual ? 0 : 1).ThenBy(r => DsrInfusable(r) == inf ? 0 : 1)
-                .ThenBy(r => Math.Abs(Get(r, "weight") - weight)).First();
+            PARAM.Row Pick(List<PARAM.Row> l) { int u = l.GroupBy(r => I(r, "spAtkcategory")).OrderByDescending(g => g.Count()).First().Key;
+                return l.OrderBy(r => I(r, "spAtkcategory") == u ? 0 : 1).ThenBy(r => DsrInfusable(r) == inf ? 0 : 1).ThenBy(r => Math.Abs(Get(r, "weight") - weight)).First(); }
+            var template = Pick(list);
+            var behaviour = behaviourList == list ? template : Pick(behaviourList);
+            if (behaviour != template) how += setWhy + $" (behaviour from {behaviour.ID}, numbers from {template.ID})";
 
             int kk = prevK.TryGetValue(d3.ID, out int pk) ? pk : k++;
             int family = FamilyBase + 1000 * kk, model = ModelBase + kk;
@@ -191,9 +195,12 @@ public static class DsrWeapons
 
             // the family: every template row at its offset, numbers from DS3
             var values = Fields.ToDictionary(f => f.Dsr, f => f.Dsr.StartsWith("proper") ? Math.Min(99, Ds3Value(d3, f)) : f.Dsr.StartsWith("correct") ? Math.Round(Ds3Value(d3, f)) : Ds3Value(d3, f));
-            newRows.AddRange(Family(weapons, template, family, name, model, values, (I(d3, "enableMagic"), I(d3, "enableMiracle"), I(d3, "enablePyromancy"))));
-            msg.CloneFamily(template.ID, family, tName, name, DsrMsg.Caption(ds3Text.GetDs3(25, d3.ID)));
-            lines.Add($"{d3.ID}\t{name}\t{kind}\t{how}\t{template.ID}\t{tName}\t{family}\t{model}\t{tModel}\t{ds3Model}\tok\t{string.Join("; ", notes)}\t{cat}\t{motion}");
+            var fam = Family(weapons, template, family, name, model, values, (I(d3, "enableMagic"), I(d3, "enableMiracle"), I(d3, "enablePyromancy")));
+            if (behaviour != template) foreach (var fr in fam) BehaviourFields.Copy(behaviour, fr, BehaviourFields.Dsr);
+            newRows.AddRange(fam);
+            // the text family (weapon type line, level and infusion names) follows the behaviour template: it names the class
+            msg.CloneFamily(behaviour.ID, family, msg.Get(11, behaviour.ID), name, DsrMsg.Caption(ds3Text.GetDs3(25, d3.ID)));
+            lines.Add($"{d3.ID}\t{name}\t{kind}\t{how}\t{template.ID}\t{tName}\t{family}\t{model}\t{tModel}\t{ds3Model}\tok\t{string.Join("; ", notes)}\t{cat}\t{motion}\t{(behaviour != template ? behaviour.ID : "")}");
             ported++;
         }
 

@@ -1,3 +1,2 @@
 # DS3 weapon (English name) -> DS2 ItemParam id of the template weapon (moveset). Beats the type table and the shared-name rule.
 # ds3Name	ds2TemplateItem	why
-Golden Ritual Spear	3910000	DS3 spear that casts sorceries: Pilgrim's Spontoon (DS2 type 620, the spear that is also a staff) instead of the plain spear type 100, so it casts in DS2 (2026-12-01)

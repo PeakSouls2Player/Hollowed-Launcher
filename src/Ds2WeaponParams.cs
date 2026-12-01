@@ -93,6 +93,10 @@ public static class Ds2WeaponParams
             Set(w, "requiredFaith", Get(d3, "properFaith"));
             Set(w, "weight", Get(d3, "weight"));
             Set(w, "durability", Math.Max(1, Math.Round(Get(d3, "durability") * durRatio)));
+            // 2026-12-01 rule: a behaviour template (map column behaviourItem) gives only the moveset and weapon type
+            int cBehaviour = C("behaviourItem");
+            if (cBehaviour >= 0 && c.Length > cBehaviour && int.TryParse(c[cBehaviour], out int bItem) && items[bItem] is { } bIt && weapons[I(bIt, "weaponParamId")] is { } bW)
+                BehaviourFields.Copy(bW, w, BehaviourFields.Ds2Weapon);
 
             var it = Add(items, tItem, itemId, name);
             Set(it, "weaponParamId", itemId);

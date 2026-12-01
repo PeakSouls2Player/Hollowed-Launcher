@@ -23,7 +23,7 @@ ds2_type	dsr_motion	dsr_category	casts	note
 354	41	8	mir	Chime
 355	41	8	mir	Chime
 357	41	8	mir	Chime
-410	48	12	var=4801	Small shields (DS2 types 410: guard level 1): DSR's small-shield set, behaviour variation 4801 (2026-12-01; the quick-parry ones become spAtk 91 in DsrFromDs2)
+410	48	12	var=4801	Small shields (DS2 types 410: guard level 1): behaviour from DSR's small-shield set, variation 4801; the quick-parry ones take set 91 (DsrFromDs2); numbers stay the class pick's (2026-12-01)
 420	48	12		Small shields
 440	48	12		Medium shields
 500	28	3		Sorcerer's Twinblade: curved sword moveset
@@ -31,7 +31,7 @@ ds2_type	dsr_motion	dsr_category	casts	note
 540	44	10	spatk=83	Greatbow: DSR bow moveset, heaviest bow by weight
 550	44	10	spatk=83	Greatbow
 560	46	11		Sanctum Crossbow
-570	46	11	spatk=84	Sanctum Repeating Crossbow: every DS2 shot fires three bolts (anim 42210011, as DS2's Avelyn) = DSR's Avelyn set spAtk 84 (2026-12-01)
+570	46	11	bspatk=84	Sanctum Repeating Crossbow: every DS2 shot fires three bolts (anim 42210011, as DS2's Avelyn) = DSR's Avelyn set spAtk 84 as its behaviour; numbers stay the Light Crossbow pick's (2026-12-01)
 580	48	12		Sanctum Shield
 590	29	3		Bewitched Alonne Sword: katana
 600	42	9		Bone Fist

@@ -165,7 +165,7 @@ public static class Map
         }
         File.WriteAllLines(Path.Combine(Ds3From1.OutDir, "ds1-ds3-weapon-classes.tsv"), classLines);
 
-        var head = "ds1Id\tname\tkind\tds1Category\tds1Motion\tds1SpAtk\tds1Model\tresult\tds3Id\tds3Model\ttemplateId\ttemplateName\thow\tds3Motion\tds3SpAtk\tswordArt\tfallbacks";
+        var head = "ds1Id\tname\tkind\tds1Category\tds1Motion\tds1SpAtk\tds1Model\tresult\tds3Id\tds3Model\ttemplateId\ttemplateName\thow\tds3Motion\tds3SpAtk\tswordArt\tfallbacks\tbehaviourId";
         var lines = new List<string> { head };
         var seen = new HashSet<string>();
         int kw = 0, ks = 0, shared = 0, ported = 0, unmapped = 0;
@@ -204,7 +204,7 @@ public static class Map
             }
 
             // template
-            (PARAM.Row Row, string Name) template = default;
+            (PARAM.Row Row, string Name) template = default, behaviour = default;
             string how;
             int motion = motionMap.TryGetValue(I(r, "wepmotionCategory"), out int mm) ? mm : I(r, "wepmotionCategory");
             if (ov?.Action == "template")
@@ -225,7 +225,8 @@ public static class Map
                 // same weaponCategory first, then nearest weight
                 template = pool.OrderBy(x => I(x.Row, "weaponCategory") == I(r, "weaponCategory") ? 0 : 1).ThenBy(x => Math.Abs(Get(x.Row, "weight") - weight)).ThenBy(x => x.Row.ID).First();
                 how = $"class: wepmotionCategory {I(r, "wepmotionCategory")} → {motion}{(school != "" ? $", {school}" : "")}, plain moveset, nearest weight ({weight} vs {Get(template.Row, "weight")})";
-                if (ShieldOrBowSet(r, kind, ofClass, pairs, ds3, weight) is { } set) { template = set.T; how = set.How; }
+                // 2026-12-01 rule: a refined set changes BEHAVIOUR only (moveset, art, parry, variation); every number stays the class template's (BehaviourFields)
+                if (ShieldOrBowSet(r, kind, ofClass, pairs, ds3, weight) is { } set) { behaviour = set.T; how += $"; behaviour: {set.How}"; }
             }
 
             bool shield = kind == "shield";
@@ -239,7 +240,8 @@ public static class Map
             if (I(template.Row, "spAtkCategory") != 0) fallbacks.Add($"moveset: the template's own unique moveset (DS3 spAtk {I(template.Row, "spAtkCategory")})");
             if (I(template.Row, "swordArtsParamId") > 0 && kind is "melee" or "shield") fallbacks.Add($"weapon art: DS3 skill {I(template.Row, "swordArtsParamId")} of {template.Name} (DS1 has none)");
             fallbacks.Add("sounds/effects: the template's");
-            lines.Add($"{Base()}\tnew\t{id}\t{model}\t{template.Row.ID}\t{template.Name}\t{how}\t{I(template.Row, "wepmotionCategory")}\t{I(template.Row, "spAtkCategory")}\t{I(template.Row, "swordArtsParamId")}\t{string.Join("; ", fallbacks)}");
+            var b = behaviour.Row != null ? behaviour : template;
+            lines.Add($"{Base()}\tnew\t{id}\t{model}\t{template.Row.ID}\t{template.Name}\t{how}\t{I(b.Row, "wepmotionCategory")}\t{I(b.Row, "spAtkCategory")}\t{I(b.Row, "swordArtsParamId")}\t{string.Join("; ", fallbacks)}\t{(behaviour.Row != null ? behaviour.Row.ID : "")}");
             ported++;
         }
         File.WriteAllLines(WeaponsTsv, lines);

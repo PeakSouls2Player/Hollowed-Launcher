@@ -72,7 +72,7 @@ public static class DsrFromDs2
         Console.WriteLine($"DS2 → DSR calibration on {pairs.Count} shared weapons: attack ×{atk:0.###}, weight ×{weightR:0.###}, stability ×{stab:0.###}");
 
         Directory.CreateDirectory(outParts);
-        var lines = new List<string> { "ds2Item\tname\tkind\thow\tdsrTemplate\ttemplateName\tdsrId\tdsrModel\ttemplateModel\tds2Model\tresult\tnotes" };
+        var lines = new List<string> { "ds2Item\tname\tkind\thow\tdsrTemplate\ttemplateName\tdsrId\tdsrModel\ttemplateModel\tds2Model\tresult\tnotes\tbehaviourTemplate" };
         var newRows = new List<PARAM.Row>();
         var shopRows = new List<(int, int, int, string)>();
         int ported = 0, same = 0, unmapped = 0, failed = 0, pending = 0;
@@ -94,19 +94,27 @@ public static class DsrFromDs2
             var list = dsrBases.Where(x => I(x, "wepmotionCategory") == mc.Item1 && I(x, "weaponCategory") == mc.Item2).ToList();
             if (list.Count == 0) list = dsrBases.Where(x => I(x, "wepmotionCategory") == mc.Item1).ToList();
             if (casts == "" && name.Contains("Greatbow")) casts = "spatk=83";
-            // 2026-12-01 (anim survey): DS2's quick parry (the small-shield parry animation 44010290 on the shield's L2 /
-            // 1H Strong slot: Buckler, Magic Shield, Manikin Shield, Phoenix Parma, Transgressor's Leather Shield) is DSR's
-            // Buckler / Target Shield set, spAtk 91.
-            if (mc.Item2 == 12 && !casts.Contains("spatk=") && QuickParry(w)) casts = casts == "" ? "spatk=91" : casts + ";spatk=91";
-            // casts "var=N": DSR shields of behaviour variation N (4801 = DSR's small shields: Small Leather, Leather, Plank ...)
-            foreach (string part in casts.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => p.StartsWith("var=")))
-            { int v = int.Parse(part[4..]); if (list.Any(x => I(x, "behaviorVariationId") == v)) list = list.Where(x => I(x, "behaviorVariationId") == v).ToList(); }
-            casts = string.Join(";", casts.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith("var=")));
+            // 2026-12-01 rule: behaviour-only keys pick a BEHAVIOUR template (BehaviourFields); the family and its numbers
+            // stay the class pick's. "var=N": DSR shields of behaviour variation N (4801 = DSR's small shields); "bspatk=N":
+            // DSR's set N. DS2's quick parry (the small-shield parry animation 44010290 on the shield's L2 / 1H Strong slot:
+            // Buckler, Magic Shield, Manikin Shield, Phoenix Parma, Transgressor's Leather Shield) is the Buckler / Target set 91.
+            var bKeys = casts.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => p.StartsWith("var=") || p.StartsWith("bspatk=")).ToList();
+            if (mc.Item2 == 12 && QuickParry(w)) bKeys.Add("bspatk=91");
+            casts = string.Join(";", casts.Split(';', StringSplitOptions.RemoveEmptyEntries).Where(p => !p.StartsWith("var=") && !p.StartsWith("bspatk=")));
             if (casts.StartsWith("spatk=")) { int sp = int.Parse(casts[6..]); if (list.Any(x => I(x, "spAtkcategory") == sp)) list = list.Where(x => I(x, "spAtkcategory") == sp).ToList(); casts = ""; }
             if (casts != "" && list.Where(x => I(x, casts == "sorc" ? "enableMagic" : casts == "mir" ? "enableMiracle" : "enableSorcery") == 1).ToList() is { Count: > 0 } casting) list = casting;
-            int usual = list.GroupBy(x => I(x, "spAtkcategory")).OrderByDescending(g => g.Count()).First().Key;
+            var bList = list;
+            foreach (string part in bKeys)
+            {
+                bool isVar = part.StartsWith("var="); int v = int.Parse(part[(part.IndexOf('=') + 1)..]);
+                var f = bList.Where(x => I(x, isVar ? "behaviorVariationId" : "spAtkcategory") == v).ToList();
+                if (f.Count > 0) bList = f;
+            }
             double weight = Get(w, "weight") * weightR;
-            var template = list.OrderBy(x => I(x, "spAtkcategory") == usual ? 0 : 1).ThenBy(x => Math.Abs(Get(x, "weight") - weight)).First();
+            PARAM.Row Pick(List<PARAM.Row> l) { int u = l.GroupBy(x => I(x, "spAtkcategory")).OrderByDescending(g => g.Count()).First().Key;
+                return l.OrderBy(x => I(x, "spAtkcategory") == u ? 0 : 1).ThenBy(x => Math.Abs(Get(x, "weight") - weight)).First(); }
+            var template = Pick(list);
+            var behaviour = bList == list ? template : Pick(bList);
             bool shield = I(template, "weaponCategory") == 12;
             int kk = prevK.TryGetValue(item.ID, out int pk) ? pk : k++;
             int family = FamilyBase + 1000 * kk, model = ModelBase + kk, tModel = I(template, "equipModelId"), ds2Model = I(w, "weaponModelId");
@@ -135,10 +143,12 @@ public static class DsrFromDs2
             foreach (var (gd, g2) in guards) values[gd] = Math.Clamp(Get(r, g2) * guardR[gd], 0, 100);
             if (I(template, "enableMagic") + I(template, "enableMiracle") + I(template, "enableSorcery") > 0)
                 foreach (string a in DsrWeapons.Attack) values.Remove(a);   // catalysts keep the template's bash
-            newRows.AddRange(DsrWeapons.Family(weapons, template, family, name, model, values, (I(template, "enableMagic"), I(template, "enableMiracle"), I(template, "enableSorcery"))));
-            msg.CloneFamily(template.ID, family, tName, name, desc2.TryGetValue(item.ID, out var d) ? DsrMsg.Caption(d) : "");
+            var fam = DsrWeapons.Family(weapons, template, family, name, model, values, (I(template, "enableMagic"), I(template, "enableMiracle"), I(template, "enableSorcery")));
+            if (behaviour != template) { foreach (var fr in fam) BehaviourFields.Copy(behaviour, fr, BehaviourFields.Dsr); notes.Add($"behaviour from {behaviour.ID}, numbers from {template.ID}"); }
+            newRows.AddRange(fam);
+            msg.CloneFamily(behaviour.ID, family, msg.Get(11, behaviour.ID), name, desc2.TryGetValue(item.ID, out var d) ? DsrMsg.Caption(d) : "");   // text follows the behaviour template (class name)
             shopRows.Add((family, 0, DsrShop.Price(dsr["ShopLineupParam"], template.ID, 0, shield ? 2500 : 3000), name));
-            lines.Add($"{item.ID}\t{name}\t{kind}\ttype {type}→{mc.Item1}/{mc.Item2}\t{template.ID}\t{tName}\t{family}\t{model}\t{tModel}\t{ds2Model}\tok\t{string.Join("; ", notes)}");
+            lines.Add($"{item.ID}\t{name}\t{kind}\ttype {type}→{mc.Item1}/{mc.Item2}\t{template.ID}\t{tName}\t{family}\t{model}\t{tModel}\t{ds2Model}\tok\t{string.Join("; ", notes)}\t{(behaviour != template ? behaviour.ID : "")}");
             ported++;
         }
         File.WriteAllLines(DsrWeapons.OutDsr("ds2-weapons.tsv"), lines);

@@ -103,7 +103,7 @@ public static class Ds3MovesetsFromDs1
         {
             var w = new Weapon
             {
-                Ds1Id = int.Parse(r[table["ds1Id"]]), Ds3Id = int.Parse(r[table["ds3Id"]]), TemplateId = int.Parse(r[table["templateId"]]),
+                Ds1Id = int.Parse(r[table["ds1Id"]]), Ds3Id = int.Parse(r[table["ds3Id"]]), TemplateId = table.Head.Contains("behaviourId") && r.Length > table["behaviourId"] && int.TryParse(r[table["behaviourId"]], out int bId) ? bId : int.Parse(r[table["templateId"]]),   // the behaviour template, when the map has one (2026-12-01)
                 Ds1Motion = int.Parse(r[table["ds1Motion"]]), Ds1SpAtk = int.Parse(r[table["ds1SpAtk"]]), Name = r[table["name"]], Kind = r[table["kind"]],
             };
             if (ids != null && !ids.Contains(w.Ds3Id) && !ids.Contains(w.Ds1Id)) continue;

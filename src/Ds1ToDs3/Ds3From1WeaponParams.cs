@@ -173,6 +173,13 @@ public static class WeaponParams
                     inf++;
                 }
             infusionRows += inf;
+            // 2026-12-01: a behaviour template (map column behaviourId) gives only the behaviour fields (BehaviourFields)
+            if (map.Head.Contains("behaviourId") && c.Length > map["behaviourId"] && int.TryParse(c[map["behaviourId"]], out int bId) && w3[bId] is { } bRow)
+            {
+                var changed = BehaviourFields.Copy(bRow, r, BehaviourFields.Ds3);
+                foreach (var k2 in Enumerable.Range(1, 15)) if (w3[id + 100 * k2] is { } infRow) BehaviourFields.Copy(bRow, infRow, BehaviourFields.Ds3);
+                notes.Add($"behaviour from {bId}: {string.Join(", ", changed)}");
+            }
             rows.Add($"{d1.ID}\t{name}\t{id}\t{model}\t{t.ID} {c[map["templateName"]]}\t{I(r, "atkBasePhysics")}/{I(r, "atkBaseMagic")}/{I(r, "atkBaseFire")}/{I(r, "atkBaseThunder")}\t{I(r, "correctStrength")}/{I(r, "correctAgility")}/{I(r, "corretMagic")}/{I(r, "corretFaith")}\t{I(r, "reinforceTypeId")}\t{inf}\t{string.Join("; ", notes)}");
             added++;
         }
