@@ -21,6 +21,8 @@ public partial class LauncherRoot
     OverlayHost? _overlay;
     // Trips from the running game to another one (Travel while the launcher is over a game, or the overlay's own Travel).
     OverlayTravel? _travel;
+    LauncherTravelSteps? _travelSteps;
+    bool _closingAtTitle;
     bool _inGame, _overlayPreview;
     // The window as it was before it went over the game.
     DisplayServer.WindowMode _savedMode;
@@ -165,6 +167,7 @@ public partial class LauncherRoot
                 g => new LaunchRequest(g, _settings.For(g).SavePath, null, null),
                 (g, _) => OnMainThread(() => LaunchIntoAsync(g)));
             steps.Status += line => GD.Print($"Travel: {line}");
+            _travelSteps = steps;
             // Bonfire warps are not in the boot yet (the target continues at its last bonfire), so every trip is allowed;
             // the overlay's destination list is the launcher's own.
             _travel = new OverlayTravel(new QuitAnswers(_overlay), steps, (_, _) => true);
@@ -226,11 +229,26 @@ public partial class LauncherRoot
             case OverlayEvent.OpenLauncher:
                 RaiseLauncher();
                 break;
+            case OverlayEvent.LeftToTitle:
+                // Quit Game in the game's own menu: it saved and stands at its title. Close it; its exit brings the
+                // launcher back to the bonfire and reads the save back, as any end of play does.
+                _ = CloseGameAtTitleAsync();
+                break;
             case OverlayEvent.TravelRequested travel:
                 // The same trip as Travel on Home while over the game, to the picked bonfire (LauncherRoot.CrossTravel.cs).
                 OnTravelRequested(travel);
                 break;
         }
+    }
+
+    async System.Threading.Tasks.Task CloseGameAtTitleAsync()
+    {
+        if (_overlay?.ConnectedGame is not { } game || _travelSteps is not { } steps || _closingAtTitle) return;
+        _closingAtTitle = true;
+        GD.Print($"Overlay: {game} quit to its title screen from its own menu; closing it");
+        try { await steps.CloseGameAsync(game, default); }
+        catch (Exception ex) { GD.PushWarning($"Overlay: {game} was left at its title screen ({ex.Message})"); }
+        finally { _closingAtTitle = false; }
     }
 
     /// <summary>

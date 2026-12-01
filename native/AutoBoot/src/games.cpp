@@ -214,4 +214,40 @@ Tri GameState::Loading() const {
     }
 }
 
+
+// DSR's GameDataMan static (codex_item.cpp's pattern): every match must name the same static. Scanned at most once
+// every 5 s until found; the code is unpacked a few seconds after start.
+static uintptr_t DsrGameDataMan() {
+    static uintptr_t at = 0;
+    static ULONGLONG lastTry = 0;
+    if (at) return at;
+    ULONGLONG now = GetTickCount64();
+    if (lastTry && now - lastTry < 5000) return 0;
+    lastTry = now;
+    auto image = MainModule();
+    auto m = FindAll(image, ParsePattern("48 8B 05 ?? ?? ?? ?? 48 8B 48 10 48 81 C1 80 02 00 00"), 64);
+    uintptr_t found = 0;
+    for (auto* p : m) {
+        uintptr_t r = reinterpret_cast<uintptr_t>(ResolveRelative(p, 3, 7));
+        found = !found || found == r ? r : ~uintptr_t(0);
+    }
+    if (m.empty() || found == ~uintptr_t(0)) return 0;
+    at = found;
+    Log("games: dsr GameDataMan at exe+0x%llx (%zu matches)", (unsigned long long)(at - reinterpret_cast<uintptr_t>(image.base)), m.size());
+    return at;
+}
+
+Tri GameState::AtTitle(int32_t* igtOut) const {
+    if (game_ != GameId::Dsr) return Tri::Unknown;
+    uintptr_t stat = DsrGameDataMan();
+    if (!stat) return Tri::Unknown;
+    uintptr_t gdm = 0;
+    if (!ReadPtr(stat, gdm)) return Tri::Unknown;
+    if (!gdm) return Tri::Yes;
+    int32_t igt = 0;
+    if (!ReadI32(gdm + 0xA4, igt)) return Tri::Unknown;
+    if (igtOut) *igtOut = igt;
+    return igt == 0 ? Tri::Yes : Tri::No;
+}
+
 }  // namespace autoboot
