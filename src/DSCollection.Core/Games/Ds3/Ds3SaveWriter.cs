@@ -953,10 +953,14 @@ public sealed class Ds3SaveWriter : ISaveWriter
                 }
                 else handle = HandleTypeFor(r.Kind) | (uint)r.StoredId;
                 uint indexPos = (uint)(CommonIndexBase + pos);
+                // Part of a stack that is also held (goods share one handle between the bag and the box): the game's box
+                // record copies the held record's index (2026-11-18 deposit, Throwing Knife 0x018240A0 in both). A box
+                // record with its own 0x80 + box position index was merged back into the held stack at load (2026-12-01).
+                var heldTwin = r.NeedsGaitem ? null : finals.FirstOrDefault(f => !f.Key && f.Handle == handle);
                 var nf = new Final
                 {
                     Key = false, Position = pos, Handle = handle, TypedId = r.Typed, Quantity = (uint)r.Quantity,
-                    Index = ((SortKeyFor(c, r, facts) & 0xFFFFF) << 12) | indexPos, Plan = r, NewGaitemPos = gpos,
+                    Index = heldTwin?.Index ?? (((SortKeyFor(c, r, facts) & 0xFFFFF) << 12) | indexPos), Plan = r, NewGaitemPos = gpos,
                     Durability = r.NeedsGaitem ? DurabilityFor(c, r, facts) : 0, Storage = true,
                 };
                 storeLast = Math.Max(storeLast, indexPos);
@@ -1599,7 +1603,7 @@ public sealed class Ds3SaveWriter : ISaveWriter
                     uint sc = Ds3SlotLayout.U32(NL.Data, NL.Storage);
                     if (sc != NL.Entries(Ds3ItemList.Storage).Count()) c.Problems.Add($"storage count {sc} != storage entries");
                     uint sl = Ds3SlotLayout.U32(NL.Data, NL.Storage + Ds3SlotLayout.LastIndexRel);
-                    if (ip.StorageFinals.Any(f => f.Original == null && (f.Index & 0xFFF) > sl)) c.Problems.Add("a new storage entry's index is above the storage last-index field");
+                    if (ip.StorageFinals.Any(f => f.Original == null && (f.Index & 0xFFF) == CommonIndexBase + f.Position && (f.Index & 0xFFF) > sl)) c.Problems.Add("a new storage entry's index is above the storage last-index field");
                     if (c.Problems.Count == 0) c.Checks.Add($"storage box: {gotBox.Count} entr(ies) read back as planned, count {sc}, last index 0x{sl:X}");
                 }
                 foreach (var r in ip.Resolved)
