@@ -117,6 +117,7 @@ std::string RunDsr(const Request& r) {
     return ok ? "" : "the game refused the move";
 }
 
+// NOT OFFERED (real boot 2026-12-01: DS2's Item box menu did not follow the flag). Kept as the starting point.
 // DS2: the bag [[[[GameManagerImp]+0xa8]+0x10]+0x10]+0x10 (inv_live.cpp reads the same), entries of 0x28 at
 // bag + (slot + 1) * 0x28. The Item box is the entry's own flag (+0x1f & 0x04): a move flips it, one byte, on the game
 // thread. Whole entries only (Ds2Find).
@@ -151,7 +152,9 @@ std::string RunDs2(const Request& r) {
 
 }  // namespace
 
-bool Offered(GameId game) { return (game == GameId::Dsr || game == GameId::Ds2) && Enabled(); }
+// DSR only: DS2's Item box menu ignored a flipped +0x1f flag in a real boot (2026-12-01: the coin stayed in the bag, the
+// hammer in the box), so its box state lives elsewhere too; RunDs2 stays for that work, not offered.
+bool Offered(GameId game) { return game == GameId::Dsr && Enabled(); }
 
 bool Accept(GameId game, const std::vector<std::string>& msg) {
     if (msg.empty() || (msg[0] != "box_put" && msg[0] != "box_take")) return false;
