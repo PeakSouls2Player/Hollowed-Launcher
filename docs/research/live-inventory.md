@@ -40,3 +40,21 @@ In every game the memory records have the save's own record format.
 - DS2 infusion byte and a non-zero upgrade were not seen in memory (no upgraded item on the character read).
 - Stage 2 (launcher edits applied in game) is not built: while a game runs, launcher box moves are refused
   ("Changes wait for <game> to close").
+
+## Stage 2: launcher box moves inside the running game (dscboot `inv_apply.cpp`)
+
+Pipe `box_put` / `box_take <game> <seq> <type> <id> <qty>`, answered `inv_apply <seq> ok | fail <why>`; the launcher
+(OverlayHost.MoveBoxAsync) then waits for the next inventory batch. Run on the game's render thread, each through the
+game's own box menu code (a direct record write showed in memory but not in the games' menus):
+
+- DSR: Bottomless Box deposit(box, inventory, bag index, qty) exe+0x768100 / withdraw(box, inventory, box index, qty)
+  exe+0x768220 (found by reading the exe next to the box's +0x10010 high-water writes).
+- DS3: Move(position, src inventory, dst inventory, qty, merge) exe+0x58d7a0; position = 0x80 + place in the normal list;
+  merge = the game's "stacks" check exe+0x63fa70 for a take, 0 for a store. Its return value is not the result: the
+  source record is checked after the call. Found live with `[trace] box = 1` (write breakpoints on the storage list).
+- DS2: Move(bag object, slot, qty) exe+0x1b3760, toggles the entry between bag and Item box (splits / merges stacks).
+  Found live the same way; flipping the +0x1f flag alone was not seen by the Item box menu.
+
+Played on copied saves 2026-12-01: DSR Alluring Skull x4 in, Shortsword out; DS3 Throwing Knife x8 in, Broadsword out and
+in; DS2 Rusted Coin in, Demon's Great Hammer out. Each game's own box menu showed the move. Equipped and key items are
+refused. DS3 Auto-refill (a rest) still returns boxed consumables to the bag, as in the game.
