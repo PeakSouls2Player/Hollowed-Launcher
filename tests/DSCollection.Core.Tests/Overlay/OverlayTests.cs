@@ -29,6 +29,7 @@ public sealed class OverlayProtocolTests
         Assert.Equal(new OverlayEvent.OpenCodex(""), OverlayProtocol.Parse("open_codex"));
         Assert.Equal(new OverlayEvent.OpenCodex("Siegward of Catarina"), OverlayProtocol.Parse("open_codex\tSiegward of Catarina\r"));
         Assert.IsType<OverlayEvent.AtTitle>(OverlayProtocol.Parse("at_title"));
+        Assert.IsType<OverlayEvent.LeftToTitle>(OverlayProtocol.Parse("left_to_title"));
         Assert.IsType<OverlayEvent.QuitFailed>(OverlayProtocol.Parse("quit_failed"));
         Assert.Equal(new OverlayEvent.PanelChanged(false), OverlayProtocol.Parse("overlay\tclosed"));
         Assert.Equal(new OverlayEvent.LauncherOverlayRequested(-8, 12, 2560, 1440, 4588302),

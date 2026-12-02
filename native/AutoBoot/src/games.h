@@ -44,6 +44,10 @@ public:
     // The object that holds the player pointer ([WorldChrMan], DS2 [GameManagerImp]).
     uintptr_t WorldPtr() const;
     Tri Loading() const;
+    // At the title screen (the player left the world by Quit Game). DSR and DS3: the in-game time, [GameDataMan]+0xA4
+    // (SoulMemory's IGT read), is 0 there and keeps counting through load screens. DS2: no player and not loading.
+    // Unknown until the statics are found; igtOut gets the time read (DSR, DS3).
+    Tri AtTitle(int32_t* igtOut = nullptr) const;
 
     const std::vector<CodePatch>& LogoPatches() const { return logoPatches_; }
 

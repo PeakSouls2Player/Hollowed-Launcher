@@ -20,6 +20,7 @@ public partial class LauncherRoot
         _nav.TabChosen += OpenTab;
         _nav.QuickPressed += () => ToggleQuickMenu();
         _home.SectionRequested += OpenSection;
+        _home.ExitRequested += OpenQuitPrompt;
         _home.BonfiresRequested += () => GoToPage("Bonfires");
         _home.MenuMoved += () => _audio.Move();
         _home.ModalChanged += on => { _nav.Dim(on); _prompts.Dim(on); };
@@ -42,6 +43,7 @@ public partial class LauncherRoot
         {
             _audio.Confirm();
             if (key == "Search") { OpenSearch(); return; }
+            if (key == "Exit") { OpenQuitPrompt(); return; }
             if (key == "Home") GoTo(0);
             else if (Sections.Named(key) is { } section) OpenSection(section);
             if (PadInput.Device != InputDevice.Mouse) Callable.From(() => _pad.FocusDefault()).CallDeferred();
@@ -60,9 +62,9 @@ public partial class LauncherRoot
         var keys = new QuickKeys(this);
         AddChild(keys);
 
-        // DSC_PREVIEW_QUICK=1 (or a section's name) opens the quick menu for screenshots.
+        // DSC_PREVIEW_QUICK=1 (or a section's name, or Exit) opens the quick menu for screenshots.
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_QUICK") is { Length: > 0 } quick)
-            GetTree().CreateTimer(3).Timeout += () => OpenQuickMenu(Sections.Named(quick)?.Name);
+            GetTree().CreateTimer(3).Timeout += () => OpenQuickMenu(quick == "Exit" ? "Exit" : Sections.Named(quick)?.Name);
     }
 
     /// <summary>Nothing modal is up: the quick menu may open.</summary>
@@ -92,7 +94,7 @@ public partial class LauncherRoot
     /// <summary>Opens a header tab: its page, at its view when it names one.</summary>
     void OpenTab(SectionTab tab)
     {
-        if (tab.Quit) { _quitPrompt.Open(); return; }
+        if (tab.Quit) { OpenQuitPrompt(); return; }
         int index = Array.IndexOf(Pages, tab.Page);
         if (index < 0) return;
         // The view first, so the page comes up already on it.

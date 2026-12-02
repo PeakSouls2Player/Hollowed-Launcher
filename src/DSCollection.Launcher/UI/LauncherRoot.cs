@@ -211,7 +211,7 @@ public partial class LauncherRoot : Control
             && string.IsNullOrWhiteSpace(_settings.For(g).LaunchProgram);
         _characters = _wiring.OneCharacter.Store;
         _readBack = _wiring.ReadBack;
-        _roster = new Roster(_settings);
+        _roster = new Roster(_settings) { Store = _characters };
         _roster.ClassicSlotOf = ClassicSlotOf;
         ApplyRosterMode();
         // The journey records each read of the saves; right after a sync write it records the written save as a baseline.
@@ -455,11 +455,11 @@ public partial class LauncherRoot : Control
         // Exit in the top bar: "Quit to desktop?", then the same way out as the window's close button.
         _quitPrompt = new QuitPrompt();
         AddChild(_quitPrompt);
-        _quitPrompt.Confirmed += () => _ = QuitWhenIdleAsync();
-        _nav.ExitPressed += () => _quitPrompt.Open();
+        _quitPrompt.Confirmed += () => _ = ForceQuitAsync();
+        _nav.ExitPressed += OpenQuitPrompt;
         SetUpProfile();
         if (DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_PREVIEW_QUIT") is { Length: > 0 })
-            Callable.From(() => _quitPrompt.Open()).CallDeferred();
+            Callable.From(OpenQuitPrompt).CallDeferred();
 
         _curtain = new LaunchCurtain();
         AddChild(_curtain);
@@ -1127,6 +1127,29 @@ public partial class LauncherRoot : Control
             // Started again meanwhile (BringBack): the launcher stays open.
             catch (OperationCanceledException) { return; }
             catch (Exception ex) { GD.PushWarning($"Mods: waiting for the unmount failed ({ex.Message}); the next start recovers it"); }
+        }
+        GetTree().Quit();
+    }
+
+    /// <summary>Exit (Home, the quick menu, System > Quit): "Quit to desktop?", naming the game that closes with it.</summary>
+    void OpenQuitPrompt() => _quitPrompt.Open(RunningGame() is { } g ? GameInfo.Of(g).Name : null);
+
+    /// <summary>
+    /// Exit's Quit: end the running game and every helper the launcher started at once (ForceClose), give a running
+    /// game's mods a few seconds to unmount (the next start recovers them otherwise), and close.
+    /// </summary>
+    async Task ForceQuitAsync()
+    {
+        if (_quitting) return;
+        _quitting = true;
+        foreach (var line in await Task.Run(() => ForceClose.Run(System.Environment.ProcessId))) GD.Print($"Exit: {line}");
+        try { await LeavePlayerCountAsync().WaitAsync(TimeSpan.FromSeconds(2)); }
+        catch (TimeoutException) { }
+        if (_mods != null && _mods.HasPendingWork)
+        {
+            using var wait = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(8));
+            try { await _mods.WhenIdleAsync(wait.Token); }
+            catch (Exception ex) { GD.PushWarning($"Exit: the mods were left mounted ({ex.Message}); the next start recovers them"); }
         }
         GetTree().Quit();
     }

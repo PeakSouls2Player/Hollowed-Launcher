@@ -37,6 +37,11 @@ public abstract record OverlayEvent
     public sealed record AtTitle : OverlayEvent;
     public sealed record QuitFailed : OverlayEvent;
     /// <summary>
+    /// The player quit to the title screen from the game's own menu (Quit Game), not on a trip the launcher asked for: the
+    /// game has saved, and the launcher closes it so the player is back at the bonfire (dscboot title_exit_model.h).
+    /// </summary>
+    public sealed record LeftToTitle : OverlayEvent;
+    /// <summary>
     /// Where the player is, read from game memory: the last rested bonfire (the save's id: entity id + 1000) and the
     /// map or play region id. Either is -1 when the overlay does not know it.
     /// </summary>
@@ -167,6 +172,8 @@ public static class OverlayProtocol
                 return new OverlayEvent.AtTitle();
             case "quit_failed":
                 return new OverlayEvent.QuitFailed();
+            case "left_to_title":
+                return new OverlayEvent.LeftToTitle();
             case "selftest" when At(1).Length > 0 && At(2).Trim().Length > 0:
                 return new OverlayEvent.SelfTestInput(At(1), At(2).Trim());
             case "where" when ParseGame(At(1)) is { } where:

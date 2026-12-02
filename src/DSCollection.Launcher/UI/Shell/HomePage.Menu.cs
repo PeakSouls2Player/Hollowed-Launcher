@@ -15,6 +15,9 @@ public partial class HomePage
     /// <summary>A section was chosen in the menu.</summary>
     public event Action<Section>? SectionRequested;
 
+    /// <summary>Exit was chosen: the shell asks "Quit to desktop?".</summary>
+    public event Action? ExitRequested;
+
     /// <summary>"Warp to a bonfire" on the world choice: the shell opens World, Warp.</summary>
     public event Action? BonfiresRequested;
 
@@ -23,7 +26,7 @@ public partial class HomePage
 
     Control _main = null!, _travelView = null!;
     readonly List<Button> _menuRows = [];
-    Button _continueRow = null!, _travelRow = null!;
+    Button _continueRow = null!, _travelRow = null!, _exitRow = null!;
     Label _menuNote = null!, _edition = null!;
     string _continueNote = "";
     Button? _menuFocus;
@@ -88,6 +91,9 @@ public partial class HomePage
             var s = section;
             col.AddChild(MenuRow(s.Name, () => SectionRequested?.Invoke(s)));
         }
+        // Exit last, as in the games' own title menus: the launcher and any game it started close.
+        _exitRow = MenuRow("Exit", () => ExitRequested?.Invoke());
+        col.AddChild(_exitRow);
 
         // One quiet line under the list says what the lit entry is, as the games' menus explain the cursor's entry.
         _menuNote = Ui.Label("", "ItalicLabel");
@@ -148,6 +154,7 @@ public partial class HomePage
     {
         if (row == _continueRow) return _continueNote;
         if (row == _travelRow) return "Choose a world: Lothric, Drangleic or Lordran";
+        if (row == _exitRow) return "Close the launcher and any game it started";
         return Sections.Named(row.Text)?.Blurb ?? "";
     }
 

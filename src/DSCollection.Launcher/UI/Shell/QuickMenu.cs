@@ -6,11 +6,11 @@ namespace DSCollection.Launcher.UI.Shell;
 /// The quick menu (Start on a pad, Tab on the keyboard, the sun emblem in the header's corner): a strip of section
 /// marks with the chosen section's name under it, as the games' own start menus, to jump between sections from
 /// anywhere. Left and right choose, A opens, B or Start closes. Over a running game it is the way in: the bonfire and
-/// Multiplayer are not offered there. Search is its last entry.
+/// Multiplayer are not offered there. Search and Exit (quit the launcher and the game) are its last entries.
 /// </summary>
 public partial class QuickMenu : Control
 {
-    /// <summary>An entry was opened: "Home", a section's name, or "Search".</summary>
+    /// <summary>An entry was opened: "Home", a section's name, "Search" or "Exit".</summary>
     public event Action<string>? Chosen;
 
     /// <summary>The selection moved (the shell plays its cursor sound).</summary>
@@ -78,6 +78,7 @@ public partial class QuickMenu : Control
         foreach (var s in Sections.All)
             if (!(inGame && s == Sections.Multiplayer)) _entries.Add((s.Name, s.Name, s.Blurb, s.Icon));
         _entries.Add(("Search", "Search", "Find anything: a lord, an item, a bonfire, a page", SectionIcon.Kind.Search));
+        _entries.Add(("Exit", "Exit", inGame ? "Close the game and the launcher" : "Close the launcher", SectionIcon.Kind.Exit));
 
         _strip.QueueFreeChildren();
         _tiles.Clear();

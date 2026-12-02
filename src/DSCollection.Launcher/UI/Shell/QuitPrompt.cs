@@ -3,9 +3,9 @@ using Godot;
 namespace DSCollection.Launcher.UI.Shell;
 
 /// <summary>
-/// "Quit the Collection?": the games' own quit question, on their framed plate over a dimmed window. Opened by the top
-/// bar's Exit; Quit closes the launcher the way the window's close button does (LauncherRoot.QuitWhenIdleAsync, which
-/// waits for a running game's mods to unmount), Cancel or B or Esc keeps it open.
+/// "Quit to desktop?": the games' own quit question, on their framed plate over a dimmed window. Opened by Exit (Home's
+/// menu, the quick menu, System > Quit); Quit force-closes the launcher, the running game and every helper the launcher
+/// started (LauncherRoot.ForceQuitAsync). Cancel or B or Esc keeps it open.
 /// </summary>
 public partial class QuitPrompt : Control
 {
@@ -15,6 +15,7 @@ public partial class QuitPrompt : Control
     Button _quit = null!;
     Button _cancel = null!;
     Control _card = null!;
+    Label _note = null!;
 
     public override void _Ready()
     {
@@ -42,7 +43,8 @@ public partial class QuitPrompt : Control
         var rule = new CenterContainer();
         rule.AddChild(Ui.Rule(300, jewel: true));
         col.AddChild(rule);
-        col.AddChild(Ui.Label("Your character and saves are kept as they are.", "ItalicLabel", HorizontalAlignment.Center));
+        _note = Ui.Label(KeptNote, "ItalicLabel", HorizontalAlignment.Center);
+        col.AddChild(_note);
 
         var buttons = Ui.HBox(18);
         buttons.Alignment = BoxContainer.AlignmentMode.Center;
@@ -55,8 +57,12 @@ public partial class QuitPrompt : Control
         col.AddChild(Ui.Margin(buttons, 0, 12, 0, 0));
     }
 
-    public void Open()
+    const string KeptNote = "Your character and saves are kept as they are.";
+
+    /// <param name="runningGame">The game that is running, if any: it is closed too, at once.</param>
+    public void Open(string? runningGame = null)
     {
+        _note.Text = runningGame is { } g ? $"{g} closes too, at once. Your character keeps what the game last saved." : KeptNote;
         Visible = true;
         Modulate = new Color(1, 1, 1, 0);
         _card.PivotOffset = _card.Size / 2;

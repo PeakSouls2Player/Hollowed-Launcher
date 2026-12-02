@@ -27,6 +27,12 @@ public sealed class Roster
 
     public bool Classic => ClassicSaveOf != null;
 
+    /// <summary>
+    /// The shared character's file (Collection): each game's slot of it is shown wearing its loadout as the launcher holds
+    /// it now (SharedLook), not what that game's save last saw. Null shows the saves as they are.
+    /// </summary>
+    public DSCollection.Launcher.Model.Launch.CharacterStore? Store { get; set; }
+
     public event Action? Changed;
 
     public LoadedCharacter? Of(Game game) => _live.GetValueOrDefault(game) ?? _byGame.GetValueOrDefault(game);
@@ -81,10 +87,14 @@ public sealed class Roster
             string stamp = Stamp(classic);
             PerfProbe.Note("roster stamp", step.Elapsed.TotalMilliseconds);
             if (onlyIfChanged && Loaded && stamp == _stamp) return null;
+            DSCollection.Core.Migration.LauncherCharacter? master = null;
+            if (classic == null && Store is { } store)
+                try { master = store.Load(); }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.Text.Json.JsonException) { _ = ex; }
             var read = GameInfo.All.Select(g =>
             {
                 step.Restart();
-                var one = classic != null ? ReadClassic(g.Game, classic) : Read(g.Game);
+                var one = classic != null ? ReadClassic(g.Game, classic) : Read(g.Game, master);
                 PerfProbe.Note($"roster read {g.Game}", step.Elapsed.TotalMilliseconds);
                 return (g.Game, one);
             }).ToList();
@@ -122,6 +132,10 @@ public sealed class Roster
     string Stamp(Func<Game, string?>? classic)
     {
         var sb = new System.Text.StringBuilder(classic != null ? "classic" : "collection");
+        // The shared character's file: a read-back after play changes the loadout every page shows.
+        if (classic == null && Store is { } store)
+            try { var mf = new FileInfo(store.Path); if (mf.Exists) sb.Append("|master:").Append(mf.Length).Append(':').Append(mf.LastWriteTimeUtc.Ticks); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         foreach (var info in GameInfo.All)
         {
             var game = info.Game;
@@ -137,7 +151,7 @@ public sealed class Roster
         return sb.ToString();
     }
 
-    (LoadedCharacter?, string?) Read(Game game)
+    (LoadedCharacter?, string?) Read(Game game, DSCollection.Core.Migration.LauncherCharacter? master)
     {
         try
         {
@@ -146,7 +160,8 @@ public sealed class Roster
             var result = new CharacterLoader().Load(game, save.Path);
             if (result.Characters.Count == 0) return (null, result.Errors.FirstOrDefault() ?? "No characters in the save");
             var slot = _settings.For(game).Slot;
-            return (result.Characters.FirstOrDefault(c => c.Character.Slot == slot) ?? result.Characters[0], null);
+            var picked = result.Characters.FirstOrDefault(c => c.Character.Slot == slot) ?? result.Characters[0];
+            return (picked with { Character = SharedLook.Wearing(picked.Character, master) }, null);
         }
         catch (Exception ex)
         {
