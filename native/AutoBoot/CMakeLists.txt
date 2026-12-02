@@ -82,6 +82,7 @@ add_library(dscboot SHARED
   src/realinput.cpp
   src/attunehook.cpp
   src/attunetrace.cpp
+  src/boxtrace.cpp
   src/attunetrace_model.cpp
   src/saveredirect.cpp
   src/saveredirect_model.cpp

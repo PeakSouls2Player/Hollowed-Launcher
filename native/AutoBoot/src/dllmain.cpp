@@ -32,6 +32,7 @@
 #include "possess.h"
 #include "ds3_icon_sheets.h"
 #include "attunetrace.h"
+#include "boxtrace.h"
 #include "saveredirect.h"
 #include "serverblock.h"
 #include "shutdown.h"
@@ -893,6 +894,7 @@ static DWORD WINAPI Run(LPVOID) {
     Log("RESULT %s after %llums, %zu presses", result, GetTickCount64() - start, pressIndex);
     if (strcmp(result, "ok") == 0 && c.autoload) {
         attunetrace::Start(game);  // [trace] attune: off unless set
+        boxtrace::Start(game);     // [trace] box: off unless set
         AfterWorldTaps();  // [test] after_world: off unless set
         ToggleKeysTest();  // [test] toggle_keys_at: off unless set
     }
