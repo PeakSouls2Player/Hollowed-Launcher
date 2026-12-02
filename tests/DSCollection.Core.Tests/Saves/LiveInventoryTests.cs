@@ -194,6 +194,7 @@ public sealed class LiveInventoryTests
         var ds3 = Character(Game.Ds3, 0, "Knight", [Sword, Shards, Ring],
             new Loadout([2010003, null, null], [null, null, null], null, null, null, null, [20000, null, null, null], []));
         var master = M.Import(ds3, Game.Ds3, "Knight");
+        master.Favorites = ["long-sword", "ring.life"];
         string before = string.Join("|", master.Inventory.Select(i => $"{i.Key}:{i.Quantity}:{i.InBox}"));
 
         // In game: 10 shards used, the ring put in the storage box.
@@ -203,6 +204,8 @@ public sealed class LiveInventoryTests
         Assert.NotSame(master, folded);
         Assert.Equal(140, folded.Inventory.Single(i => i.Key == "upgrade.t1").Quantity);
         Assert.True(folded.Inventory.Single(i => i.Key == "ring.life").InBox);
+        // The player's favorites (character.json, no revision bump) travel with the copy, untouched.
+        Assert.Equal(["long-sword", "ring.life"], folded.Favorites);
         // The master is as it was: nothing is saved or changed by a live fold.
         Assert.Equal(before, string.Join("|", master.Inventory.Select(i => $"{i.Key}:{i.Quantity}:{i.InBox}")));
 
