@@ -44,6 +44,7 @@
 #include "photo.h"
 #include "pipe.h"
 #include "equip_live.h"
+#include "inv_live.h"
 #include "realinput.h"
 #include "selftest.h"
 #include "shutdown.h"
@@ -186,6 +187,7 @@ static void SendHello() {
                 calls::OfferedCalls()});
     pipe::Send({"rest", g_resting ? "1" : "0"});
     equip_live::Resend();  // a new launcher: tell it what is equipped
+    inv_live::Resend();    // ... and what is carried
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -3035,6 +3037,10 @@ DWORD WINAPI Run(LPVOID) {
         if (pipe::Connected()) {
             std::vector<std::string> equipped;
             if (equip_live::Poll(g_game, now, state.PlayerLoaded() == Tri::Yes, equipped)) pipe::Send(equipped);
+            // What is carried (held and the game's own box), on every change (inv_live.h), in chunks.
+            std::vector<std::vector<std::string>> carried;
+            if (inv_live::Poll(g_game, now, state.PlayerLoaded() == Tri::Yes, carried))
+                for (auto& line : carried) pipe::Send(line);
         }
         for (auto& msg : pipe::Receive()) {
             // "photo" "on" / "off": Photo mode from the launcher over the game (it closes itself first).

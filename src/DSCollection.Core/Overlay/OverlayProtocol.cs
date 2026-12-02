@@ -48,6 +48,20 @@ public abstract record OverlayEvent
     /// </summary>
     public sealed record Equipped(Game Game, IReadOnlyList<uint> Ids) : OverlayEvent;
     /// <summary>
+    /// "inv_begin" &lt;game&gt; &lt;seq&gt; &lt;count&gt; &lt;box known 0/1&gt;: the running game's inventory follows in "inv" lines of the
+    /// same seq, closed by "inv_end" (dscboot inv_live.h). <see cref="LiveInventoryAssembler"/> puts them together into
+    /// <see cref="Inventory"/>.
+    /// </summary>
+    public sealed record InventoryBegin(Game Game, int Seq, int Count, bool BoxKnown) : OverlayEvent;
+    /// <summary>"inv" &lt;game&gt; &lt;seq&gt; &lt;records&gt;: up to ~200 records "list:type:id:qty:extra" (list h held, b box; type hex).</summary>
+    public sealed record InventoryPart(Game Game, int Seq, IReadOnlyList<Saves.LiveItem> Items) : OverlayEvent;
+    public sealed record InventoryEnd(Game Game, int Seq) : OverlayEvent;
+    /// <summary>
+    /// What the player carries in the running game right now, whole (held and, when <paramref name="BoxKnown"/>, the
+    /// game's own box), sent on every change. <see cref="Saves.LiveInventory"/> reads it with the save readers' rules.
+    /// </summary>
+    public sealed record Inventory(Game Game, IReadOnlyList<Saves.LiveItem> Items, bool BoxKnown) : OverlayEvent;
+    /// <summary>
     /// Self-test only (dscboot [selftest] launcher_entry = 1): press <paramref name="Value"/> in the launcher as the player
     /// would. Kind "key" (a Godot key name: Escape, F1), "pad" (B, Back) or "action" (back_to_game). The launcher acts on it
     /// only with DSC_SELFTEST=1.
@@ -91,6 +105,26 @@ public static class OverlayProtocol
         return ids;
     }
 
+    static bool TryInt(string s, out int v) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out v);
+
+    /// <summary>"h:4:292:3:0,b:0:200000:1:0" (dscboot inv_live_model.h Record); null when any record is malformed.</summary>
+    public static List<Saves.LiveItem>? ParseLiveItems(string field)
+    {
+        var items = new List<Saves.LiveItem>();
+        if (field.Trim().Length == 0) return items;
+        foreach (var rec in field.Split(','))
+        {
+            var p = rec.Trim().Split(':');
+            if (p.Length != 5 || p[0] is not ("h" or "b")) return null;
+            if (!int.TryParse(p[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var type) || type is < 0 or > 15) return null;
+            if (!uint.TryParse(p[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) ||
+                !uint.TryParse(p[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out var qty) ||
+                !uint.TryParse(p[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out var extra)) return null;
+            items.Add(new Saves.LiveItem(p[0] == "b", type, unchecked((int)id), (int)Math.Min(qty, int.MaxValue), (int)Math.Min(extra, int.MaxValue)));
+        }
+        return items;
+    }
+
     /// <summary>Parses one line from the overlay; null for anything unknown or malformed.</summary>
     public static OverlayEvent? Parse(string line)
     {
@@ -115,6 +149,12 @@ public static class OverlayProtocol
                 return new OverlayEvent.TravelRequested(target, bonfire);
             case "equip" when ParseGame(At(1)) is { } equipGame && ParseIds(At(2)) is { Count: > 0 } ids:
                 return new OverlayEvent.Equipped(equipGame, ids);
+            case "inv_begin" when ParseGame(At(1)) is { } g1 && TryInt(At(2), out var s1) && TryInt(At(3), out var n1) && n1 >= 0:
+                return new OverlayEvent.InventoryBegin(g1, s1, n1, At(4) == "1");
+            case "inv" when ParseGame(At(1)) is { } g2 && TryInt(At(2), out var s2) && ParseLiveItems(At(3)) is { } items:
+                return new OverlayEvent.InventoryPart(g2, s2, items);
+            case "inv_end" when ParseGame(At(1)) is { } g3 && TryInt(At(2), out var s3):
+                return new OverlayEvent.InventoryEnd(g3, s3);
             case "open_launcher":
                 return new OverlayEvent.OpenLauncher();
             case "open_codex":

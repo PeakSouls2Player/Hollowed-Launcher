@@ -21,13 +21,27 @@ public sealed record BoxState(IReadOnlyList<BoxEntry> Items, LauncherCharacter? 
 /// <summary>
 /// Character &gt; Inventory &gt; Bottomless Box: the shared box of the one character (Core <see cref="SharedBox"/>). Moves
 /// change only character.json, under the store's lock; every game gets them on its next launch (the launch reads the
-/// played slot back first, then writes the slot without the boxed items). Allowed while a game runs (the overlay): a move
-/// made then is newer than that slot's loadout, so the read-back after the session keeps it. Held back only while a cut
+/// played slot back first, then writes the slot without the boxed items). Held back while a Collection game runs when
+/// <see cref="RunningGame"/> is set (the launcher sets it; the game's own box is live there). Without it: a move
+/// made then is newer than that slot's loadout, so the read-back after the session keeps it. Also held back while a cut
 /// short save write is waiting to be finished, since finishing or undoing it replaces character.json.
 /// </summary>
 public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog = null) : IBoxMoves
 {
     ItemCatalog? Catalog => catalog ?? ItemCatalog.Default;
+
+    /// <summary>
+    /// The Collection game running now, if any. While one runs, moves wait (stage 1 of live sync, 2026-12-01: the game
+    /// holds its save and its own box, and what it does there shows here live; a launcher move would only land after it
+    /// closes). Set by the root; null = never.
+    /// </summary>
+    public Func<Game?>? RunningGame { get; set; }
+
+    /// <summary>
+    /// While a game runs: the master as the running game has it right now (its live items folded in, in memory only, see
+    /// <see cref="LiveMaster"/>), so the box shows what was put in or taken out in game at once. Null = the file as is.
+    /// </summary>
+    public Func<LauncherCharacter, LauncherCharacter>? LiveView { get; set; }
 
     public BoxState Load()
     {
@@ -36,8 +50,12 @@ public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog 
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
         { return new([], null, $"The character file cannot be read ({ex.Message}). Restore it on the Saves page.", null); }
         if (master == null) return new([], null, "No shared character yet. Create your character on Home; then the box is theirs, in every world.", null);
+        if (LiveView != null) master = LiveView(master);
         return new(Entries(master), master, null, Blocked());
     }
+
+    /// <summary>The note a launcher change gets while <paramref name="game"/> runs.</summary>
+    public static string WaitsFor(Game game) => $"Changes wait for {GameInfo.Of(game).Name} to close.";
 
     /// <summary>The box's entries, oldest first.</summary>
     public IReadOnlyList<BoxEntry> Entries(LauncherCharacter master)
@@ -61,6 +79,7 @@ public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog 
 
     string? Blocked()
     {
+        if (RunningGame?.Invoke() is Game running) return WaitsFor(running);
         foreach (var g in ItemCatalog.AllGames)
             if (File.Exists(PendingSaveWrite.PathFor(store.Directory, g)))
                 return $"An earlier {GameInfo.Of(g).Name} save write was cut short. Travel there once so the launcher can finish it, then use the box.";

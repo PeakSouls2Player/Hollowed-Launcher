@@ -31,7 +31,8 @@ public partial class LauncherRoot
     Button _photoMode = null!;
     // Over a game the launcher opens where the player left it last time (Character > Equipment the first time), never
     // on Home; Start on Settings goes back to the last page outside Settings.
-    string _inGamePage = "Character", _inGameMain = "Character";
+    // DSC_INGAME_PAGE=<page> (automated runs): the first opening over the game shows that page instead.
+    string _inGamePage = System.Environment.GetEnvironmentVariable("DSC_INGAME_PAGE") is { Length: > 0 } p0 && Array.Exists(Pages, p => p == p0) ? p0 : "Character", _inGameMain = "Character";
     // Pages whose work waits for the launcher (they write the saves a running game holds): covered while over a game.
     readonly List<Control> _inGameCovers = [];
     SettingsPage? _settingsPage;
@@ -154,6 +155,7 @@ public partial class LauncherRoot
                 if (e is OverlayEvent.LauncherOverlayRequested) PerfProbe.OverlayReceived();
                 Callable.From(() => OnOverlayEvent(e)).CallDeferred();
             };
+            _overlay.Dropped += why => GD.Print($"Inventory: live batch dropped ({why})");
             // The lit bonfires of all three games for the game's own travel list (LauncherRoot.CrossTravel.cs).
             WireDestinations();
             _overlay.Start();
@@ -207,6 +209,10 @@ public partial class LauncherRoot
             case OverlayEvent.Equipped equipped:
                 // What the player has on in the running game, on every change: Equipment shows it live.
                 _inventory.ShowLive(equipped.Game, equipped.Ids);
+                break;
+            case OverlayEvent.Inventory carried:
+                // What the player carries in the running game (held and the game's own box), on every change.
+                _inventory.ShowLiveInventory(carried.Game, carried.Items, carried.BoxKnown);
                 break;
             case OverlayEvent.LauncherOverlayRequested request:
                 GD.Print($"Overlay: the game asks for the launcher ({request.Width}x{request.Height}, embedded: {Embedded}, in game: {_inGame})");
