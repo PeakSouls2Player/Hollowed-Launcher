@@ -24,6 +24,9 @@ rem                               DS3's item_dlc2.msgbnd.dcx / the DS2 pack's de
 rem                               --check 1 = change nothing, exit 2 unless every rule line is in place (Ds2Collection\tag-text.cmd)
 rem   gearport.cmd merge-ds2-text --from FMG --into PACK_FMG --ids FILE [--check 1]   an add-only install's own item text
 rem                               entries (ids FILE) into the DS2 pack's current FMG, nothing else touched (Ds2Collection\ds1gear\apply.cmd)
+rem   gearport.cmd strip-ds2-names REG|--pack PACK [--to FILE] [--check 1]   DS2 regulation row names off, in vanilla's nameless
+rem                               form (every GearPort DS2 regulation writer already does this; Ds2Collection\build-pack.cmd runs it last);
+rem                               --check 1 = change nothing, exit 2 if a name remains
 rem Inputs default to ..\BonfireCollection\data, ..\BonfireCollection\tools\smithbox and Echoes' regulation-loaded.bnd.
 setlocal
 set ROOT=%~dp0

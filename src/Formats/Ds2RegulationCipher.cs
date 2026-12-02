@@ -30,9 +30,12 @@ public static class Ds2RegulationCipher
 
     public static byte[] Decrypt(byte[] file) => Crypt(file.AsSpan(0, IvSize), file.AsSpan(HeaderSize)).ToArray();
 
-    /// <summary>Writes the regulation BND4 with DS2's layout (file data aligned to 4 bytes, not 16).</summary>
+    /// <summary>Writes the regulation BND4 with DS2's layout (file data aligned to 4 bytes, not 16). Every param's row names are
+    /// stripped first (<see cref="Ds2RowNames"/>: vanilla DS2 has none; 2026-12-02 they were 323,654 B of the 10 MiB heap), so
+    /// every GearPort DS2 regulation writer leaves a nameless regulation. The BND's param files are replaced in place.</summary>
     public static byte[] WriteBnd(SoulsFormats.BND4 bnd, SoulsFormats.DCX.CompressionInfo? compression = null)
     {
+        Ds2RowNames.StripBnd(bnd);
         int previous = SoulsFormats.BinderFileHeader.DataAlignment;
         SoulsFormats.BinderFileHeader.DataAlignment = 4;
         try { return compression == null ? bnd.Write() : bnd.Write(compression); }

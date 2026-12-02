@@ -126,7 +126,7 @@ public static class MergeDs2
                 if (dst[row.ID] is { } existing)
                 {
                     if (existing.Cells.Zip(row.Cells).All(c => Equals(c.First.Value, c.Second.Value))) continue;
-                    log.Add($"conflict {name} {row.ID}: the pack has another row there ({existing.Name}); GearPort's replaces it");
+                    log.Add($"conflict {name} {row.ID}: the pack has another row there ({(string.IsNullOrEmpty(existing.Name) ? "unnamed: the pack's rows carry no names" : existing.Name)}); GearPort's replaces it");
                     conflicts++;
                     dst.Rows.Remove(existing);
                 }

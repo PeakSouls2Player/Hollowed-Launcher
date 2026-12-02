@@ -166,6 +166,7 @@ public static class Program
             "ds3-casts-table" => CastsTable.Run(args),   // dscboot-casts.tsv + a school column (Magic ezStateBehaviorType), read-only
             "port-dsr-spells" => DsrSpells.Run(),
             "port-dsr-ds2-weapons" => DsrFromDs2.Weapons(),
+            "strip-ds2-names" => Lordran.Tools.Formats.Ds2RowNames.Run(args),   // REG|--pack PACK [--to FILE] [--check 1]: DS2 regulation row names off (as vanilla); --check 1 exits 2 if any remain
             "cast-hybrids" => HybridCasting.Run(args),   // melee weapons that cast in their source game cast in DSR / DS2 (--game dsr [--dsr DIR] | --game ds2 --pack PACK --stage DIR; --apply 1)
             "port-dsr-ds2-armor" => DsrFromDs2.Armor(),
             "port-dsr-ds2-spells" => DsrFromDs2.Spells(),
