@@ -120,7 +120,7 @@ std::string RunDsr(const Request& r) {
 // DS3: the storage box menu's own move (found with [trace] box, 2026-12-01: the storage menu's store and take both run
 // through it): Move(src position, src inventory, dst inventory, qty, merge) -> bool, src / dst the held inventory
 // (PGD+0x3D0) and the storage ([PGD+0x7B0]); `merge` is 0 for a store and the game's own "stacks" check of the item for
-// a take (exe+0x63fa70 on the current build), as the menu passes them. Positions are in the normal list (0x780 records).
+// a take (exe+0x63fa70 on the current build), as the menu passes them. The position is 0x80 + the record's place in the normal list (0x780 records).
 constexpr const char* kDs3GameDataPattern = "48 8b 05 ? ? ? ? 48 85 c0 ? ? 48 8b 40 ? c3";
 constexpr const char* kDs3MovePattern =
     "4c 8b dc 57 41 54 41 55 41 56 41 57 48 83 ec 70 49 c7 43 a8 fe ff ff ff 49 89 5b 10 49 89 6b 18 49 89 73 20 45 8b f1 "
@@ -160,8 +160,19 @@ std::string RunDs3(const Request& r) {
     uint8_t merge = 0;
     if (!r.put) merge = reinterpret_cast<int (*)(const uint32_t*)>(g_ds3Stacks)(&typed) != 0 ? 1 : 0;
     using MoveFn = bool (*)(int32_t, uintptr_t, uintptr_t, int32_t, uint8_t);
-    bool ok = reinterpret_cast<MoveFn>(g_ds3Move)(pos, src, dst, static_cast<int32_t>(r.qty), merge);
-    return ok ? "" : "the game refused the move";
+    // The game numbers the normal list from 0x80 (the key items take 0..0x7f; the record's own index field and the
+    // inventory's last index at +0x88 count the same way): a first try with the bare position was refused.
+    reinterpret_cast<MoveFn>(g_ds3Move)(0x80 + pos, src, dst, static_cast<int32_t>(r.qty), merge);
+    // Its result is not the answer (it returned false on moves the storage menu then showed made, real boot 2026-12-01):
+    // the source record is. Moved = that record no longer holds the item, or holds `qty` fewer.
+    uint8_t after[0x10];
+    if (!SafeRead(reinterpret_cast<void*>(recs + static_cast<size_t>(pos) * 0x10), after, sizeof after)) return "inventory unreadable";
+    uint32_t t2, q2, q1;
+    std::memcpy(&t2, after + 4, 4);
+    std::memcpy(&q2, after + 8, 4);
+    std::memcpy(&q1, records.data() + static_cast<size_t>(pos) * 0x10 + 8, 4);
+    bool moved = t2 != typed || q2 + r.qty == q1;
+    return moved ? "" : "the game refused the move";
 }
 
 // NOT OFFERED (real boot 2026-12-01: DS2's Item box menu did not follow the flag). Kept as the starting point.
