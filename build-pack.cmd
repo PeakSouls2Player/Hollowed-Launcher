@@ -33,4 +33,13 @@ if errorlevel 1 (
   echo FAILED: tag-text> %B%\build-done.txt
   exit /b 1
 )
+rem 2026-12-02: row names off the regulation (vanilla has none; 323 KB of the 10 MiB heap). GearPort's DS2 writers already strip
+rem them; this also covers ds1gear\apply.cmd's regulation and any other writer, then checks.
+call C:\Modding\GearPort\gearport.cmd strip-ds2-names --pack %B%\pack >> %B%\build.log 2>&1
+call C:\Modding\GearPort\gearport.cmd strip-ds2-names --pack %B%\pack --check 1 >> %B%\build.log 2>&1
+if errorlevel 1 (
+  echo *** build-pack: row names remain in pack\title\enc_regulation.bnd.dcx, see %B%\build.log
+  echo FAILED: strip-ds2-names> %B%\build-done.txt
+  exit /b 1
+)
 echo done> %B%\build-done.txt
