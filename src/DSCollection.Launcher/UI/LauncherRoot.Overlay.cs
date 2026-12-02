@@ -31,7 +31,8 @@ public partial class LauncherRoot
     Button _photoMode = null!;
     // Over a game the launcher opens where the player left it last time (Character > Equipment the first time), never
     // on Home; Start on Settings goes back to the last page outside Settings.
-    string _inGamePage = "Character", _inGameMain = "Character";
+    // DSC_INGAME_PAGE=<page> (automated runs): the first opening over the game shows that page instead.
+    string _inGamePage = System.Environment.GetEnvironmentVariable("DSC_INGAME_PAGE") is { Length: > 0 } p0 && Array.Exists(Pages, p => p == p0) ? p0 : "Character", _inGameMain = "Character";
     // Pages whose work waits for the launcher (they write the saves a running game holds): covered while over a game.
     readonly List<Control> _inGameCovers = [];
     SettingsPage? _settingsPage;
