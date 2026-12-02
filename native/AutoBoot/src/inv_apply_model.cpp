@@ -173,8 +173,7 @@ std::string Ds2Find(const std::vector<uint8_t>& bag, bool put, uint32_t id, uint
     if (e[0x1e] == 8) {
         uint16_t have;
         std::memcpy(&have, e + 0x20, 2);
-        if (qty != have) return "Dark Souls II moves a stack only whole";
-        if (other >= 0) return put ? "the box already has a stack of it" : "the bag already has a stack of it";
+        if (qty > have) return "not that many";
     } else if (qty != 1) {
         return "one at a time";
     }

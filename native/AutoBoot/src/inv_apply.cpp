@@ -175,13 +175,16 @@ std::string RunDs3(const Request& r) {
     return moved ? "" : "the game refused the move";
 }
 
-// NOT OFFERED (real boot 2026-12-01: DS2's Item box menu did not follow the flag). Kept as the starting point.
-// DS2: the bag [[[[GameManagerImp]+0xa8]+0x10]+0x10]+0x10 (inv_live.cpp reads the same), entries of 0x28 at
+// DS2: its Item box menu's own move (found with [trace] box, 2026-12-01; a flag write alone was not seen by the menu):
+// Move(bag, slot, qty) toggles the entry between bag and box, splitting or merging stacks. The bag [[[[GameManagerImp]+0xa8]+0x10]+0x10]+0x10 (inv_live.cpp reads the same), entries of 0x28 at
 // bag + (slot + 1) * 0x28. The Item box is the entry's own flag (+0x1f & 0x04): a move flips it, one byte, on the game
 // thread. Whole entries only (Ds2Find).
 constexpr const char* kDs2GameManagerPattern = "48 8b 35 ? ? ? ? 48 8b e9 48 85 f6";
+constexpr const char* kDs2MovePattern =
+    "48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 30 48 8b 01 41 8b f8 0f b7 f2 48 8b d9 ff 50 08 48 8b d0 48 85 c0 0f 84 ?? ?? ?? ?? f6 40 1f 04";
 constexpr int kDs2Slots = 0xF00;
 uintptr_t g_ds2Static = 0;
+uintptr_t g_ds2Move = 0;
 
 std::string RunDs2(const Request& r) {
     if (!g_ds2Static) {
@@ -198,21 +201,36 @@ std::string RunDs2(const Request& r) {
     int slot = -1;
     std::string why = Ds2Find(entries, r.put, r.id, r.qty, slot);
     if (!why.empty()) return why;
-    uintptr_t flags = bag + kDs2Entry + static_cast<size_t>(slot) * kDs2Entry + 0x1f;
-    uint8_t now = entries[static_cast<size_t>(slot) * kDs2Entry + 0x1f], want = r.put ? (now | 0x04) : (now & ~0x04);
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!VirtualQuery(reinterpret_cast<void*>(flags), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) ||
-        !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)) || ShuttingDown())
-        return "bag not writable";
-    *reinterpret_cast<volatile uint8_t*>(flags) = want;
-    return "";
+    uintptr_t entry = bag + kDs2Entry + static_cast<size_t>(slot) * kDs2Entry;
+    uint16_t gameSlot = 0;
+    std::memcpy(&gameSlot, entries.data() + static_cast<size_t>(slot) * kDs2Entry + 0x1c, 2);
+    if (!g_ds2Move) {
+        auto m = FindAll(MainModule(), ParsePattern(kDs2MovePattern), 2);
+        if (m.size() != 1) return "the game's Item box call was not found";
+        g_ds2Move = reinterpret_cast<uintptr_t>(m[0]);
+        HMODULE exe = GetModuleHandleW(nullptr);
+        Log("inv apply: ds2 item box move at exe+0x%llx", static_cast<unsigned long long>(g_ds2Move - reinterpret_cast<uintptr_t>(exe)));
+    }
+    if (ShuttingDown()) return "the game is closing";
+    uint8_t before[kDs2Entry];
+    std::memcpy(before, entries.data() + static_cast<size_t>(slot) * kDs2Entry, kDs2Entry);
+    reinterpret_cast<void (*)(uintptr_t, uint32_t, int32_t)>(g_ds2Move)(bag, gameSlot, static_cast<int32_t>(r.qty));
+    // Moved = the entry left its side (cleared, or its box flag turned) or holds `qty` fewer.
+    uint8_t after[kDs2Entry];
+    if (!SafeRead(reinterpret_cast<void*>(entry), after, sizeof after)) return "bag unreadable";
+    uint32_t id2;
+    uint16_t q1, q2;
+    std::memcpy(&id2, after + 0x14, 4);
+    std::memcpy(&q1, before + 0x20, 2);
+    std::memcpy(&q2, after + 0x20, 2);
+    bool moved = id2 != r.id || ((after[0x1f] ^ before[0x1f]) & 0x04) || (before[0x1e] == 8 && q2 + r.qty == q1);
+    return moved ? "" : "the game refused the move";
 }
 
 }  // namespace
 
-// DSR and DS3: DS2's Item box menu ignored a flipped +0x1f flag in a real boot (2026-12-01: the coin stayed in the bag, the
-// hammer in the box), so its box state lives elsewhere too; RunDs2 stays for that work, not offered.
-bool Offered(GameId game) { return (game == GameId::Dsr || game == GameId::Ds3) && Enabled(); }
+// All three games: each through its own box menu's code (DSR deposit / withdraw, DS3 storage move, DS2 Item box move).
+bool Offered(GameId game) { return game != GameId::Unknown && Enabled(); }
 
 bool Accept(GameId game, const std::vector<std::string>& msg) {
     if (msg.empty() || (msg[0] != "box_put" && msg[0] != "box_take")) return false;
@@ -242,7 +260,7 @@ void RunPending(GameId game) {
         r = g_queue.front();
         g_queue.pop_front();
     }
-    std::string why = game == GameId::Dsr ? RunDsr(r) : game == GameId::Ds3 ? RunDs3(r) : "not in this game yet";
+    std::string why = game == GameId::Dsr ? RunDsr(r) : game == GameId::Ds3 ? RunDs3(r) : game == GameId::Ds2 ? RunDs2(r) : "not in this game yet";
     Log("inv apply: %s %s type %x id %u x%u (seq %s): %s", GameName(game), r.put ? "put" : "take", r.type >> 28, r.id, r.qty,
         r.seq.c_str(), why.empty() ? "done" : why.c_str());
     Answer(r.seq, why);

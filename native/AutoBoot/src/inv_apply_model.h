@@ -50,8 +50,8 @@ namespace inv_apply {
 
 // DS2: the box is a flag of the bag's own entries (docs/research/live-inventory.md): entries of 0x28, id +0x14, kind
 // +0x1e (8 goods), flags +0x1f (0x04 in the Item box, 0x02 equipped / in a slot), goods quantity +0x20 (low u16).
-// `bag` holds the entries from slot 0 (the list's own header excluded). A move flips the flag of one whole entry; a
-// stack moves only whole, and only into a side that has no stack of it yet (DS2 would merge; that is not proven here).
+// `bag` holds the entries from slot 0 (the list's own header excluded). Finds the entry a move starts from (the game's own
+// move, inv_apply.cpp, then splits or merges stacks itself, as its Item box menu does).
 constexpr size_t kDs2Entry = 0x28;
 // Returns "" and the entry's index in `slot` when the move can be made; else why not. Nothing is changed.
 std::string Ds2Find(const std::vector<uint8_t>& bag, bool put, uint32_t id, uint32_t qty, int& slot);
