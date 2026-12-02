@@ -1239,6 +1239,9 @@ public partial class InventoryScreen : Control
     /// <summary>The game whose live equipment the page shows, or null.</summary>
     public Game? LiveGame => _live;
 
+    /// <summary>The equip ids the running game last sent (its save's slot order), or null.</summary>
+    public IReadOnlyList<uint>? LiveEquipIds => _live != null ? _liveIds : null;
+
     /// <summary>
     /// What the player has equipped in the running game right now (the overlay's "equip" message, sent on every change).
     /// The page shows that game's own character, from its save, wearing exactly this, read-only (the game holds the save);

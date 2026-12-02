@@ -217,6 +217,12 @@ public static class OverlayProtocol
 
     public static string Quitout() => Line("quitout");
 
+    /// <summary>A launcher equipment change for the running game: equip_set (put the item on in equip slot `slot`) or
+    /// equip_clear (take off what the slot holds), then game, seq, slot, the record type nibble (hex) and the raw id
+    /// (dscboot inv_apply.h). Answered with "inv_apply" like a box move.</summary>
+    public static string EquipChange(bool put, Game game, int seq, int slot, int type, int id) =>
+        Line(put ? "equip_set" : "equip_clear", GameId(game), seq, slot, type.ToString("x", CultureInfo.InvariantCulture), id);
+
     /// <summary>
     /// A launcher box move for the running game to apply (dscboot inv_apply.h): box_put (bag to the game's own box) or
     /// box_take, then game, seq, the record type nibble (hex), the raw id and the quantity, as inv_live's records.

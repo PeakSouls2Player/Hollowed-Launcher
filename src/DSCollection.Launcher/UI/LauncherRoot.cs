@@ -324,6 +324,8 @@ public partial class LauncherRoot : Control
         carried.Loadout = _inventory;
         // While a game runs the box waits (the game holds its own box) and shows the master as the game has it now.
         carried.Box = new SharedBoxService(_characters) { RunningGame = RunningGame, LiveView = LiveMasterView, MovesInGame = MovesInGame, MoveInGame = MoveInGame };
+        carried.EquipsInGame = EquipsInGame;
+        carried.EquipInGame = EquipInGame;
         carried.SideBySide = _ui.InventorySideBySide;
         carried.SideBySideChanged += on => { _ui.InventorySideBySide = on; _ui.Save(); };
         // Starred items: kept with the shared character, the same list on the Inventory page and Equipment's picker.
@@ -1198,6 +1200,45 @@ public partial class LauncherRoot : Control
         var r = o.MoveBoxAsync(toBox, rec.Type, rec.Id, count).GetAwaiter().GetResult();
         GD.Print($"Inventory: {(toBox ? "put" : "take")} {game} {rec.Type:x}:{rec.Id} x{count} in game: {(r.Ok ? "done" : "refused")} {r.Message}");
         return r;
+    }
+
+    /// <summary>Whether equipment changes apply inside the running <paramref name="game"/> (its DLL said "equip").</summary>
+    bool EquipsInGame(Game game) => _overlay is { } o && o.ConnectedGame == game && o.CanEquip;
+
+    /// <summary>
+    /// Puts an item on, or takes it off, inside the running game (stage 2b; DS3 so far): the slot is the item's own kind's
+    /// (a weapon or catalyst the right hand, a shield the left, armour its piece, a ring the first free ring slot); taking off
+    /// finds the slot that holds it in the equip stream. Confirmed by the game's answer and its next equip message. Off the
+    /// main thread (the box page's Task.Run).
+    /// </summary>
+    (bool Ok, string Message) EquipInGame(Game game, DSCollection.Launcher.Model.Inventory.OwnedItem item, bool on)
+    {
+        if (_overlay is not { } o) return (false, "Not changed: the game is not linked.");
+        if (game != Game.Ds3 || DSCollection.Core.Saves.LiveInventory.Ds3RecordOf(item.Item) is not { } rec) return (false, $"Not changed: {SharedBoxService.WaitsFor(game)}");
+        var ids = _inventory.LiveEquipIds;
+        if (ids == null || ids.Count < 22) return (false, "Not changed: the game has not sent its equipment yet.");
+        int? slot;
+        if (on)
+        {
+            slot = item.Category switch
+            {
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Weapons or DSCollection.Launcher.Model.Inventory.OwnedCategory.Catalysts => 1,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Shields => 0,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Head => 12,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Chest => 13,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Hands => 14,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Legs => 15,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Rings => Enumerable.Range(17, 4).Cast<int?>().FirstOrDefault(k => ids[k!.Value] is 0 or 0xFFFFFFFF) ?? 17,
+                _ => null,
+            };
+        }
+        else slot = Enumerable.Range(0, 21).Cast<int?>().FirstOrDefault(k => (ids[k!.Value] & 0x0FFFFFFF) == (uint)rec.Id);
+        if (slot is not int s) return (false, on ? "Not changed: no slot for it." : "Not changed: it is not on.");
+        var r = o.EquipAsync(on, s, rec.Type, rec.Id).GetAwaiter().GetResult();
+        string name = item.Name;
+        GD.Print($"Equipment: {(on ? "equip" : "unequip")} {game} slot {s} {rec.Type:x}:{rec.Id} in game: {(r.Ok ? "done" : "refused")} {r.Message}");
+        if (!r.Ok) return (false, $"Not changed: {r.Message}.");
+        return (true, on ? $"{name} is on in {GameInfo.Of(game).Name}, now." : $"{name} came off in {GameInfo.Of(game).Name}, now.");
     }
 
     /// <summary>The Collection game that is running now, if any.</summary>

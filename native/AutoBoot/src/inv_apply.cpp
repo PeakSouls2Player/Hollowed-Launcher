@@ -34,10 +34,13 @@ constexpr const char* kWithdrawPattern =
     "4c 8b dc 53 55 56 41 55 48 83 ec 48 49 63 d8 41 8b f1 4c 8b ea 48 8b e9 45 85 c0 0f 88 ?? ?? ?? ?? 8b 81 10 00 01 00";
 uintptr_t g_deposit = 0, g_withdraw = 0;
 
+enum class Kind { Put, Take, Equip, Unequip };
 struct Request {
     bool put = true;
+    Kind kind = Kind::Put;
     std::string seq;
     uint32_t type = 0, id = 0, qty = 0;
+    int slot = -1;
 };
 
 std::mutex g_mutex;
@@ -175,6 +178,70 @@ std::string RunDs3(const Request& r) {
     return moved ? "" : "the game refused the move";
 }
 
+// DS3 equipment (found with [trace] box_equip, 2026-12-01: equipping in the game's own Equipment menu writes the equip id
+// array from these): EquipGameData = PGD+0x228; Equip(egd, slot, item ref, inventory position, 1, true, false) exe+0x584ff0
+// with the ref built as the menu builds it (exe+0xa32290 then exe+0xa323e0); Unequip(egd, slot, true) exe+0x5828f0;
+// then the menu's own refresh(egd) exe+0x5859a0. Slots are the equip id array's (equip_live.h): 0-5 hands, 12-15 armour,
+// 17-20 rings. A move is judged by that array afterwards.
+constexpr const char* kDs3EquipPattern =
+    "40 55 56 57 48 81 ec 80 00 00 00 48 c7 44 24 48 fe ff ff ff 48 89 9c 24 b0 00 00 00 48 8b 05 ?? ?? ?? ?? 48 33 c4 "
+    "48 89 44 24 70 41 8b f1 49 8b d8 48 63 ea 48 8b f9 48 81 c1 88 00 00 00";
+constexpr const char* kDs3UnequipPattern =
+    "48 8b c4 55 57 41 56 48 8d 68 a1 48 81 ec a0 00 00 00 48 c7 45 17 fe ff ff ff 48 89 58 18 48 89 70 20 48 8b 05 ?? ?? "
+    "?? ?? 48 33 c4 48 89 45 3f 45 0f b6 f0 48 63 f2 48 8b f9 83 fe 05";
+constexpr const char* kDs3RefreshPattern = "48 89 5c 24 08 48 89 74 24 10 57 48 83 ec 20 48 8d 99 50 02 00 00 48 8b cb e8";
+constexpr const char* kDs3RefPattern =
+    "48 89 5c 24 08 57 48 83 ec 20 48 8b d9 48 c7 01 00 00 00 00 c7 41 08 ff ff ff ff 48 8b ca 41 8b f8 e8";
+constexpr const char* kDs3RefGetPattern = "48 89 5c 24 10 57 48 83 ec 30 48 8b 09 33 c0 48 8b fa 89 44 24 20 48 85 c9 74";
+uintptr_t g_ds3Equip = 0, g_ds3Unequip = 0, g_ds3Refresh = 0, g_ds3Ref = 0, g_ds3RefGet = 0;
+
+std::string RunDs3Equip(const Request& r) {
+    if (!g_ds3Equip) {
+        auto one = [](const char* p) -> uintptr_t {
+            auto m = FindAll(MainModule(), ParsePattern(p), 2);
+            return m.size() == 1 ? reinterpret_cast<uintptr_t>(m[0]) : 0;
+        };
+        uintptr_t e = one(kDs3EquipPattern), u = one(kDs3UnequipPattern), f = one(kDs3RefreshPattern), a = one(kDs3RefPattern),
+                  g = one(kDs3RefGetPattern);
+        if (!e || !u || !f || !a || !g) return "the game's equip calls were not found";
+        g_ds3Equip = e; g_ds3Unequip = u; g_ds3Refresh = f; g_ds3Ref = a; g_ds3RefGet = g;
+        HMODULE exe = GetModuleHandleW(nullptr);
+        Log("inv apply: ds3 equip calls at exe+0x%llx / unequip exe+0x%llx", static_cast<unsigned long long>(e - reinterpret_cast<uintptr_t>(exe)),
+            static_cast<unsigned long long>(u - reinterpret_cast<uintptr_t>(exe)));
+    }
+    if (!g_ds3Static) {
+        auto s = FindAll(MainModule(), ParsePattern(kDs3GameDataPattern), 2);
+        if (s.empty()) return "GameDataMan not found";
+        g_ds3Static = reinterpret_cast<uintptr_t>(ResolveRelative(s[0], 3, 7));
+    }
+    uintptr_t man = 0, pgd = 0, recs = 0;
+    if (!ReadPtr(g_ds3Static, man) || !man || !ReadPtr(man + 0x10, pgd) || !pgd || !ReadPtr(pgd + 0x3D0 + 0x18, recs) || !recs)
+        return "no player data";
+    if (r.slot < 0 || r.slot > 20 || (r.slot >= 6 && r.slot <= 11) || r.slot == 16) return "not a slot the launcher sets";
+    uintptr_t egd = pgd + 0x228, ids = pgd + 0x32C;
+    if (ShuttingDown()) return "the game is closing";
+    if (r.kind == Kind::Unequip) {
+        reinterpret_cast<void (*)(uintptr_t, int32_t, uint8_t)>(g_ds3Unequip)(egd, r.slot, 1);
+    } else {
+        std::vector<uint8_t> records(0x780 * 0x10);
+        if (!SafeRead(reinterpret_cast<void*>(recs), records.data(), records.size())) return "inventory unreadable";
+        uint32_t typed = r.type | r.id;
+        int pos = -1;
+        std::string why = Ds3Find(records, typed, 1, nullptr, 0, pos);
+        if (!why.empty()) return why;
+        struct Ref { uintptr_t p; int32_t pos; int32_t pad; } ref{};
+        alignas(16) uint8_t out[128] = {};
+        reinterpret_cast<void* (*)(Ref*, uintptr_t, int32_t)>(g_ds3Ref)(&ref, egd, 0x80 + pos);
+        void* item = reinterpret_cast<void* (*)(Ref*, void*)>(g_ds3RefGet)(&ref, out);
+        reinterpret_cast<uint8_t (*)(uintptr_t, int32_t, void*, int32_t, int32_t, uint8_t, uint8_t)>(g_ds3Equip)(egd, r.slot, item, 0x80 + pos, 1, 1, 0);
+    }
+    reinterpret_cast<void (*)(uintptr_t)>(g_ds3Refresh)(egd);
+    uint32_t now = 0;
+    if (!SafeRead(reinterpret_cast<void*>(ids + static_cast<uintptr_t>(r.slot) * 4), &now, 4)) return "equipment unreadable";
+    if (r.kind == Kind::Unequip) return (now & 0x0FFFFFFFu) != (r.id & 0x0FFFFFFFu) || r.id == 0 ? "" : "the game kept it on";
+    return (now & 0x0FFFFFFFu) == (r.id & 0x0FFFFFFFu) ? "" : "the game did not put it on";
+}
+
 // DS2: its Item box menu's own move (found with [trace] box, 2026-12-01; a flag write alone was not seen by the menu):
 // Move(bag, slot, qty) toggles the entry between bag and box, splitting or merging stacks. The bag [[[[GameManagerImp]+0xa8]+0x10]+0x10]+0x10 (inv_live.cpp reads the same), entries of 0x28 at
 // bag + (slot + 1) * 0x28. The Item box is the entry's own flag (+0x1f & 0x04): a move flips it, one byte, on the game
@@ -232,11 +299,31 @@ std::string RunDs2(const Request& r) {
 // All three games: each through its own box menu's code (DSR deposit / withdraw, DS3 storage move, DS2 Item box move).
 bool Offered(GameId game) { return game != GameId::Unknown && Enabled(); }
 
+bool EquipOffered(GameId game) { return game == GameId::Ds3 && Enabled(); }
+
 bool Accept(GameId game, const std::vector<std::string>& msg) {
+    if (!msg.empty() && (msg[0] == "equip_set" || msg[0] == "equip_clear")) {
+        if (msg.size() < 6) { pipe::Send({"inv_apply", msg.size() > 2 ? msg[2] : "0", "fail", "malformed equip"}); return true; }
+        Request r;
+        r.kind = msg[0] == "equip_set" ? Kind::Equip : Kind::Unequip;
+        r.seq = msg[2];
+        r.slot = std::atoi(msg[3].c_str());
+        r.type = static_cast<uint32_t>(std::strtoul(msg[4].c_str(), nullptr, 16)) << 28;
+        r.id = static_cast<uint32_t>(std::strtoul(msg[5].c_str(), nullptr, 10));
+        if (std::string(GameName(game)) != msg[1]) { Answer(r.seq, "another game is running"); return true; }
+        if (!EquipOffered(game)) { Answer(r.seq, "not in this game yet"); return true; }
+        Log("inv apply: %s %s slot %d type %x id %u (seq %s) queued", GameName(game), r.kind == Kind::Equip ? "equip" : "unequip",
+            r.slot, r.type >> 28, r.id, r.seq.c_str());
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (g_queue.size() >= 16) { Answer(r.seq, "busy"); return true; }
+        g_queue.push_back(r);
+        return true;
+    }
     if (msg.empty() || (msg[0] != "box_put" && msg[0] != "box_take")) return false;
     if (msg.size() < 6) { pipe::Send({"inv_apply", msg.size() > 2 ? msg[2] : "0", "fail", "malformed move"}); return true; }
     Request r;
     r.put = msg[0] == "box_put";
+    r.kind = r.put ? Kind::Put : Kind::Take;
     r.seq = msg[2];
     r.type = static_cast<uint32_t>(std::strtoul(msg[3].c_str(), nullptr, 16)) << 28;
     r.id = static_cast<uint32_t>(std::strtoul(msg[4].c_str(), nullptr, 10));
@@ -260,7 +347,15 @@ void RunPending(GameId game) {
         r = g_queue.front();
         g_queue.pop_front();
     }
-    std::string why = game == GameId::Dsr ? RunDsr(r) : game == GameId::Ds3 ? RunDs3(r) : game == GameId::Ds2 ? RunDs2(r) : "not in this game yet";
+    std::string why;
+    if (r.kind == Kind::Equip || r.kind == Kind::Unequip) {
+        why = game == GameId::Ds3 ? RunDs3Equip(r) : "not in this game yet";
+        Log("inv apply: %s %s slot %d id %u (seq %s): %s", GameName(game), r.kind == Kind::Equip ? "equip" : "unequip", r.slot, r.id,
+            r.seq.c_str(), why.empty() ? "done" : why.c_str());
+        Answer(r.seq, why);
+        return;
+    }
+    why = game == GameId::Dsr ? RunDsr(r) : game == GameId::Ds3 ? RunDs3(r) : game == GameId::Ds2 ? RunDs2(r) : "not in this game yet";
     Log("inv apply: %s %s type %x id %u x%u (seq %s): %s", GameName(game), r.put ? "put" : "take", r.type >> 28, r.id, r.qty,
         r.seq.c_str(), why.empty() ? "done" : why.c_str());
     Answer(r.seq, why);

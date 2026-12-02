@@ -188,6 +188,7 @@ static void SendHello() {
     // "box": launcher box moves apply in this game (inv_apply.h).
     std::string offered = calls::OfferedCalls();
     if (inv_apply::Offered(g_game)) offered += offered.empty() ? "box" : ",box";
+    if (inv_apply::EquipOffered(g_game)) offered += offered.empty() ? "equip" : ",equip";
     pipe::Send({"hello", GameName(g_game), std::to_string(GetCurrentProcessId()), offered});
     pipe::Send({"rest", g_resting ? "1" : "0"});
     equip_live::Resend();  // a new launcher: tell it what is equipped

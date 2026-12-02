@@ -25,5 +25,9 @@ void RunPending(GameId game);
 // What this game build can do, for hello's calls list ("box" when moves apply in game).
 bool Offered(GameId game);
 
+// Whether launcher equipment changes apply in this game ("equip" in hello): equip_set / equip_clear <game> <seq> <slot>
+// <type hex> <id>, answered like box moves. DS3 so far.
+bool EquipOffered(GameId game);
+
 }  // namespace inv_apply
 }  // namespace autoboot

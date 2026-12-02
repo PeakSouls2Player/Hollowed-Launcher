@@ -114,6 +114,34 @@ void ApplyAll(bool on) {
 
 // The watched places, per game (docs/research/live-inventory.md).
 bool Targets(GameId game) {
+    if (IniInt(L"box_equip", 0) != 0) {
+        // Equipment instead: the head and chest slots of the game's equip ids (equip_live.h), and two more.
+        auto first2 = [](const char* pattern) -> uintptr_t {
+            auto m = FindAll(MainModule(), ParsePattern(pattern), 2);
+            return m.empty() ? 0 : reinterpret_cast<uintptr_t>(ResolveRelative(m[0], 3, 7));
+        };
+        uintptr_t base = 0;
+        const char* names[4] = {"equip head", "equip chest", "equip hands", "equip right hand 1"};
+        uintptr_t at[4] = {0, 0, 0, 0};
+        if (game == GameId::Dsr) {
+            uintptr_t st = first2("48 8B 05 ?? ?? ?? ?? 48 8B 48 10 48 81 C1 80 02 00 00"), man = 0;
+            if (!st || !ReadPtr(st, man) || !man || !ReadPtr(man + 0x10, base) || !base) return false;
+            base += 0x324;
+            at[0] = base + 8 * 4; at[1] = base + 9 * 4; at[2] = base + 10 * 4; at[3] = base + 1 * 4;
+        } else if (game == GameId::Ds3) {
+            uintptr_t st = first2("48 8b 05 ? ? ? ? 48 85 c0 ? ? 48 8b 40 ? c3"), man = 0;
+            if (!st || !ReadPtr(st, man) || !man || !ReadPtr(man + 0x10, base) || !base) return false;
+            base += 0x32C;
+            at[0] = base + 12 * 4; at[1] = base + 13 * 4; at[2] = base + 14 * 4; at[3] = base + 1 * 4;
+        } else {
+            uintptr_t st = first2("48 8b 35 ? ? ? ? 48 8b e9 48 85 f6"), gm = 0;
+            if (!st || !ReadPtr(st, gm) || !gm || !ReadPtr(gm + 0xD0, base) || !base) return false;
+            base += 0x86C;
+            at[0] = base + 6 * 0x14; at[1] = base + 7 * 0x14; at[2] = base + 8 * 0x14; at[3] = base + 1 * 0x14;
+        }
+        for (int s = 0; s < 4; ++s) { g_watch[s] = at[s]; g_name[s] = names[s]; g_len[s] = 4; }
+        return true;
+    }
     auto first = [](const char* pattern) -> uintptr_t {
         auto m = FindAll(MainModule(), ParsePattern(pattern), 2);
         return m.empty() ? 0 : reinterpret_cast<uintptr_t>(ResolveRelative(m[0], 3, 7));
@@ -196,7 +224,7 @@ DWORD WINAPI Run(LPVOID param) {
 }  // namespace
 
 void Start(GameId game) {
-    if (game != GameId::Ds3 && game != GameId::Ds2) return;
+    if (game == GameId::Unknown) return;
     if (GetPrivateProfileIntW(L"trace", L"box", 0, SiblingPath(L"dscboot.ini").c_str()) == 0) return;
     Log("boxtrace: on for %s", GameName(game));
     HANDLE t = CreateThread(nullptr, 0, Run, reinterpret_cast<LPVOID>(static_cast<uintptr_t>(game)), 0, nullptr);

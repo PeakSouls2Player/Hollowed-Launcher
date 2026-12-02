@@ -58,6 +58,34 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
     /// <summary>Whether the connected game's hello listed "box": launcher box moves apply inside it (dscboot inv_apply.h).</summary>
     public bool CanMoveBox => _calls?.Contains("box") == true;
 
+    /// <summary>Whether the connected game's hello listed "equip": launcher equipment changes apply inside it (dscboot inv_apply.h).</summary>
+    public bool CanEquip => _calls?.Contains("equip") == true;
+
+    private TaskCompletionSource<IReadOnlyList<uint>> _nextEquip = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// Puts the item (type nibble, raw id) on in equip slot <paramref name="slot"/> of the running game, or takes off what
+    /// slot <paramref name="slot"/> holds (<paramref name="put"/> false; <paramref name="id"/> is what it holds now). Waits for
+    /// the game's answer, then for the equip stream to show it (the DLL sends "equip" on every change).
+    /// </summary>
+    public async Task<(bool Ok, string Message)> EquipAsync(bool put, int slot, int type, int id, TimeSpan? timeout = null)
+    {
+        if (_game is not Game game || !CanEquip) return (false, "the running game does not take equipment changes");
+        int seq = Interlocked.Increment(ref _moveSeq);
+        var answer = new TaskCompletionSource<OverlayEvent.InventoryApplied>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingMoves[seq] = answer;
+        var next = _nextEquip.Task;
+        try { await SendAsync(OverlayProtocol.EquipChange(put, game, seq, slot, type, id)).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { _pendingMoves.TryRemove(seq, out _); return (false, $"the game could not be reached ({ex.Message})"); }
+        if (await Task.WhenAny(answer.Task, Task.Delay(timeout ?? TimeSpan.FromSeconds(6))).ConfigureAwait(false) != answer.Task)
+        { _pendingMoves.TryRemove(seq, out _); return (false, "the game did not answer"); }
+        var a = await answer.Task.ConfigureAwait(false);
+        if (!a.Ok) return (false, a.Why);
+        if (await Task.WhenAny(next, Task.Delay(TimeSpan.FromSeconds(3))).ConfigureAwait(false) != next)
+            return (true, "done in game; its equipment has not been read back yet");
+        return (true, "");
+    }
+
     private readonly System.Collections.Concurrent.ConcurrentDictionary<int, TaskCompletionSource<OverlayEvent.InventoryApplied>> _pendingMoves = new();
     private int _moveSeq;
     private TaskCompletionSource _nextBatch = NewSignal();
@@ -161,6 +189,7 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
                 else if (message is OverlayEvent.InventoryEnd && inventory.Dropped is { } why) Dropped?.Invoke(why);
                 continue;
             }
+            if (message is OverlayEvent.Equipped eq) Interlocked.Exchange(ref _nextEquip, new(TaskCreationOptions.RunContinuationsAsynchronously)).TrySetResult(eq.Ids);
             if (message is OverlayEvent.InventoryApplied applied)
             {
                 if (_pendingMoves.TryRemove(applied.Seq, out var waiting)) waiting.TrySetResult(applied);

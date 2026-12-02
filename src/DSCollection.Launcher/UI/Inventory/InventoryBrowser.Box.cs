@@ -76,6 +76,15 @@ public partial class InventoryBrowser
         _boxTab?.SetPressedNoSignal(_boxView);
     }
 
+    /// <summary>Whether equipment changes apply inside the running game (set by the root; DS3 so far).</summary>
+    public Func<Game, bool>? EquipsInGame { get; set; }
+
+    /// <summary>Puts the item on (true) or takes it off (false) inside the running game; confirmed by its equip stream. Off the main thread.</summary>
+    public Func<Game, OwnedItem, bool, (bool Ok, string Message)>? EquipInGame { get; set; }
+
+    static readonly HashSet<OwnedCategory> EquipKinds =
+        [OwnedCategory.Weapons, OwnedCategory.Shields, OwnedCategory.Catalysts, OwnedCategory.Head, OwnedCategory.Chest, OwnedCategory.Hands, OwnedCategory.Legs, OwnedCategory.Rings];
+
     bool BoxAvailable => Box != null && !Classic;
 
     void SetBoxView(bool box)
@@ -189,10 +198,13 @@ public partial class InventoryBrowser
         {
             string world = DSCollection.Launcher.Model.GameInfo.Of(item.HeldIn).Name;
             int count = item.Stackable ? Math.Max(1, item.Item.Quantity) : 1;
+            // Equipment, inside the game too where it takes equipment changes (DS3: stage 2b).
+            if (!item.Item.InStorage && EquipInGame is { } equip && EquipsInGame?.Invoke(item.HeldIn) == true && EquipKinds.Contains(item.Category))
+                AddMoveRow(item.Equipped ? "TAKE OFF" : "EQUIP", 1, item.Equipped ? $"Off, in {world}, now" : $"On, in {world}, now", _ => equip(item.HeldIn, item, !item.Equipped));
             if (item.Item.InStorage)
                 AddMoveRow("TAKE OUT", count, $"Back in your bag in {world}, now", n => Box.WithdrawRecord(item.HeldIn, item.Item, n));
             else if (item.Equipped)
-                AddDim($"Equipped in {world}: take it off there first.");
+                AddDim($"Equipped in {world}: take it off before it can go in the box.");
             else
                 AddMoveRow("PUT IN BOX", count, $"Into the box in {world}, now", n => Box.DepositRecord(item.HeldIn, item.Item, n));
             return;
