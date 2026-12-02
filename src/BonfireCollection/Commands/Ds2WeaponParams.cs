@@ -62,6 +62,9 @@ public static class Ds2WeaponParams
             var bt = behaviours.FirstOrDefault(x => type >= x.From && type <= x.To);
             if (bt.Template != 0 && p.Rows.FirstOrDefault(x => x.ID == bt.Template) is { } bRow)
                 foreach (var f in BehaviourFields) row[f]!.Value = bRow[f]!.Value;
+            // 2026-12-02 (anim survey step 4): a DS2 melee weapon whose type casts (Blue Flame, Mace of the Insolent,
+            // Sorcerer's Twinblade, Pilgrim's Spontoon) casts the same school(s) in DS3 (left hand, L1: DS3's hybrids)
+            if (kind == "weapon" && !Catalyst(type)) SetCastFlags(row, ds2.Params["WeaponTypeParam"][type]);
             row["equipModelId"]!.Value = (short)m.Ds3;
             row["weight"]!.Value = Convert.ToSingle(r2["weight"]!.Value);
             short dura = (short)Math.Clamp(Convert.ToSingle(r2["durability"]!.Value), 1, short.MaxValue);
@@ -98,6 +101,64 @@ public static class Ds2WeaponParams
         Console.WriteLine($"DS2 weapons in EquipParamWeapon: {wi} weapons, {si} shields (+ names in item FMG 11) -> {regPath}");
         foreach (var x in problems.Take(15)) Console.WriteLine("  " + x);
         if (problems.Count > 15) Console.WriteLine($"  ... {problems.Count} problems");
+        return 0;
+    }
+
+    /// <summary>DS2 WeaponTypeParam allow flag -> DS3 EquipParamWeapon cast flag (hexes have no DS3 school).</summary>
+    static readonly (string Ds2, string Ds3)[] CastFlags = [("allowMagic", "enableMagic"), ("allowMiracle", "enableMiracle"), ("allowPyromancy", "enablePyromancy")];
+
+    /// <summary>Sets <paramref name="row"/>'s DS3 cast flags to the DS2 type's allow flags (behaviour only: what the
+    /// weapon does). Returns "field a->b" notes for the cells that changed.</summary>
+    public static List<string> SetCastFlags(PARAM.Row row, PARAM.Row? ds2Type)
+    {
+        var notes = new List<string>();
+        if (ds2Type == null) return notes;
+        foreach (var (from, to) in CastFlags)
+        {
+            byte want = Convert.ToInt32(ds2Type[from]!.Value) != 0 ? (byte)1 : (byte)0;
+            if (Convert.ToInt32(row[to]!.Value) == want) continue;
+            notes.Add($"{to} {row[to]!.Value}->{want}");
+            row[to]!.Value = want;
+        }
+        return notes;
+    }
+
+    /// <summary>
+    /// ds2-weapon-casting [--apply] (2026-12-02, anim survey step 4): the cast flags of Ds2WeaponParams on the DS2 weapon
+    /// rows ALREADY in the build's Data0.bdt (BC_BUILD_DIR overrides the build folder), every row of each family (the base
+    /// row and its infusions, id .. id+9999), without rebuilding them: for installs over a build whose later steps (icons,
+    /// infusions, movesets) must stay. Rows from Rules\ds2-weapon-rows.tsv; DS2 types from the vanilla game. Idempotent.
+    /// Without --apply it only lists the cells it would change.
+    /// </summary>
+    public static int RunCasting(string[] args)
+    {
+        bool apply = args.Contains("--apply");
+        var ds2 = ParamStore.LoadDs2(ExtractDs2.DefaultGame, Ds2Collision.DefaultData);
+        var wp2 = ds2.Params["WeaponParam"]; var wt2 = ds2.Params["WeaponTypeParam"];
+        string regPath = Path.Combine(Program.BuildDir, "Data0.bdt");
+        var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regPath);
+        var file = reg.Files.First(f => f.Name.Contains("EquipParamWeapon"));
+        var def = PARAMDEF.XmlDeserialize(@"C:\Modding\BonfireCollection\tools\smithbox\Assets\PARAM\DS3\Defs\EquipParamWeapon.xml");
+        var p = PARAM.Read(file.Bytes); p.ApplyParamdef(def);
+        int families = 0, cells = 0;
+        foreach (var c in File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-rows.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t')))
+        {
+            if (c.Length < 4 || c[2] != "weapon" || !int.TryParse(c[0], out int ds2Id) || !int.TryParse(c[1], out int ds3Id)) continue;
+            if (wp2[ds2Id] is not { } w2) continue;
+            int type = Convert.ToInt32(w2["weaponTypeId"]!.Value);
+            if (Catalyst(type) || wt2[type] is not { } t) continue;
+            var fam = p.Rows.Where(r => r.ID >= ds3Id && r.ID < ds3Id + 10000).ToList();
+            var notes = fam.SelectMany(r => SetCastFlags(r, t).Select(n => $"{r.ID} {n}")).ToList();
+            if (notes.Count == 0) continue;
+            families++; cells += notes.Count;
+            Console.WriteLine($"{c[3]}\tDS2 {ds2Id} type {type}\tDS3 {ds3Id} ({fam.Count} rows)\t{string.Join("; ", notes.Take(3))}{(notes.Count > 3 ? " ..." : "")}");
+        }
+        Console.WriteLine($"{families} families, {cells} cells {(apply ? "changed" : "would change")} in {regPath}");
+        if (apply && cells > 0)
+        {
+            file.Bytes = p.Write();
+            SoulsFormats.Cryptography.RegulationDecryptor.EncryptDS3Regulation(regPath, reg);
+        }
         return 0;
     }
 
