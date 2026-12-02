@@ -83,7 +83,7 @@ public static class Cells
             PARAMDEF.DefType.u16 => (object)(ushort)Math.Clamp(Math.Round(v), 0, ushort.MaxValue),
             PARAMDEF.DefType.s32 => (object)(int)Math.Clamp(Math.Round(v), int.MinValue, int.MaxValue),
             PARAMDEF.DefType.u32 => (object)(uint)Math.Clamp(Math.Round(v), 0, uint.MaxValue),
-            PARAMDEF.DefType.f32 => (object)(float)v,
+            PARAMDEF.DefType.f32 or PARAMDEF.DefType.angle32 => (object)(float)v,
             _ => throw new NotSupportedException($"{field}: {c.Def.DisplayType}"),
         };
     }

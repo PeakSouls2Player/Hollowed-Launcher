@@ -11,12 +11,14 @@ public static class RowDump
         bool other = which != "ds3";
         var game = which switch
         {
-            "ds2" => GameParams.LoadDs2(Program.Paths["ds2-reg"], Program.Paths["smithbox"]),
+            "ds2" => Path.GetFileName(Program.Paths["ds2-reg"]).StartsWith("enc_", StringComparison.OrdinalIgnoreCase)
+                ? GameParams.LoadDs2(SoulsFormats.BND4.Read(Lordran.Tools.Formats.Ds2RegulationCipher.Decrypt(File.ReadAllBytes(Program.Paths["ds2-reg"]))), Program.Paths["smithbox"])
+                : GameParams.LoadDs2(Program.Paths["ds2-reg"], Program.Paths["smithbox"]),
             "dsr" => GameParams.LoadDsr(DsrWeapons.OutDsr("param", "GameParam", "GameParam.parambnd.dcx"), Program.Paths["smithbox"]),
             _ => GameParams.LoadDs3(Program.Paths["ds3-reg"], Program.Paths["smithbox"]),
         };
         string param = args[other ? 2 : 1];
-        foreach (string id in args.Skip(other ? 3 : 2))
+        foreach (string id in args.Skip(other ? 3 : 2).TakeWhile(a => !a.StartsWith("--")))
             if (game[param][int.Parse(id)] is { } r)
                 Console.WriteLine($"{id}: " + string.Join(" ", r.Cells.Where(c => !c.Def.InternalName.StartsWith("pad") && !c.Def.InternalName.Contains("Rate") ).Select(c => $"{c.Def.InternalName}={c.Value}")));
             else

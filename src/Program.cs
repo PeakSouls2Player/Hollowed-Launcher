@@ -119,6 +119,7 @@ public static class Program
             "ds3-gfx-icon-scale" => Ds3GfxIconScale.Run(),
             "port-ds2-movesets" => Movesets.Ds2MovesetPorter.Run(args),
             "merge-ds2-movesets" => Movesets.Ds2MovesetPorter.MergeCommand(),
+            "merge-ds2-moveset-rows" => Movesets.Ds2MovesetPorter.MergeDs1RowsCommand(),   // the DS1 front-end weapons' WAC / WAM / damage rows into a pack regulation copy (--pack --stage [--apply 1])
             "port-ds3-movesets" => MovesetsDs3.Ds3MovesetsFromDs1.Run(args),   // DS1 weapons' own movesets in DS3: src/MovesetsDs3
             "port-ds3-movesets-ds2" => MovesetsDs3.Ds3MovesetsFromDs2.Run(args),   // Bonfire's DS2 weapons' own movesets in DS3 (--build DIR --rows TSV): src/MovesetsDs3
             "nmb-runtime-check" => Lordran.Tools.Commands.NmbRuntimeCheck.Run(args),

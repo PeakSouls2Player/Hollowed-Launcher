@@ -211,6 +211,9 @@ public static partial class Ds2MovesetPorter
         public string Game = "DS3";
         public IMoveSource? Src;
         public List<Use> Uses = [];
+        /// <summary>Catalyst scope (anim survey 2026-12-02): only these <see cref="SlotDef.Slot"/>s are ported, the rest keep the
+        /// template (a DS2 staff's R1 / rolling / L2 are its casts; its R2s are melee strikes). Null = every slot.</summary>
+        public HashSet<int>? OnlySlots;
         public List<string> Kept = [];
         /// <summary>Unresolved slots that use another slot's port (<see cref="SlotDef.Fallback"/>).</summary>
         public List<(SlotDef Slot, Use U)> Aliases = [];
@@ -322,6 +325,9 @@ public static partial class Ds2MovesetPorter
 
     /// <summary>First k of DS1 weapons (WAM 11,300,000+, WAC 9400+): DS3 ports use k = DS2 item / 1000 − 9000 (0–~250).</summary>
     public const int Ds1KBase = 400;
+    /// <summary>Catalyst scope: the ported slots (1H R2 #1 #2, 2H R2 #1 #2) and the DS2 staff templates whose R2s are melee
+    /// strikes (Sorcerer's Staff WAC 3800: R2 20040700/800, 2H R2 20040900/1000; R1 / rolling / L2 cast).</summary>
+    public static readonly HashSet<int> CatalystSlots = [2, 3, 12, 13], Ds2StaffTemplates = [3800000];
 
     /// <summary>
     /// --ds1 1 (2026-11-09): the DS1 melee weapons of the Collection DS2 pack (out\ds2\ds1-to-ds2-gear.tsv, result ok; built by
@@ -329,7 +335,8 @@ public static partial class Ds2MovesetPorter
     /// only in the pack (--pack), so absent ones are copied into out\ds2\regulation.bnd first (identical rows; merge-ds2
     /// --add-only --update-fields WeaponParam.weaponActionCategoryId then installs just the new WAC id). k comes from
     /// out\ds2\movesets\ds1-k.tsv (append-only, so ids stay stable). Shields, bows, catalysts keep the template (scope as
-    /// DS3 ports). --ds1-weapons DS1ID+DS1ID narrows the set.
+    /// DS3 ports), except own-category catalysts on a staff template: their R2s only (<see cref="CatalystSlots"/>).
+    /// --ds1-weapons DS1ID+DS1ID narrows the set.
     /// </summary>
     public static List<Weapon>? LoadDs1Weapons(string regPath, List<string> log)
     {
@@ -340,6 +347,8 @@ public static partial class Ds2MovesetPorter
         var rows = File.ReadLines(gearTsv).Skip(1).Select(l => l.Split('\t')).Where(c => c.Length > C("result") && c[C("result")] == "ok" && c[C("kind")] != "armor" && int.TryParse(c[C("ds2Item")], out _) && int.TryParse(c[C("template")], out _)).ToList();
         var only = Program.Paths.TryGetValue("ds1-weapons", out var ow) ? ow.Split('+', ',').Select(int.Parse).ToHashSet() : null;
         var ds1 = Ds1ToDs3.Ds3From1.LoadDs1();
+        // the school-wide DS1 catalyst categories (Sorcerer's Catalyst, Pyromancy Flame, Talisman: 0 / 52): not a catalyst's own
+        var ds1ClassCats = new[] { 1300000, 1330000, 1360000 }.Select(i => ds1["EquipParamWeapon"][i]).Where(x => x != null).Select(x => I(x!, "spAtkcategory")).ToHashSet();
         var dsr = MovesetsDs3.Ds1MoveSource.Open(Path.Combine(Ds1ToDs3.Ds3From1.Dsr, "chr"));
         var src = new Ds1AsDs2Source(dsr);
 
@@ -358,12 +367,24 @@ public static partial class Ds2MovesetPorter
             var r = ds1["EquipParamWeapon"][id];
             if (r == null) { log.Add($"scope: DS1 {id} {c[C("name")]}: no DSR EquipParamWeapon row"); continue; }
             string kind = Ds1ToDs3.Map.Kind(r);
-            if (kind != "melee") { outOfScope++; log.Add($"scope: DS1 {id} {c[C("name")]} ({kind}): out of scope (template moveset kept)"); continue; }
+            // catalyst scope (anim survey 2026-12-02): a DS1 catalyst with its own spAtkcategory (Tin Banishment / Tin
+            // Crystallization / Demon's Catalyst a127, Manus Catalyst a136; not the school-wide a52 of talismans and flames)
+            // on a DS2 staff template gets its own R2 strikes (1H / 2H R2 #1 #2); R1, rolling and L2 stay the staff's casts.
+            HashSet<int>? slotsOnly = null;
+            int sp = I(r, "spAtkcategory");
+            if (kind == "catalyst" && sp > 0 && !ds1ClassCats.Contains(sp) && Ds2StaffTemplates.Contains(int.Parse(c[C("template")])))
+                slotsOnly = CatalystSlots;
+            // the Skull Lantern (a121 own R1 set over the a41 catalyst class) sits on a melee template in DS2 (Club): every slot,
+            // as a melee weapon (its light stays a can't-carry line)
+            else if (kind == "lantern" && sp > 0 && !Ds2StaffTemplates.Contains(int.Parse(c[C("template")])))
+                log.Add($"scope: DS1 {id} {c[C("name")]} (lantern, own a{sp}, melee template {c[C("template")]}): ported as a melee weapon");
+            else if (kind != "melee") { outOfScope++; log.Add($"scope: DS1 {id} {c[C("name")]} ({kind}): out of scope (template moveset kept)"); continue; }
             if (!kOf.TryGetValue(id, out int k)) kOf[id] = k = nextK++;
+            if (slotsOnly != null) log.Add($"scope: DS1 {id} {c[C("name")]} (catalyst, own a{sp}): R2 slots only (1H / 2H R2 #1 #2), the casts keep the staff template");
             weapons.Add(new Weapon
             {
                 Game = "DS1", Src = src, Ds3Id = id, Name = c[C("name")], Ds2Item = int.Parse(c[C("ds2Item")]), TemplateItem = int.Parse(c[C("template")]), K = k,
-                SpAtk = I(r, "spAtkcategory"), Motion = I(r, "wepmotionCategory"),
+                SpAtk = sp, Motion = I(r, "wepmotionCategory"), OnlySlots = slotsOnly,
             });
         }
         File.WriteAllLines(kPath, new[] { "ds1Id\tk" }.Concat(kOf.OrderBy(kv => kv.Value).Select(kv => $"{kv.Key}\t{kv.Value}")));
@@ -535,6 +556,7 @@ public static partial class Ds2MovesetPorter
             b.Report.Add($"== {w.Ds3Id} {w.Name}: DS2 item {w.Ds2Item} (template {w.TemplateItem}, WAC {w.TemplateWac}); DS3 wepmotionCategory {w.Motion}, spAtkCategory {w.SpAtk}, swordArtsType {w.ArtsType} \"{w.ArtName}\"{(w.DualBlade ? ", dual blade" : "")}; k {w.K}");
             foreach (var s in Slots)
             {
+                if (w.OnlySlots != null && !w.OnlySlots.Contains(s.Slot)) { w.Kept.Add($"{s.Name}: catalyst scope → template kept"); continue; }
                 int tWam = I(tw, s.TemplateField);
                 var tr = tWam > 0 ? wam[tWam] : null;
                 if (tr == null) { w.Kept.Add($"{s.Name}: template {s.TemplateField} = WAM {tWam} missing"); continue; }

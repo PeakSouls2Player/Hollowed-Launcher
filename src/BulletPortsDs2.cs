@@ -132,18 +132,28 @@ public static class BulletPortsDs2
                 if (c[7] != "-1") Set(d, "damageRate", D(c[7]));
                 if (c[8] != "-1") Set(d, "damage01", D(c[8]));
                 if (c[9] != "-1") Set(d, "radius", D(c[9]));
+                // optional columns (anim survey step 6, DS2 bow 2H L2 specials): set = BulletParam field=value;... (e.g. a
+                // three-arrow fan); wam = the WAM row the matched attacks clone instead of the category's own (a bow's 2H L2
+                // only aims; Bow of Want's L2 motion 20071900 shoots: its animation fires 2300 slots 0 and 1);
+                // others = keep | clear the clone's other bullet slots (Bow of Want's slot 2 is its dark charge sfx).
+                string Col(int i) => c.Length > i && c[i] != "" ? c[i] : "-";
+                foreach (var kv in Col(15) == "-" ? [] : Col(15).Split(';'))
+                    Set(b, kv.Split('=')[0].Trim(), D(kv.Split('=')[1]));
+                int wamSrc = Col(16) == "-" ? 0 : int.Parse(Col(16));
+                bool clearOthers = Col(17) == "clear";
                 bl.Rows.Add(b); dmg.Rows.Add(d);
                 var nc = Clone(wac, src, wacId, $"[GearPort] {c[1]} (clone of {cur})");
                 var clones = new Dictionary<int, int>();
                 foreach (var cell in nc.Cells.Where(x => x.Def.InternalName.StartsWith("atkId") && pattern.IsMatch(x.Def.InternalName)))
                 {
-                    int orig = Convert.ToInt32(cell.Value);
+                    int orig = wamSrc > 0 ? wamSrc : Convert.ToInt32(cell.Value);
                     if (orig <= 1) continue;
                     if (!clones.TryGetValue(orig, out int nid))
                     {
                         var o = wam[orig] ?? throw new InvalidDataException($"WAM {orig} ({cell.Def.InternalName}) missing");
                         nid = wamBase + clones.Count;
                         var r = Clone(wam, o, nid, $"[GearPort] {c[1]} {cell.Def.InternalName}");
+                        if (clearOthers) foreach (int s2 in new[] { 1, 2 }) { Set(r, $"bulletId0{s2}", 0); Set(r, $"bulletDamageId0{s2}", 0); }
                         Set(r, $"bulletId0{slot}", id); Set(r, $"bulletDamageId0{slot}", id);
                         wam.Rows.Add(r); clones[orig] = nid;
                     }
@@ -167,9 +177,13 @@ public static class BulletPortsDs2
             if (Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')) is "BulletParam" or "PlayerDamageParam" or "WeaponAttackMotionParam" or "WeaponActionCategoryParam" or "WeaponParam")
                 f.Bytes = ds2[Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/'))].Write();
         byte[] plain = Ds2RegulationCipher.WriteBnd(reg);
+        // WriteBnd returns the DCX: its header holds the decompressed size, which DS2's fixed regulation buffer caps
+        long regSize = plain.AsSpan(0, 4).SequenceEqual("DCX\0"u8) ? System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(plain.AsSpan(0x1C)) : plain.Length;
+        if (regSize > MergeDs2.Ds2RegulationLimit)
+        { Console.WriteLine($"the regulation would decompress to {regSize:N0} bytes, over DS2's {MergeDs2.Ds2RegulationLimit:N0}: nothing written"); return 2; }
         Directory.CreateDirectory(Path.Combine(outDir, "title"));
         File.WriteAllBytes(Path.Combine(outDir, "title", "enc_regulation.bnd.dcx"), Ds2RegulationCipher.Encrypt(plain, encrypted));
-        Console.WriteLine($"written: {Path.Combine(outDir, "title", "enc_regulation.bnd.dcx")} (decompressed regulation {plain.Length:N0} bytes)");
+        Console.WriteLine($"written: {Path.Combine(outDir, "title", "enc_regulation.bnd.dcx")} (regulation {regSize:N0} bytes decompressed, {plain.Length:N0} compressed; cap {MergeDs2.Ds2RegulationLimit:N0})");
         return 0;
     }
 }

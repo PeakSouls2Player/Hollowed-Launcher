@@ -5,3 +5,4 @@
 # replaces: the older hand-written line for the same thing, taken out.
 # id	name	line	replaces
 8396000	Skull Lantern	Lantern light not available in DS2: DS2 has no lantern light	Lantern light: no effect in DS2
+7917000	Manus Catalyst	Own moveset: DS1 Manus Catalyst's R2 attacks (1H and 2H); casting stays the DS2 staff's	Own moveset (DS1 Manus Catalyst attacks): no effect in DS2
