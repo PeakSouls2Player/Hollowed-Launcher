@@ -56,11 +56,23 @@ static std::atomic<bool> g_present{false};
 static std::mutex g_padMutex;
 static Pad g_lastPad;
 
+// Where a hook of ours actually sits: MinHook's (mhAt: the export itself, or a hop of a jmp chain from it), or a pointer
+// slot we swapped (slot: the qword an `ff 25` relay jumps through; slotDetour is ours, slotPrev what it held, which is
+// also the hook's original). DSR 2026-12-02: xinput1_3.dll at 0xa70000, every export starting with Steam's overlay jmp;
+// MinHook found no free page within 2 GB for a trampoline (MH_ERROR_MEMORY_ALLOC) on every try of the boot.
+struct HookSite {
+    void* mhAt = nullptr;
+    void** slot = nullptr;
+    void* slotDetour = nullptr;
+    void* slotPrev = nullptr;
+};
+
 struct Hooked {
     const wchar_t* dll;
     LPCSTR proc;
     void* target = nullptr;
     GetStateFn original = nullptr;
+    HookSite site;
 };
 
 // One slot per (dll, proc); the detours index into it.
@@ -231,6 +243,7 @@ struct HookedCaps {
     const wchar_t* dll;
     void* target = nullptr;
     GetCapsFn original = nullptr;
+    HookSite site;
 };
 static HookedCaps g_caps[] = {{L"xinput1_4.dll"}, {L"xinput1_3.dll"}, {L"xinput9_1_0.dll"}};
 
@@ -324,12 +337,98 @@ static std::string ForeignModules() {
     return out;
 }
 
+// Writes a pointer slot (an `ff 25` relay's qword): writable for the moment, swapped in one store when it is aligned.
+static bool WriteSlot(void** slot, void* value) {
+    DWORD old = 0;
+    if (!VirtualProtect(slot, sizeof(void*), PAGE_EXECUTE_READWRITE, &old)) return false;
+    if ((reinterpret_cast<uintptr_t>(slot) & 7) == 0) InterlockedExchangePointer(slot, value);
+    else memcpy(slot, &value, sizeof(value));
+    VirtualProtect(slot, sizeof(void*), old, &old);
+    FlushInstructionCache(GetCurrentProcess(), slot, sizeof(void*));
+    return true;
+}
+
+static void SiteEnable(HookSite& s) {
+    if (s.mhAt) MH_EnableHook(s.mhAt);
+    else if (s.slot && *s.slot != s.slotDetour) WriteSlot(s.slot, s.slotDetour);
+}
+static void SiteDisable(HookSite& s) {
+    if (s.mhAt) MH_DisableHook(s.mhAt);
+    else if (s.slot && *s.slot == s.slotDetour) WriteSlot(s.slot, s.slotPrev);
+}
+
+// MinHook could not place a trampoline near the target (MH_ERROR_MEMORY_ALLOC). When the target starts with another
+// program's jmp (Steam's overlay: e9 -> its relay stub in low private memory -> ff 25 [qword] -> gameoverlayrenderer64),
+// hook further along that chain, where we sit outside that program's layer exactly as MinHook on the target would:
+//   1. an `ff 25 [rip+disp32]` hop: swap its qword for our detour; the original is what the qword held. No new memory.
+//   2. else a later hop's address (a module far from the low DLL, e.g. gameoverlayrenderer64): MinHook there.
+// The game's own call, a GetProcAddress pointer and the import slot all enter at the export, so all of them pass us.
+static bool HookFar(void* target, void* detour, void** original, const wchar_t* dll, const char* what, std::string& log,
+                    HookSite& site) {
+    const BYTE* b = static_cast<const BYTE*>(target);
+    for (int hop = 0; hop < 4 && b && Readable(b, 6); hop++) {
+        if (b[0] == 0xFF && b[1] == 0x25) {
+            auto** slot = reinterpret_cast<void**>(const_cast<BYTE*>(b + 6 + *reinterpret_cast<const INT32*>(b + 2)));
+            if (!Readable(slot, sizeof(void*))) break;
+            void* prev = *slot;
+            if (!prev || prev == detour) break;
+            *original = prev;  // before the slot points at us: a call can arrive at once
+            if (!WriteSlot(slot, detour)) {
+                char line[192];
+                snprintf(line, sizeof(line), "far hook on %ls!%s: relay slot %p not writable (%lu); ", dll, what,
+                         static_cast<void*>(slot), GetLastError());
+                log += line;
+                *original = nullptr;
+                break;
+            }
+            site = HookSite{};
+            site.slot = slot;
+            site.slotDetour = detour;
+            site.slotPrev = prev;
+            char line[320];
+            snprintf(line, sizeof(line), "hooked %ls!%s via relay slot %p at hop %d (MinHook: no memory near %p; slot held %p in %s); ",
+                     dll, what, static_cast<void*>(slot), hop, target, prev, OwnerOf(prev).c_str());
+            log += line;
+            Log("xinput: far hook: %s", line);
+            return true;
+        }
+        if (hop > 0) {
+            void* at = const_cast<BYTE*>(b);
+            MH_STATUS c = MH_CreateHook(at, detour, original);
+            MH_STATUS e = c == MH_OK || c == MH_ERROR_ALREADY_CREATED ? MH_EnableHook(at) : c;
+            if ((c == MH_OK || c == MH_ERROR_ALREADY_CREATED) && (e == MH_OK || e == MH_ERROR_ENABLED)) {
+                site = HookSite{};
+                site.mhAt = at;
+                char line[320];
+                snprintf(line, sizeof(line), "hooked %ls!%s via MinHook on hop %d at %p in %s (MinHook: no memory near %p); ", dll,
+                         what, hop, at, OwnerOf(at).c_str(), target);
+                log += line;
+                Log("xinput: far hook: %s", line);
+                return true;
+            }
+            if (c == MH_OK) MH_RemoveHook(at);
+        }
+        if (b[0] == 0xE9) { b = b + 5 + *reinterpret_cast<const INT32*>(b + 1); continue; }
+        break;
+    }
+    char line[192];
+    snprintf(line, sizeof(line), "far hook on %ls!%s: no relay slot or hookable hop in its jmp chain; ", dll, what);
+    log += line;
+    return false;
+}
+
 // MH_CreateHook then MH_EnableHook; on failure the status of each, the target's first bytes and where a jmp there
 // leads go to log, and once the process's modules outside Windows.
-static bool CreateAndEnable(void* target, void* detour, void** original, const wchar_t* dll, const char* what, std::string& log) {
+static bool CreateAndEnable(void* target, void* detour, void** original, const wchar_t* dll, const char* what, std::string& log,
+                            HookSite& site) {
     MH_STATUS created = MH_CreateHook(target, detour, original);
     MH_STATUS enabled = created == MH_OK || created == MH_ERROR_ALREADY_CREATED ? MH_EnableHook(target) : created;
-    if ((created == MH_OK || created == MH_ERROR_ALREADY_CREATED) && (enabled == MH_OK || enabled == MH_ERROR_ENABLED)) return true;
+    if ((created == MH_OK || created == MH_ERROR_ALREADY_CREATED) && (enabled == MH_OK || enabled == MH_ERROR_ENABLED)) {
+        site = HookSite{};
+        site.mhAt = target;
+        return true;
+    }
+    if (created == MH_ERROR_MEMORY_ALLOC && HookFar(target, detour, original, dll, what, log, site)) return true;
     char line[256];
     snprintf(line, sizeof(line), "hook failed on %ls!%s: create %s, enable %s, bytes %s; ", dll, what, MH_StatusToString(created),
              MH_StatusToString(enabled), FirstBytes(target).c_str());
@@ -364,7 +463,8 @@ static void InstallCapsHooks(std::string& log) {
         if (!mod) continue;
         void* target = reinterpret_cast<void*>(GetProcAddress(mod, "XInputGetCapabilities"));
         if (!target) continue;
-        if (!CreateAndEnable(target, g_capsDetours[i], reinterpret_cast<void**>(&h.original), h.dll, "XInputGetCapabilities", log))
+        if (!CreateAndEnable(target, g_capsDetours[i], reinterpret_cast<void**>(&h.original), h.dll, "XInputGetCapabilities", log,
+                             h.site))
             continue;
         h.target = target;
         char line[96];
@@ -601,9 +701,9 @@ int InstallHooks(std::string& log) {
     }
     if (g_disabled) {
         for (auto& h : g_hooks)
-            if (h.target) MH_EnableHook(h.target);
+            if (h.target) SiteEnable(h.site);
         for (auto& h : g_caps)
-            if (h.target) MH_EnableHook(h.target);
+            if (h.target) SiteEnable(h.site);
         g_disabled = false;
         log += "enabled again; ";
     }
@@ -625,7 +725,7 @@ int InstallHooks(std::string& log) {
             if (&other != &h && other.target == target) duplicate = true;
         if (duplicate) continue;
         const char* what = IS_INTRESOURCE(h.proc) ? "#100" : h.proc;
-        if (!CreateAndEnable(target, g_detours[i], reinterpret_cast<void**>(&h.original), h.dll, what, log)) continue;
+        if (!CreateAndEnable(target, g_detours[i], reinterpret_cast<void**>(&h.original), h.dll, what, log, h.site)) continue;
         h.target = target;
         hooked++;
         char line[96];
@@ -643,10 +743,10 @@ void RemoveHooks() {
     g_fake = 0;
     g_present = false;
     for (auto& h : g_hooks) {
-        if (h.target) MH_DisableHook(h.target);
+        if (h.target) SiteDisable(h.site);
     }
     for (auto& h : g_caps) {
-        if (h.target) MH_DisableHook(h.target);
+        if (h.target) SiteDisable(h.site);
     }
     g_disabled = true;
 }
