@@ -564,7 +564,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         if (item == null || !CanBeEquipped(item) || Classic) return;
         if (EquipTarget(item) is not ({ } target, { } copy))
         {
-            if (EquipsLive(item)) return; // the running game's own EQUIP / TAKE OFF row (box actions) covers it
+            if (EquipsLiveAnywhere(item)) return; // the running game's own EQUIP / TAKE OFF row (box actions) covers it
             string why = Loadout?.Draft == null ? "Equip needs your DS3 character (Character > Equipment reads it)."
                 : item.Item.InStorage ? "In the bottomless box: take it out in the game to equip it."
                 : item.HeldIn == Game.Ds3 ? "Not in the held inventory the Equipment tab read."

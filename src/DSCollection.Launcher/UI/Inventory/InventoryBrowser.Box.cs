@@ -189,9 +189,12 @@ public partial class InventoryBrowser
     }
 
     /// <summary>True when the running game itself puts this item on or takes it off (live, stage 2b).</summary>
-    bool EquipsLive(OwnedItem item) =>
+    bool EquipsLive(OwnedItem item) => !item.Item.InStorage && EquipsLiveAnywhere(item);
+
+    /// <summary>The same, wherever the item is in that game (from its box: TAKE OUT AND EQUIP).</summary>
+    bool EquipsLiveAnywhere(OwnedItem item) =>
         BoxAvailable && !_boxView && Loadout?.LiveGame == item.HeldIn && Box!.MovesInGame?.Invoke(item.HeldIn) == true
-        && !item.Item.InStorage && EquipInGame != null && EquipsInGame?.Invoke(item.HeldIn) == true && EquipKinds.Contains(item.Category);
+        && EquipInGame != null && EquipsInGame?.Invoke(item.HeldIn) == true && EquipKinds.Contains(item.Category);
 
     /// <summary>Put in box / Take out, under the card (nothing in Classic play or without a character).</summary>
     void AddBoxActions(OwnedItem? item)
@@ -206,6 +209,16 @@ public partial class InventoryBrowser
             // Equipment, inside the game too where it takes equipment changes (DS3: stage 2b).
             if (EquipsLive(item) && EquipInGame is { } equip)
                 AddMoveRow(item.Equipped ? "TAKE OFF" : "EQUIP", 1, item.Equipped ? $"Off, in {world}, now" : $"On, in {world}, now", _ => equip(item.HeldIn, item, !item.Equipped));
+            // Gear still in the box: out through the game's own box code, then on through its equip code, one press.
+            if (item.Item.InStorage && EquipsLiveAnywhere(item) && EquipInGame is { } boxEquip)
+                AddMoveRow("TAKE OUT AND EQUIP", 1, $"Out of the box and on, in {world}, now", _ =>
+                {
+                    var taken = Box.WithdrawRecord(item.HeldIn, item.Item, 1);
+                    if (!taken.Ok) return taken;
+                    var on = boxEquip(item.HeldIn, item, true);
+                    return on.Ok ? (true, $"{item.Name} came out of the box and is on in {world}, now.")
+                        : (false, $"{item.Name} is out of the box, but not on: {on.Message}");
+                });
             if (item.Item.InStorage)
                 AddMoveRow("TAKE OUT", count, $"Back in your bag in {world}, now", n => Box.WithdrawRecord(item.HeldIn, item.Item, n));
             else if (item.Equipped)

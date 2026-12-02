@@ -1225,12 +1225,10 @@ public partial class LauncherRoot : Control
         };
         if (record is not { } rec) return (false, $"Not changed: {SharedBoxService.WaitsFor(game)}");
         bool ds2 = game == Game.Ds2;
-        if (ds2 && item.Category == DSCollection.Launcher.Model.Inventory.OwnedCategory.Rings)
-            return (false, $"Not changed: rings in {GameInfo.Of(game).Name} change in its own menu for now.");
         var ids = _inventory.LiveEquipIds;
         if (ids == null || ids.Count < (dsr || ds2 ? 20 : 22)) return (false, "Not changed: the game has not sent its equipment yet.");
         int head = dsr ? 8 : ds2 ? 6 : 12;
-        int[] rings = dsr ? [13, 14] : [17, 18, 19, 20];
+        int[] rings = dsr ? [13, 14] : ds2 ? [16, 17, 18, 19] : [17, 18, 19, 20];
         int? slot;
         if (on)
         {
@@ -1247,7 +1245,7 @@ public partial class LauncherRoot : Control
             };
         }
         // DS2 keeps armour as its ArmorParam id (the item id - 10,000,000) in the equip records (LiveEquipment).
-        else slot = Enumerable.Range(0, dsr ? 15 : ds2 ? 10 : 21).Cast<int?>().FirstOrDefault(k =>
+        else slot = Enumerable.Range(0, dsr ? 15 : ds2 ? 20 : 21).Cast<int?>().FirstOrDefault(k =>
             (ids[k!.Value] & 0x0FFFFFFF) == (uint)rec.Id || (ds2 && ids[k.Value] + 10_000_000u == (uint)rec.Id));
         if (slot is not int s) return (false, on ? "Not changed: no slot for it." : "Not changed: it is not on.");
         var r = o.EquipAsync(on, s, rec.Type, rec.Id).GetAwaiter().GetResult();

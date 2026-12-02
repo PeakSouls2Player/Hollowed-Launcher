@@ -186,6 +186,33 @@ constexpr const char* kDsrEquipPattern =
     "48 89 5c 24 08 57 48 83 ec 30 48 8b 05 ?? ?? ?? ?? 8b fa 48 8b 58 10 48 85 db 74 ?? 49 63 c0 48 6b c8 1c 44 3b 83 c0 03 00 00";
 uintptr_t g_dsrEquip = 0;
 
+// A ring has no naked stand-in: the Equipment menu's Remove calls Unequip(EquipInventoryData, slot) exe+0x746c40 (rings
+// and quick items become Equip(eid, slot, -1, -1, false) inside it), then the refresh exe+0x631e90 (both read 2026-12-02
+// from the menu's remove handler at exe+0x637ed8).
+constexpr const char* kDsrUnequipPattern = "4c 8b dc 55 53 57 48 8b ec 48 83 ec 70 8b fa 48 8b d9 83 fa 03 0f 86";
+constexpr const char* kDsrRefreshPattern =
+    "48 89 5c 24 08 48 89 6c 24 10 48 89 74 24 18 48 89 7c 24 20 41 55 41 56 41 57 48 83 ec 20 44 8b b9 cc 01 00 00 48 8d b1 a0 01 00 00";
+uintptr_t g_dsrUnequip = 0, g_dsrRefresh = 0;
+
+std::string DsrRingOff(uintptr_t pgd, const Request& r) {
+    if (!g_dsrUnequip) {
+        auto u = FindAll(MainModule(), ParsePattern(kDsrUnequipPattern), 2);
+        auto f = FindAll(MainModule(), ParsePattern(kDsrRefreshPattern), 2);
+        if (u.size() != 1 || f.size() != 1) return "the game's unequip call was not found";
+        g_dsrUnequip = reinterpret_cast<uintptr_t>(u[0]);
+        g_dsrRefresh = reinterpret_cast<uintptr_t>(f[0]);
+        HMODULE exe = GetModuleHandleW(nullptr);
+        Log("inv apply: dsr unequip call at exe+0x%llx", static_cast<unsigned long long>(g_dsrUnequip - reinterpret_cast<uintptr_t>(exe)));
+    }
+    if (ShuttingDown()) return "the game is closing";
+    uintptr_t eid = pgd + kInv;
+    reinterpret_cast<void (*)(uintptr_t, int32_t)>(g_dsrUnequip)(eid, r.slot);
+    reinterpret_cast<void (*)(uintptr_t)>(g_dsrRefresh)(eid);
+    uint32_t now = 0;
+    if (!SafeRead(reinterpret_cast<void*>(pgd + 0x324 + static_cast<uintptr_t>(r.slot) * 4), &now, 4)) return "equipment unreadable";
+    return now != r.id ? "" : "the game kept it on";
+}
+
 std::string RunDsrEquip(const Request& r) {
     if (!g_dsrEquip) {
         auto m = FindAll(MainModule(), ParsePattern(kDsrEquipPattern), 2);
@@ -212,7 +239,7 @@ std::string RunDsrEquip(const Request& r) {
     if (r.kind == Kind::Unequip) {
         if (r.slot >= 8 && r.slot <= 11) { type = 0x10000000u; id = 900000u + 1000u * static_cast<uint32_t>(r.slot - 8); }
         else if (r.slot <= 3) { type = 0; id = 900000u; }
-        else return "rings come off in the game's own menu for now";
+        else return DsrRingOff(pgd, r);
     }
     int index = -1;
     for (int i = 0; i < count; i++) {
@@ -374,15 +401,18 @@ std::string RunDs2Equip(const Request& r) {
         if (m.empty()) return "GameManagerImp not found";
         g_ds2Static = reinterpret_cast<uintptr_t>(ResolveRelative(m[0], 3, 7));
     }
-    if (r.slot < 0 || r.slot > 9) return "not a slot the launcher sets";
+    // The launcher names slots by the equip records (rings 16-19); Equip / Unequip and the bag's table number rings 10-13
+    // (the slot classes at exe+0x1b8880 and kin, read 2026-12-02: 0-5 hands, 6-9 armour, 10-13 rings, 14-17 ammo).
+    int slot = r.slot >= 16 && r.slot <= 19 ? r.slot - 6 : r.slot;
+    if (slot < 0 || slot > 13) return "not a slot the launcher sets";
     uintptr_t gm = 0, a = 0, b = 0, lists = 0, bag = 0;
     if (!ReadPtr(g_ds2Static, gm) || !gm || !ReadPtr(gm + 0xa8, a) || !a || !ReadPtr(a + 0x10, b) || !b ||
         !ReadPtr(b + 0x10, lists) || !lists || !ReadPtr(lists + 0x10, bag) || !bag)
         return "no bag";
-    uintptr_t table = bag + 0x25830 + static_cast<uintptr_t>(r.slot) * 8;
+    uintptr_t table = bag + 0x25830 + static_cast<uintptr_t>(slot) * 8;
     if (ShuttingDown()) return "the game is closing";
     if (r.kind == Kind::Unequip) {
-        reinterpret_cast<void (*)(uintptr_t, int32_t)>(g_ds2Unequip)(bag, r.slot);
+        reinterpret_cast<void (*)(uintptr_t, int32_t)>(g_ds2Unequip)(bag, slot);
     } else {
         std::vector<uint8_t> entries(static_cast<size_t>(kDs2Slots) * kDs2Entry);
         if (!SafeRead(reinterpret_cast<void*>(bag + kDs2Entry), entries.data(), entries.size())) return "bag unreadable";
@@ -391,12 +421,15 @@ std::string RunDs2Equip(const Request& r) {
             const uint8_t* e = entries.data() + static_cast<size_t>(s) * kDs2Entry;
             uint32_t id;
             std::memcpy(&id, e + 0x14, 4);
-            if (id == r.id && !(e[0x1f] & 0x04)) { found = s; break; }
+            // Not boxed; a second copy of a ring that is already on (+0x1f & 0x02, equipped) before the worn one.
+            if (id != r.id || (e[0x1f] & 0x04)) continue;
+            if (!(e[0x1f] & 0x02)) { found = s; break; }
+            if (found < 0) found = s;
         }
         if (found < 0) return "not in the bag";
         uint16_t gameSlot;
         std::memcpy(&gameSlot, entries.data() + static_cast<size_t>(found) * kDs2Entry + 0x1c, 2);
-        reinterpret_cast<void (*)(uintptr_t, int32_t, uint32_t, uint32_t)>(g_ds2Equip)(bag, r.slot, r.id, gameSlot);
+        reinterpret_cast<void (*)(uintptr_t, int32_t, uint32_t, uint32_t)>(g_ds2Equip)(bag, slot, r.id, gameSlot);
     }
     uintptr_t entry = 0;
     uint32_t id = 0;
