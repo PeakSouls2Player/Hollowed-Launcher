@@ -2886,9 +2886,8 @@ DWORD WINAPI Run(LPVOID) {
     if (!learnedAnims.empty()) Log("overlay: learned seated animations: %s", learnedAnims.c_str());
 
     // Quit Game to the title in Collection play closes the game (dscboot.ini [overlay] cross_mode, written by the launcher).
-    const bool titleExitOn = g_game == GameId::Dsr &&
-        GetPrivateProfileIntW(L"overlay", L"cross_mode", 0, SiblingPath(L"dscboot.ini").c_str()) == 1;
-    title_exit::Watch titleWatch;
+    const bool titleExitOn = GetPrivateProfileIntW(L"overlay", L"cross_mode", 0, SiblingPath(L"dscboot.ini").c_str()) == 1;
+    title_exit::Watch titleWatch(g_game == GameId::Ds2 ? 4000 : title_exit::Watch::kHoldMs);
     bool lastTitleInWorld = false;
     Tri lastTitle = Tri::Unknown;
     Log("title exit: %s", titleExitOn ? "on (Quit Game closes the game)" : "off");
@@ -3115,8 +3114,8 @@ DWORD WINAPI Run(LPVOID) {
             pipe::Send({"at_title"});
         }
         // Quit Game from the game's own menu in Collection play: the game saved and stands at its title screen. The
-        // launcher closes it and the player is back at the bonfire (title_exit_model.h). DSR only: its title signal is
-        // known (games.cpp AtTitle); a trip the launcher asked for answers with at_title above instead.
+        // launcher closes it and the player is back at the bonfire (title_exit_model.h; the title signals: games.cpp
+        // AtTitle). A trip the launcher asked for answers with at_title above instead.
         if (titleExitOn) {
             int32_t igt = -1;
             Tri title = state.AtTitle(&igt);

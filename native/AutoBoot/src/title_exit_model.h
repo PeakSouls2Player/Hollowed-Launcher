@@ -19,6 +19,9 @@ class Watch {
 public:
     static constexpr uint64_t kHoldMs = 1500;
 
+    // DS2 has no in-game-time signal: a longer hold rides out a gap between two loading phases.
+    explicit Watch(uint64_t holdMs = kHoldMs) : holdMs_(holdMs) {}
+
     // True on the one tick the launcher should be told.
     bool Update(const Tick& t) {
         if (t.inWorld) {
@@ -30,13 +33,14 @@ public:
         if (t.quitAsked) { wasInWorld_ = false; since_ = 0; return false; }
         if (!wasInWorld_ || fired_ || !t.atTitle) { since_ = 0; return false; }
         if (!since_) since_ = t.now ? t.now : 1;
-        if (t.now - since_ < kHoldMs) return false;
+        if (t.now - since_ < holdMs_) return false;
         fired_ = true;
         wasInWorld_ = false;
         return true;
     }
 
 private:
+    uint64_t holdMs_;
     bool wasInWorld_ = false;
     bool fired_ = false;
     uint64_t since_ = 0;

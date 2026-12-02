@@ -48,6 +48,13 @@ int main() {
         CHECK(Run(w, false, true, true, 2100, 4000) == 0);
         CHECK(Run(w, false, true, false, 4100, 20000) == 0);
     }
+    {   // DS2's longer hold: a 3 s gap with no player and no load flag is not the title; 4 s is.
+        Watch w(4000);
+        CHECK(Run(w, true, false, false, 1000, 2000) == 0);
+        CHECK(Run(w, false, true, false, 2100, 5100) == 0);
+        CHECK(Run(w, true, false, false, 5200, 6000) == 0);
+        CHECK(Run(w, false, true, false, 6100, 10100) == 1);
+    }
     std::printf(g_fail ? "%d FAILED\n" : "title_exit_model: all passed\n", g_fail);
     return g_fail ? 1 : 0;
 }

@@ -71,7 +71,8 @@ public static class BootCommand
                           (Firelink's is 4001950). DSR/DS2: a bonfire id. Not with --bonfire
           --fps           frame rate cap (dscboot [fps], as the launcher's Settings > Frame rate cap); 60 = as shipped.
           --perf          the in-game performance readout (dscboot [perf], as Settings > Performance): fps, standard or full
-          --cross-mode    <slot>: Collection play as the launcher boots it ([overlay] cross_mode = 1, shared_slot = slot)
+          --cross-mode    <slot|->: Collection play as the launcher boots it ([overlay] cross_mode = 1, shared_slot = slot;
+                          - leaves the slot out, so the WRONG CHARACTER guard is off)
           --ini-extra     a file whose text is appended to the dscboot.ini this boot writes, after every generated section
                           (test kits: [save] redirect = <kit.sl2>, [test] after_world = RB; see native/AutoBoot/README.md)
           --early-inject  with --start direct: on loads the boot DLL as soon as the game's loader is done (at most 2 s
@@ -149,7 +150,7 @@ public static class BootCommand
                     case "--overlay": settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true } }; break;
                     // Collection play as the launcher boots it ([overlay] cross_mode / shared_slot): the travel pages, Quit Game closing the game.
                     case "--cross-mode":
-                        settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true, CrossMode = true, SharedSlot = int.Parse(Next(), System.Globalization.CultureInfo.InvariantCulture) } };
+                        settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true, CrossMode = true, SharedSlot = Next() is "-" ? null : int.Parse(args[i], System.Globalization.CultureInfo.InvariantCulture) } };
                         break;
                     case "--rest-anims":
                         settings = settings with { Overlay = (settings.Overlay ?? new OverlaySettings()) with { Enabled = true, RestAnimations = Next() } };

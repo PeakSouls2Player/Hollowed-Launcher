@@ -215,9 +215,9 @@ Tri GameState::Loading() const {
 }
 
 
-// DSR's GameDataMan static (codex_item.cpp's pattern): every match must name the same static. Scanned at most once
-// every 5 s until found; the code is unpacked a few seconds after start.
-static uintptr_t DsrGameDataMan() {
+// The GameDataMan static: DSR codex_item.cpp's pattern (every match must name the same static), DS3 casts.cpp's
+// (SoulsGym's; the first match). Scanned at most once every 5 s until found; the code is unpacked a few seconds in.
+static uintptr_t GameDataMan(GameId game) {
     static uintptr_t at = 0;
     static ULONGLONG lastTry = 0;
     if (at) return at;
@@ -225,7 +225,8 @@ static uintptr_t DsrGameDataMan() {
     if (lastTry && now - lastTry < 5000) return 0;
     lastTry = now;
     auto image = MainModule();
-    auto m = FindAll(image, ParsePattern("48 8B 05 ?? ?? ?? ?? 48 8B 48 10 48 81 C1 80 02 00 00"), 64);
+    const bool dsr = game == GameId::Dsr;
+    auto m = FindAll(image, ParsePattern(dsr ? "48 8B 05 ?? ?? ?? ?? 48 8B 48 10 48 81 C1 80 02 00 00" : "48 8b 05 ? ? ? ? 48 85 c0 ? ? 48 8b 40 ? c3"), dsr ? 64 : 1);
     uintptr_t found = 0;
     for (auto* p : m) {
         uintptr_t r = reinterpret_cast<uintptr_t>(ResolveRelative(p, 3, 7));
@@ -233,13 +234,19 @@ static uintptr_t DsrGameDataMan() {
     }
     if (m.empty() || found == ~uintptr_t(0)) return 0;
     at = found;
-    Log("games: dsr GameDataMan at exe+0x%llx (%zu matches)", (unsigned long long)(at - reinterpret_cast<uintptr_t>(image.base)), m.size());
+    Log("games: %s GameDataMan at exe+0x%llx (%zu matches)", GameName(game), (unsigned long long)(at - reinterpret_cast<uintptr_t>(image.base)), m.size());
     return at;
 }
 
 Tri GameState::AtTitle(int32_t* igtOut) const {
-    if (game_ != GameId::Dsr) return Tri::Unknown;
-    uintptr_t stat = DsrGameDataMan();
+    if (game_ == GameId::Ds2) {
+        // No in-game time known for DS2: no player and not loading (the load flag covers deaths and warps).
+        Tri player = PlayerLoaded(), loading = Loading();
+        if (player == Tri::Unknown || loading == Tri::Unknown) return Tri::Unknown;
+        return player == Tri::No && loading == Tri::No ? Tri::Yes : Tri::No;
+    }
+    if (game_ != GameId::Dsr && game_ != GameId::Ds3) return Tri::Unknown;
+    uintptr_t stat = GameDataMan(game_);
     if (!stat) return Tri::Unknown;
     uintptr_t gdm = 0;
     if (!ReadPtr(stat, gdm)) return Tri::Unknown;
