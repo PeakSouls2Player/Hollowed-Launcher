@@ -188,6 +188,11 @@ public partial class InventoryBrowser
         else _boxNote.RemoveThemeColorOverride("font_color");
     }
 
+    /// <summary>True when the running game itself puts this item on or takes it off (live, stage 2b).</summary>
+    bool EquipsLive(OwnedItem item) =>
+        BoxAvailable && !_boxView && Loadout?.LiveGame == item.HeldIn && Box!.MovesInGame?.Invoke(item.HeldIn) == true
+        && !item.Item.InStorage && EquipInGame != null && EquipsInGame?.Invoke(item.HeldIn) == true && EquipKinds.Contains(item.Category);
+
     /// <summary>Put in box / Take out, under the card (nothing in Classic play or without a character).</summary>
     void AddBoxActions(OwnedItem? item)
     {
@@ -199,7 +204,7 @@ public partial class InventoryBrowser
             string world = DSCollection.Launcher.Model.GameInfo.Of(item.HeldIn).Name;
             int count = item.Stackable ? Math.Max(1, item.Item.Quantity) : 1;
             // Equipment, inside the game too where it takes equipment changes (DS3: stage 2b).
-            if (!item.Item.InStorage && EquipInGame is { } equip && EquipsInGame?.Invoke(item.HeldIn) == true && EquipKinds.Contains(item.Category))
+            if (EquipsLive(item) && EquipInGame is { } equip)
                 AddMoveRow(item.Equipped ? "TAKE OFF" : "EQUIP", 1, item.Equipped ? $"Off, in {world}, now" : $"On, in {world}, now", _ => equip(item.HeldIn, item, !item.Equipped));
             if (item.Item.InStorage)
                 AddMoveRow("TAKE OUT", count, $"Back in your bag in {world}, now", n => Box.WithdrawRecord(item.HeldIn, item.Item, n));
