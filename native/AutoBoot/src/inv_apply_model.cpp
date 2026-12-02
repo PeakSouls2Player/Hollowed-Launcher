@@ -54,7 +54,11 @@ std::string DsrPut(DsrHeld& held, DsrBox& box, const uint32_t* equipped, int equ
     if (qty == 0) return "nothing to move";
     if ((type & 0x0FFFFFFFu) != 0 || (type >> 28) > 4 || (type >> 28) == 3) return "not an item type";
     // An equipped item stays where it is (the game's own box does not take it either).
-    for (int k = 0; k < equippedCount; k++)
+    // Only the slots of the item's own type (ids repeat across types: Havel's Ring 100 and goods 100): 0-7 hands and ammo
+    // (type 0), 8-11 armour (1), 13-14 rings (2), 15-19 quick items (4); equip_live.h's order.
+    uint32_t kind = type >> 28;
+    int lo = kind == 0 ? 0 : kind == 1 ? 8 : kind == 2 ? 13 : 15, hi = kind == 0 ? 7 : kind == 1 ? 11 : kind == 2 ? 14 : 19;
+    for (int k = lo; k <= hi && k < equippedCount; k++)
         if (equipped[k] == id) return "it is equipped (or a worn item shares its id)";
     bool stacks = DsrStacks(type, id);
     int from = -1;
