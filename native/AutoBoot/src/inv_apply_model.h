@@ -6,8 +6,9 @@
 namespace autoboot {
 
 // Launcher box moves applied inside the running game (live sync stage 2, DSR first): the pure record work, tested
-// without a game (test/inv_apply_model_test.cpp). inv_apply.cpp reads the game's arrays, calls these on copies and
-// writes back only the records they touched. The record formats are the save's own (docs/shared-box.md and
+// without a game (test/inv_apply_model_test.cpp). inv_apply.cpp runs them on copies of the game's arrays to check a move
+// and find the record it starts from, then makes it with the game's own box calls (a direct write left DSR's box menu
+// unaware of the item, real boot 2026-12-01); the records they write are the spec of what the game writes. The record formats are the save's own (docs/shared-box.md and
 // docs/research/live-inventory.md): what the game itself writes when the player uses the Bottomless Box.
 namespace inv_apply {
 

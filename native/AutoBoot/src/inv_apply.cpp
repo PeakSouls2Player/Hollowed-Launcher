@@ -27,6 +27,12 @@ constexpr const char* kDsrGameDataPattern = "48 8B 05 ?? ?? ?? ?? 48 8B 48 10 48
 constexpr uintptr_t kInv = 0x280, kInvCount = 0x130, kInvSplit = 0x140, kInvFirst = 0x150, kInvRest = 0x158,
                     kInvNonKey = 0x160, kInvKey = 0x164, kBox = 0x560, kBoxFirst = 0x10, kBoxLast = 0x10010;
 constexpr int kBoxCap = 2048, kInvCap = 2048;
+// The game's own Bottomless Box calls (the box menu's): unique on the current build.
+constexpr const char* kDepositPattern =
+    "48 89 6c 24 10 48 89 74 24 18 48 89 7c 24 20 41 56 48 83 ec 50 45 32 f6 49 63 f8 41 8b e9 48 8b f2 4c 8b c9 45 85 c0 0f 88 ?? ?? ?? ?? 3b ba 30 01 00 00";
+constexpr const char* kWithdrawPattern =
+    "4c 8b dc 53 55 56 41 55 48 83 ec 48 49 63 d8 41 8b f1 4c 8b ea 48 8b e9 45 85 c0 0f 88 ?? ?? ?? ?? 8b 81 10 00 01 00";
+uintptr_t g_deposit = 0, g_withdraw = 0;
 
 struct Request {
     bool put = true;
@@ -53,24 +59,10 @@ void Answer(const std::string& seq, const std::string& why) {
     else pipe::Send({"inv_apply", seq, "fail", why});
 }
 
-bool Writable(uintptr_t at, size_t n) {
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (!VirtualQuery(reinterpret_cast<void*>(at), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) ||
-        !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))
-        return false;
-    return at + n <= reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
-}
-
-bool Write(uintptr_t at, const void* bytes, size_t n) {
-    if (!Writable(at, n) || ShuttingDown()) return false;
-    std::memcpy(reinterpret_cast<void*>(at), bytes, n);
-    return true;
-}
-
 std::string RunDsr(const Request& r) {
     if (!g_static) {
         auto m = FindAll(MainModule(), ParsePattern(kDsrGameDataPattern), 2);
-        if (m.size() != 1) return "GameDataMan not found";
+        if (m.empty()) return "GameDataMan not found";  // the first match, as inv_live and equip_live take it
         g_static = reinterpret_cast<uintptr_t>(ResolveRelative(m[0], 3, 7));
     }
     uintptr_t man = 0, pgd = 0;
@@ -103,17 +95,26 @@ std::string RunDsr(const Request& r) {
     std::string why = r.put ? DsrPut(held, b, equipped, nEquipped, r.type, r.id, r.qty, ht, bt)
                             : DsrTake(held, b, r.type, r.id, r.qty, ht, bt);
     if (!why.empty()) return why;
-    // Box first, then the bag: an interrupted write leaves the item in both places (found again in the bag), never in
-    // neither.
-    for (int i : bt)
-        if (!Write(box + kBoxFirst + static_cast<size_t>(i) * kDsrBoxRecord, b.records.data() + static_cast<size_t>(i) * kDsrBoxRecord, kDsrBoxRecord))
-            return "box not writable";
-    if (b.last != last && !Write(box + kBoxLast, &b.last, 4)) return "box index not writable";
-    for (int i : ht)
-        if (!Write(rest + static_cast<size_t>(i) * kDsrHeldEntry, held.entries.data() + static_cast<size_t>(i) * kDsrHeldEntry, kDsrHeldEntry))
-            return "bag not writable";
-    if (held.nonKey != nonKey && !Write(inv + kInvNonKey, &held.nonKey, 4)) return "bag count not writable";
-    return "";
+    // The model checked the move and found the record it starts from (the bag record for a put, the box record for a
+    // take). The game's own box calls make it, so the box menu, the bag's lists and the counts all follow, exactly as when
+    // the player uses the Bottomless Box: Deposit(box, inventory, bag index, qty), Withdraw(box, inventory, box index, qty)
+    // (exe+0x768100 / exe+0x768220 on the current build; found by pattern).
+    if (!g_deposit) {
+        auto d = FindAll(MainModule(), ParsePattern(kDepositPattern), 2);
+        auto w = FindAll(MainModule(), ParsePattern(kWithdrawPattern), 2);
+        if (d.size() != 1 || w.size() != 1) return "the game's box calls were not found";
+        g_deposit = reinterpret_cast<uintptr_t>(d[0]);
+        g_withdraw = reinterpret_cast<uintptr_t>(w[0]);
+        HMODULE exe = GetModuleHandleW(nullptr);
+        Log("inv apply: dsr box calls at exe+0x%llx / exe+0x%llx",
+            static_cast<unsigned long long>(g_deposit - reinterpret_cast<uintptr_t>(exe)),
+            static_cast<unsigned long long>(g_withdraw - reinterpret_cast<uintptr_t>(exe)));
+    }
+    if (ShuttingDown()) return "the game is closing";
+    using BoxCall = bool (*)(uintptr_t, uintptr_t, int32_t, int32_t);
+    int from = r.put ? ht[0] : bt[0];
+    bool ok = reinterpret_cast<BoxCall>(r.put ? g_deposit : g_withdraw)(box, inv, from, static_cast<int32_t>(r.qty));
+    return ok ? "" : "the game refused the move";
 }
 
 }  // namespace
@@ -122,7 +123,7 @@ bool Offered(GameId game) { return game == GameId::Dsr && Enabled(); }
 
 bool Accept(GameId game, const std::vector<std::string>& msg) {
     if (msg.empty() || (msg[0] != "box_put" && msg[0] != "box_take")) return false;
-    if (msg.size() < 7) return true;
+    if (msg.size() < 6) { pipe::Send({"inv_apply", msg.size() > 2 ? msg[2] : "0", "fail", "malformed move"}); return true; }
     Request r;
     r.put = msg[0] == "box_put";
     r.seq = msg[2];
