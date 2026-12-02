@@ -136,6 +136,19 @@ public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog 
     }
 
     /// <summary>Takes <paramref name="units"/> of boxed entry <paramref name="uid"/> (all when null) out of the box.</summary>
+    /// <summary>
+    /// Takes <paramref name="count"/> of a record of the running <paramref name="game"/>'s own box (the bag view shows them
+    /// with <see cref="InventoryItem.InStorage"/>) back into its bag, inside the game. Only while that game runs and takes
+    /// box moves; otherwise the shared box's Take out (<see cref="Withdraw"/>) is the way.
+    /// </summary>
+    public (bool Ok, string Message) WithdrawRecord(Game game, InventoryItem record, int? count = null)
+    {
+        if (RunningGame?.Invoke() is not Game running || running != game || !InGame(running))
+            return (false, RunningGame?.Invoke() is Game r ? WaitsFor(r) : "Take it out in the Bottomless Box view.");
+        int n = Stacks(record) ? Math.Clamp(count ?? record.Quantity, 1, Math.Max(1, record.Quantity)) : 1;
+        return MoveLive(running, record with { Quantity = n, InStorage = true }, false, n, record.Name ?? "The item");
+    }
+
     public (bool Ok, string Message) Withdraw(int uid, int? units = null)
     {
         if (RunningGame?.Invoke() is Game running)

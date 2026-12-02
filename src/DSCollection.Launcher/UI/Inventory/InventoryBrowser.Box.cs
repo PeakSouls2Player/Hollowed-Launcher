@@ -183,6 +183,20 @@ public partial class InventoryBrowser
     void AddBoxActions(OwnedItem? item)
     {
         _boxMove = null;
+        // Over a game that takes box moves (DSR: stage 2 of live sync): its own bag and box items move inside it, now,
+        // with or without a shared character.
+        if (item != null && BoxAvailable && !_boxView && Loadout?.LiveGame == item.HeldIn && Box!.MovesInGame?.Invoke(item.HeldIn) == true)
+        {
+            string world = DSCollection.Launcher.Model.GameInfo.Of(item.HeldIn).Name;
+            int count = item.Stackable ? Math.Max(1, item.Item.Quantity) : 1;
+            if (item.Item.InStorage)
+                AddMoveRow("TAKE OUT", count, $"Back in your bag in {world}, now", n => Box.WithdrawRecord(item.HeldIn, item.Item, n));
+            else if (item.Equipped)
+                AddDim($"Equipped in {world}: take it off there first.");
+            else
+                AddMoveRow("PUT IN BOX", count, $"Into the box in {world}, now", n => Box.DepositRecord(item.HeldIn, item.Item, n));
+            return;
+        }
         if (item == null || !BoxAvailable || _boxState?.Master is not { } master) return;
         if (IsBoxed(item))
         {

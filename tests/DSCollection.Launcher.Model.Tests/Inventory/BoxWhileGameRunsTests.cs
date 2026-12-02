@@ -125,6 +125,12 @@ public sealed class BoxMovesInGameTests : IDisposable
         Assert.Equal((false, SharedBoxService.WaitsFor(Game.Dsr)), box.DepositRecord(Game.Ds3, Dagger));
         box.MovesInGame = _ => false;
         Assert.Equal((false, SharedBoxService.WaitsFor(Game.Dsr)), box.DepositRecord(Game.Dsr, Dagger));
-        Assert.Equal(4, calls.Count);
+        // Out of the game's own box (the bag view's boxed records), inside the game.
+        box.MovesInGame = g => g == Game.Dsr;
+        answer = (true, "");
+        Assert.True(box.WithdrawRecord(Game.Dsr, Firebombs with { InStorage = true }, 2).Ok);
+        Assert.Equal("Dsr take Goods 292 x2", calls[^1]);
+        Assert.Equal((false, SharedBoxService.WaitsFor(Game.Dsr)), box.WithdrawRecord(Game.Ds2, Firebombs, 1));
+        Assert.Equal(5, calls.Count);
     }
 }
