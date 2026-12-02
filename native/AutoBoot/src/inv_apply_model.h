@@ -58,3 +58,15 @@ std::string Ds2Find(const std::vector<uint8_t>& bag, bool put, uint32_t id, uint
 
 }  // namespace inv_apply
 }  // namespace autoboot
+
+namespace autoboot {
+namespace inv_apply {
+
+// DS3: a list of 0x10-byte records (gaitem handle, typed id, qty, index), empty = typed 0xFFFFFFFF. The record of
+// `typed` holding at least `qty` (one at a time for a non-goods item), never one whose id is equipped (`equipped`: the 22
+// equip ids, nibble or not). "" and its position in `pos`, else why not.
+std::string Ds3Find(const std::vector<uint8_t>& records, uint32_t typed, uint32_t qty, const uint32_t* equipped,
+                    int equippedCount, int& pos);
+
+}  // namespace inv_apply
+}  // namespace autoboot

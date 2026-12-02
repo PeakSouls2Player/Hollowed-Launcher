@@ -1186,11 +1186,11 @@ public partial class LauncherRoot : Control
     (bool Ok, string Message) MoveInGame(Game game, InventoryItem item, bool toBox, int count)
     {
         if (_overlay is not { } o) return (false, "the game is not linked");
-        // The record the game holds: DSR's typed id (its reader decodes the level out of it), DS2's ItemParam id as is.
+        // The record the game holds: DSR's typed id (its reader decodes the level out of it), DS3's typed id as is.
         (int Type, int Id)? record = game switch
         {
             Game.Dsr => DSCollection.Core.Saves.LiveInventory.DsrRecordOf(item),
-            Game.Ds2 => (0, item.Id),
+            Game.Ds3 => DSCollection.Core.Saves.LiveInventory.Ds3RecordOf(item),
             _ => null,
         };
         if (record is not { } rec) return (false, "not in this game yet");

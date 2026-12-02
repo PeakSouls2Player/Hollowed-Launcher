@@ -243,3 +243,16 @@ public sealed class LiveBoxMoveTests
         }
     }
 }
+
+public sealed class LiveBoxMoveDs3Tests
+{
+    [Fact]
+    public void A_ds3_item_maps_back_to_the_record_the_game_holds()
+    {
+        foreach (var (type, id) in new (int, int)[] { (0, 2010003), (0, 2020000), (1, 24000000), (2, 20000), (2, 10060), (4, 310), (4, 151) })
+        {
+            var item = LiveInventory.ToItems(Game.Ds3, [new LiveItem(false, type, id, 1)]).Single();
+            Assert.Equal((type, id), LiveInventory.Ds3RecordOf(item));
+        }
+    }
+}

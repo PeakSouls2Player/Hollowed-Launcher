@@ -125,6 +125,19 @@ public static class LiveInventory
         _ => null,
     };
 
+    /// <summary>
+    /// The DS3 record (type nibble, id) an item of the DS3 reader stands for: its Id is the stored id as is (upgrade and
+    /// infusion digits included); covenants are rings. Null for a category DS3 does not store.
+    /// </summary>
+    public static (int Type, int Id)? Ds3RecordOf(InventoryItem item) => item.Category switch
+    {
+        ItemCategory.Weapon or ItemCategory.Ammo => (0, item.Id),
+        ItemCategory.Armor => (1, item.Id),
+        ItemCategory.Ring or ItemCategory.Other => (2, item.Id),
+        ItemCategory.Goods or ItemCategory.Spell => (4, item.Id),
+        _ => null,
+    };
+
     /// <summary>Same items in the same order (the page redraws only when this is false).</summary>
     public static bool Same(IReadOnlyList<InventoryItem>? a, IReadOnlyList<InventoryItem>? b) =>
         a != null && b != null && a.SequenceEqual(b);

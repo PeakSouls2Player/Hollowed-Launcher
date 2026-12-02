@@ -117,6 +117,53 @@ std::string RunDsr(const Request& r) {
     return ok ? "" : "the game refused the move";
 }
 
+// DS3: the storage box menu's own move (found with [trace] box, 2026-12-01: the storage menu's store and take both run
+// through it): Move(src position, src inventory, dst inventory, qty, merge) -> bool, src / dst the held inventory
+// (PGD+0x3D0) and the storage ([PGD+0x7B0]); `merge` is 0 for a store and the game's own "stacks" check of the item for
+// a take (exe+0x63fa70 on the current build), as the menu passes them. Positions are in the normal list (0x780 records).
+constexpr const char* kDs3GameDataPattern = "48 8b 05 ? ? ? ? 48 85 c0 ? ? 48 8b 40 ? c3";
+constexpr const char* kDs3MovePattern =
+    "4c 8b dc 57 41 54 41 55 41 56 41 57 48 83 ec 70 49 c7 43 a8 fe ff ff ff 49 89 5b 10 49 89 6b 18 49 89 73 20 45 8b f1 "
+    "4d 8b f8 48 8b f2 8b f9 85 c9 0f 88 ?? ?? ?? ?? 8b 82 88 00 00 00";
+constexpr const char* kDs3StacksPattern = "40 57 48 83 ec 50 8b 39 8b c7 25 00 00 00 f0 3d 00 00 00 40 75 0b b8 01 00 00 00";
+uintptr_t g_ds3Static = 0, g_ds3Move = 0, g_ds3Stacks = 0;
+
+std::string RunDs3(const Request& r) {
+    if (!g_ds3Static || !g_ds3Move || !g_ds3Stacks) {
+        auto s = FindAll(MainModule(), ParsePattern(kDs3GameDataPattern), 2);
+        auto m = FindAll(MainModule(), ParsePattern(kDs3MovePattern), 2);
+        auto k = FindAll(MainModule(), ParsePattern(kDs3StacksPattern), 2);
+        if (s.empty() || m.size() != 1 || k.size() != 1) return "the game's storage calls were not found";
+        g_ds3Static = reinterpret_cast<uintptr_t>(ResolveRelative(s[0], 3, 7));
+        g_ds3Move = reinterpret_cast<uintptr_t>(m[0]);
+        g_ds3Stacks = reinterpret_cast<uintptr_t>(k[0]);
+        HMODULE exe = GetModuleHandleW(nullptr);
+        Log("inv apply: ds3 storage move at exe+0x%llx, stacks check at exe+0x%llx",
+            static_cast<unsigned long long>(g_ds3Move - reinterpret_cast<uintptr_t>(exe)),
+            static_cast<unsigned long long>(g_ds3Stacks - reinterpret_cast<uintptr_t>(exe)));
+    }
+    uintptr_t man = 0, pgd = 0, storage = 0;
+    if (!ReadPtr(g_ds3Static, man) || !man || !ReadPtr(man + 0x10, pgd) || !pgd || !ReadPtr(pgd + 0x7B0, storage) || !storage)
+        return "no player data";
+    uintptr_t held = pgd + 0x3D0, src = r.put ? held : storage, dst = r.put ? storage : held, recs = 0;
+    if (!ReadPtr(src + 0x18, recs) || !recs) return "inventory unreadable";
+    std::vector<uint8_t> records(0x780 * 0x10);
+    if (!SafeRead(reinterpret_cast<void*>(recs), records.data(), records.size())) return "inventory unreadable";
+    uint32_t equipped[32];
+    int nEquipped = equip_live::Current(equipped, 32);
+    if (nEquipped < 22) return "equipment not read yet";
+    uint32_t typed = r.type | r.id;
+    int pos = -1;
+    std::string why = Ds3Find(records, typed, r.qty, equipped, r.put ? nEquipped : 0, pos);
+    if (!why.empty()) return why;
+    if (ShuttingDown()) return "the game is closing";
+    uint8_t merge = 0;
+    if (!r.put) merge = reinterpret_cast<int (*)(const uint32_t*)>(g_ds3Stacks)(&typed) != 0 ? 1 : 0;
+    using MoveFn = bool (*)(int32_t, uintptr_t, uintptr_t, int32_t, uint8_t);
+    bool ok = reinterpret_cast<MoveFn>(g_ds3Move)(pos, src, dst, static_cast<int32_t>(r.qty), merge);
+    return ok ? "" : "the game refused the move";
+}
+
 // NOT OFFERED (real boot 2026-12-01: DS2's Item box menu did not follow the flag). Kept as the starting point.
 // DS2: the bag [[[[GameManagerImp]+0xa8]+0x10]+0x10]+0x10 (inv_live.cpp reads the same), entries of 0x28 at
 // bag + (slot + 1) * 0x28. The Item box is the entry's own flag (+0x1f & 0x04): a move flips it, one byte, on the game
@@ -152,9 +199,9 @@ std::string RunDs2(const Request& r) {
 
 }  // namespace
 
-// DSR only: DS2's Item box menu ignored a flipped +0x1f flag in a real boot (2026-12-01: the coin stayed in the bag, the
+// DSR and DS3: DS2's Item box menu ignored a flipped +0x1f flag in a real boot (2026-12-01: the coin stayed in the bag, the
 // hammer in the box), so its box state lives elsewhere too; RunDs2 stays for that work, not offered.
-bool Offered(GameId game) { return game == GameId::Dsr && Enabled(); }
+bool Offered(GameId game) { return (game == GameId::Dsr || game == GameId::Ds3) && Enabled(); }
 
 bool Accept(GameId game, const std::vector<std::string>& msg) {
     if (msg.empty() || (msg[0] != "box_put" && msg[0] != "box_take")) return false;
@@ -184,7 +231,7 @@ void RunPending(GameId game) {
         r = g_queue.front();
         g_queue.pop_front();
     }
-    std::string why = game == GameId::Dsr ? RunDsr(r) : game == GameId::Ds2 ? RunDs2(r) : "not in this game yet";
+    std::string why = game == GameId::Dsr ? RunDsr(r) : game == GameId::Ds3 ? RunDs3(r) : "not in this game yet";
     Log("inv apply: %s %s type %x id %u x%u (seq %s): %s", GameName(game), r.put ? "put" : "take", r.type >> 28, r.id, r.qty,
         r.seq.c_str(), why.empty() ? "done" : why.c_str());
     Answer(r.seq, why);

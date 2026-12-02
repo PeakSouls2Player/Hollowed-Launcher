@@ -185,3 +185,27 @@ std::string Ds2Find(const std::vector<uint8_t>& bag, bool put, uint32_t id, uint
 
 }  // namespace inv_apply
 }  // namespace autoboot
+
+namespace autoboot {
+namespace inv_apply {
+
+std::string Ds3Find(const std::vector<uint8_t>& records, uint32_t typed, uint32_t qty, const uint32_t* equipped,
+                    int equippedCount, int& pos) {
+    pos = -1;
+    if (qty == 0 || typed == 0xFFFFFFFFu) return "nothing to move";
+    bool goods = (typed >> 28) == 4;
+    if (!goods && qty != 1) return "one at a time";
+    for (int k = 0; k < equippedCount && !goods; k++)
+        if ((equipped[k] & 0x0FFFFFFFu) == (typed & 0x0FFFFFFFu)) return "it is equipped (or a worn item shares its id)";
+    int n = static_cast<int>(records.size() / 0x10);
+    for (int i = 0; i < n; i++) {
+        uint32_t t, q;
+        std::memcpy(&t, records.data() + static_cast<size_t>(i) * 0x10 + 4, 4);
+        std::memcpy(&q, records.data() + static_cast<size_t>(i) * 0x10 + 8, 4);
+        if (t == typed && q >= qty) { pos = i; return ""; }
+    }
+    return "not there (or not that many)";
+}
+
+}  // namespace inv_apply
+}  // namespace autoboot
