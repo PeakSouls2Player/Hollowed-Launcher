@@ -1163,7 +1163,14 @@ public partial class LauncherRoot : Control
     (bool Ok, string Message) MoveInGame(Game game, InventoryItem item, bool toBox, int count)
     {
         if (_overlay is not { } o) return (false, "the game is not linked");
-        if (game != Game.Dsr || DSCollection.Core.Saves.LiveInventory.DsrRecordOf(item) is not { } rec) return (false, "not in this game yet");
+        // The record the game holds: DSR's typed id (its reader decodes the level out of it), DS2's ItemParam id as is.
+        (int Type, int Id)? record = game switch
+        {
+            Game.Dsr => DSCollection.Core.Saves.LiveInventory.DsrRecordOf(item),
+            Game.Ds2 => (0, item.Id),
+            _ => null,
+        };
+        if (record is not { } rec) return (false, "not in this game yet");
         var r = o.MoveBoxAsync(toBox, rec.Type, rec.Id, count).GetAwaiter().GetResult();
         GD.Print($"Inventory: {(toBox ? "put" : "take")} {game} {rec.Type:x}:{rec.Id} x{count} in game: {(r.Ok ? "done" : "refused")} {r.Message}");
         return r;

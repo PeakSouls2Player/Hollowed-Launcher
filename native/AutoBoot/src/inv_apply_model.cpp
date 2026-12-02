@@ -147,3 +147,41 @@ std::string DsrTake(DsrHeld& held, DsrBox& box, uint32_t type, uint32_t id, uint
 
 }  // namespace inv_apply
 }  // namespace autoboot
+
+namespace autoboot {
+namespace inv_apply {
+
+std::string Ds2Find(const std::vector<uint8_t>& bag, bool put, uint32_t id, uint32_t qty, int& slot) {
+    slot = -1;
+    if (qty == 0 || id == 0) return "nothing to move";
+    int n = static_cast<int>(bag.size() / kDs2Entry), from = -1, other = -1;
+    bool goods = false;
+    for (int i = 0; i < n; i++) {
+        const uint8_t* e = bag.data() + static_cast<size_t>(i) * kDs2Entry;
+        uint32_t eid;
+        std::memcpy(&eid, e + 0x14, 4);
+        if (eid != id) continue;
+        bool boxed = (e[0x1f] & 0x04) != 0;
+        if (boxed == !put) {
+            if (put && (e[0x1f] & 0x02)) continue;  // equipped or in a slot: never moved
+            if (from < 0) from = i;
+        } else if (other < 0) other = i;
+        goods = e[0x1e] == 8;
+    }
+    if (from < 0) return put ? "not in the bag (or equipped)" : "not in the box";
+    const uint8_t* e = bag.data() + static_cast<size_t>(from) * kDs2Entry;
+    if (e[0x1e] == 8) {
+        uint16_t have;
+        std::memcpy(&have, e + 0x20, 2);
+        if (qty != have) return "Dark Souls II moves a stack only whole";
+        if (other >= 0) return put ? "the box already has a stack of it" : "the bag already has a stack of it";
+    } else if (qty != 1) {
+        return "one at a time";
+    }
+    (void)goods;
+    slot = from;
+    return "";
+}
+
+}  // namespace inv_apply
+}  // namespace autoboot

@@ -117,9 +117,41 @@ std::string RunDsr(const Request& r) {
     return ok ? "" : "the game refused the move";
 }
 
+// DS2: the bag [[[[GameManagerImp]+0xa8]+0x10]+0x10]+0x10 (inv_live.cpp reads the same), entries of 0x28 at
+// bag + (slot + 1) * 0x28. The Item box is the entry's own flag (+0x1f & 0x04): a move flips it, one byte, on the game
+// thread. Whole entries only (Ds2Find).
+constexpr const char* kDs2GameManagerPattern = "48 8b 35 ? ? ? ? 48 8b e9 48 85 f6";
+constexpr int kDs2Slots = 0xF00;
+uintptr_t g_ds2Static = 0;
+
+std::string RunDs2(const Request& r) {
+    if (!g_ds2Static) {
+        auto m = FindAll(MainModule(), ParsePattern(kDs2GameManagerPattern), 2);
+        if (m.empty()) return "GameManagerImp not found";
+        g_ds2Static = reinterpret_cast<uintptr_t>(ResolveRelative(m[0], 3, 7));
+    }
+    uintptr_t gm = 0, a = 0, b = 0, lists = 0, bag = 0;
+    if (!ReadPtr(g_ds2Static, gm) || !gm || !ReadPtr(gm + 0xa8, a) || !a || !ReadPtr(a + 0x10, b) || !b ||
+        !ReadPtr(b + 0x10, lists) || !lists || !ReadPtr(lists + 0x10, bag) || !bag)
+        return "no bag";
+    std::vector<uint8_t> entries(static_cast<size_t>(kDs2Slots) * kDs2Entry);
+    if (!SafeRead(reinterpret_cast<void*>(bag + kDs2Entry), entries.data(), entries.size())) return "bag unreadable";
+    int slot = -1;
+    std::string why = Ds2Find(entries, r.put, r.id, r.qty, slot);
+    if (!why.empty()) return why;
+    uintptr_t flags = bag + kDs2Entry + static_cast<size_t>(slot) * kDs2Entry + 0x1f;
+    uint8_t now = entries[static_cast<size_t>(slot) * kDs2Entry + 0x1f], want = r.put ? (now | 0x04) : (now & ~0x04);
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (!VirtualQuery(reinterpret_cast<void*>(flags), &mbi, sizeof(mbi)) || mbi.State != MEM_COMMIT || (mbi.Protect & PAGE_GUARD) ||
+        !(mbi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)) || ShuttingDown())
+        return "bag not writable";
+    *reinterpret_cast<volatile uint8_t*>(flags) = want;
+    return "";
+}
+
 }  // namespace
 
-bool Offered(GameId game) { return game == GameId::Dsr && Enabled(); }
+bool Offered(GameId game) { return (game == GameId::Dsr || game == GameId::Ds2) && Enabled(); }
 
 bool Accept(GameId game, const std::vector<std::string>& msg) {
     if (msg.empty() || (msg[0] != "box_put" && msg[0] != "box_take")) return false;
@@ -149,7 +181,7 @@ void RunPending(GameId game) {
         r = g_queue.front();
         g_queue.pop_front();
     }
-    std::string why = game == GameId::Dsr ? RunDsr(r) : "not in this game yet";
+    std::string why = game == GameId::Dsr ? RunDsr(r) : game == GameId::Ds2 ? RunDs2(r) : "not in this game yet";
     Log("inv apply: %s %s type %x id %u x%u (seq %s): %s", GameName(game), r.put ? "put" : "take", r.type >> 28, r.id, r.qty,
         r.seq.c_str(), why.empty() ? "done" : why.c_str());
     Answer(r.seq, why);
