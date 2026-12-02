@@ -111,6 +111,20 @@ public static class LiveInventory
     public static IReadOnlyList<InventoryItem> Merge(IReadOnlyList<InventoryItem> saved, IReadOnlyList<InventoryItem> live, bool boxKnown) =>
         boxKnown ? live : [.. live.Where(i => !i.InStorage), .. saved.Where(i => i.InStorage)];
 
+    /// <summary>
+    /// The DSR record (type nibble, stored id) an item of the DSR reader stands for: the inverse of <see cref="ToItems"/>
+    /// for DSR (weapons and armour get their level back into the id, a Pyromancy Flame's in the hundreds). Null for a
+    /// category DSR does not store.
+    /// </summary>
+    public static (int Type, int Id)? DsrRecordOf(InventoryItem item) => item.Category switch
+    {
+        ItemCategory.Weapon or ItemCategory.Ammo => (0, DsrItemNames.EncodeWeapon(item.Id, item.Upgrade)),
+        ItemCategory.Armor => (1, item.Id + item.Upgrade),
+        ItemCategory.Ring => (2, item.Id),
+        ItemCategory.Goods or ItemCategory.Spell or ItemCategory.Other => (4, item.Id),
+        _ => null,
+    };
+
     /// <summary>Same items in the same order (the page redraws only when this is false).</summary>
     public static bool Same(IReadOnlyList<InventoryItem>? a, IReadOnlyList<InventoryItem>? b) =>
         a != null && b != null && a.SequenceEqual(b);

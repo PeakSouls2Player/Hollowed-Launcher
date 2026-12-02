@@ -29,5 +29,8 @@ bool Poll(GameId game, ULONGLONG now, bool playerLoaded, std::vector<std::string
 // The next Poll sends what it reads even when unchanged (a new launcher connection).
 void Resend();
 
+// The equip ids last read (0 before the first good read): copies at most `max`, returns how many.
+int Current(uint32_t* out, int max);
+
 }  // namespace equip_live
 }  // namespace autoboot

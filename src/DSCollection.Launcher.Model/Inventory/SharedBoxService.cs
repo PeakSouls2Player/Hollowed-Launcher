@@ -77,9 +77,37 @@ public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog 
         return list;
     }
 
+    /// <summary>
+    /// Whether box moves for <paramref name="game"/> apply inside it while it runs (its DLL offers them: dscboot
+    /// inv_apply.h; DSR so far). Set by the root; null = never.
+    /// </summary>
+    public Func<Game, bool>? MovesInGame { get; set; }
+
+    /// <summary>
+    /// Applies a move inside the running <paramref name="game"/> and waits for the game to confirm it (its answer, then its
+    /// inventory batch): the item (in that game's reader terms), true = into its box, how many. Nothing is written to
+    /// character.json: the game holds the change, the live view shows it at once and the read-back after the game exits
+    /// records it, as a move made in the game's own box menu. Set by the root.
+    /// </summary>
+    public Func<Game, InventoryItem, bool, int, (bool Ok, string Message)>? MoveInGame { get; set; }
+
+    bool InGame(Game running) => MoveInGame != null && MovesInGame?.Invoke(running) == true;
+
+    (bool Ok, string Message) MoveLive(Game running, InventoryItem item, bool toBox, int count, string name)
+    {
+        var (ok, message) = MoveInGame!(running, item, toBox, count);
+        string what = count > 1 ? $"{name} x{count}" : name;
+        string where = GameInfo.Of(running).Name;
+        if (!ok) return (false, $"Not moved: {message}.");
+        return (true, (toBox ? $"{what} went into the box in {where}, now." : $"{what} came out of the box in {where}, now.") +
+                      (message.Length > 0 ? $" ({message})" : ""));
+    }
+
+    static bool Stacks(InventoryItem i) => i.Category is ItemCategory.Goods or ItemCategory.Ammo;
+
     string? Blocked()
     {
-        if (RunningGame?.Invoke() is Game running) return WaitsFor(running);
+        if (RunningGame?.Invoke() is Game running && !InGame(running)) return WaitsFor(running);
         foreach (var g in ItemCatalog.AllGames)
             if (File.Exists(PendingSaveWrite.PathFor(store.Directory, g)))
                 return $"An earlier {GameInfo.Of(g).Name} save write was cut short. Travel there once so the launcher can finish it, then use the box.";
@@ -95,14 +123,40 @@ public sealed class SharedBoxService(CharacterStore store, ItemCatalog? catalog 
     public (bool Ok, string Message) Deposit(int uid, int? units = null) => Apply(ch => SharedBox.Deposit(ch, uid, units), true);
 
     /// <summary>Puts <paramref name="count"/> of a record of <paramref name="game"/>'s save (all when null) in the box.</summary>
-    public (bool Ok, string Message) DepositRecord(Game game, InventoryItem record, int? count = null) =>
-        Apply(ch => SharedBox.DepositRecord(ch, game, record, count), true);
+    public (bool Ok, string Message) DepositRecord(Game game, InventoryItem record, int? count = null)
+    {
+        // While a game runs: its own bag and box, inside it (only that game's items); the rest waits for it to close.
+        if (RunningGame?.Invoke() is Game running)
+        {
+            if (game != running || !InGame(running)) return (false, WaitsFor(running));
+            int n = Stacks(record) ? Math.Clamp(count ?? record.Quantity, 1, Math.Max(1, record.Quantity)) : 1;
+            return MoveLive(running, record with { Quantity = n }, true, n, record.Name ?? "The item");
+        }
+        return Apply(ch => SharedBox.DepositRecord(ch, game, record, count), true);
+    }
 
     /// <summary>Takes <paramref name="units"/> of boxed entry <paramref name="uid"/> (all when null) out of the box.</summary>
-    public (bool Ok, string Message) Withdraw(int uid, int? units = null) => Apply(ch => SharedBox.Withdraw(ch, uid, units), false);
+    public (bool Ok, string Message) Withdraw(int uid, int? units = null)
+    {
+        if (RunningGame?.Invoke() is Game running)
+        {
+            if (!InGame(running)) return (false, WaitsFor(running));
+            // The entry as the box shows it now (the live view): only what lies in the running game's own box comes out there.
+            BoxState state;
+            try { state = Load(); }
+            catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException) { return (false, ex.Message); }
+            if (state.Items.FirstOrDefault(e => e.Uid == uid) is not { } entry) return (false, "Not moved: it is not in the box.");
+            if (entry.Native != running) return (false, WaitsFor(running));
+            int n = entry.Stackable ? Math.Clamp(units ?? entry.Quantity, 1, entry.Quantity) : 1;
+            return MoveLive(running, entry.Item with { Quantity = n }, false, n, entry.Name);
+        }
+        return Apply(ch => SharedBox.Withdraw(ch, uid, units), false);
+    }
 
     (bool Ok, string Message) Apply(Func<LauncherCharacter, BoxMove> move, bool toBox)
     {
+        // character.json waits while a game runs (its moves go in game: DepositRecord, Withdraw).
+        if (RunningGame?.Invoke() is Game running) return (false, WaitsFor(running));
         try
         {
             using var held = store.Exclusive();

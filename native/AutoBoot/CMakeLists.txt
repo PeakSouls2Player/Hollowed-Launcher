@@ -41,6 +41,8 @@ add_library(dscboot SHARED
   src/embed.cpp
   src/equip_live.cpp
   src/equip_live_model.cpp
+  src/inv_apply.cpp
+  src/inv_apply_model.cpp
   src/inv_live.cpp
   src/inv_live_model.cpp
   src/dllmain.cpp

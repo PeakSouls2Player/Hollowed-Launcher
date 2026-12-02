@@ -61,6 +61,8 @@ public abstract record OverlayEvent
     /// game's own box), sent on every change. <see cref="Saves.LiveInventory"/> reads it with the save readers' rules.
     /// </summary>
     public sealed record Inventory(Game Game, IReadOnlyList<Saves.LiveItem> Items, bool BoxKnown) : OverlayEvent;
+    /// <summary>"inv_apply" &lt;seq&gt; ok | fail &lt;why&gt;: the game's answer to <see cref="OverlayProtocol.BoxMove"/>.</summary>
+    public sealed record InventoryApplied(int Seq, bool Ok, string Why) : OverlayEvent;
     /// <summary>
     /// Self-test only (dscboot [selftest] launcher_entry = 1): press <paramref name="Value"/> in the launcher as the player
     /// would. Kind "key" (a Godot key name: Escape, F1), "pad" (B, Back) or "action" (back_to_game). The launcher acts on it
@@ -155,6 +157,8 @@ public static class OverlayProtocol
                 return new OverlayEvent.InventoryPart(g2, s2, items);
             case "inv_end" when ParseGame(At(1)) is { } g3 && TryInt(At(2), out var s3):
                 return new OverlayEvent.InventoryEnd(g3, s3);
+            case "inv_apply" when TryInt(At(1), out var s4) && At(2) is "ok" or "fail":
+                return new OverlayEvent.InventoryApplied(s4, At(2) == "ok", At(3).Trim());
             case "open_launcher":
                 return new OverlayEvent.OpenLauncher();
             case "open_codex":
@@ -205,6 +209,13 @@ public static class OverlayProtocol
         Line([.. new object[] { "character", c.Name, c.Level, c.Tier }, .. c.Lines]);
 
     public static string Quitout() => Line("quitout");
+
+    /// <summary>
+    /// A launcher box move for the running game to apply (dscboot inv_apply.h): box_put (bag to the game's own box) or
+    /// box_take, then game, seq, the record type nibble (hex), the raw id and the quantity, as inv_live's records.
+    /// </summary>
+    public static string BoxMove(bool put, Game game, int seq, int type, int id, int qty) =>
+        Line(put ? "box_put" : "box_take", GameId(game), seq, type.ToString("x", CultureInfo.InvariantCulture), id, qty);
 
     /// <summary>
     /// The launcher's answer to hello: its pid and what it can do. "overlay" turns on launcher mode (F1 asks the launcher

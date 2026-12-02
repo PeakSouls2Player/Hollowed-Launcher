@@ -300,9 +300,9 @@ public partial class InventoryBrowser
 
     // ================================================================ notes
 
-    /// <summary>Over a running game the page shows it live: drags are off and the card's buttons are refused (the box service
-    /// refuses every move while a game runs: SharedBoxService.RunningGame).</summary>
-    string? LiveNote() => Loadout?.LiveGame is Game g
+    /// <summary>Over a running game the page shows it live. Where the game takes box moves (DSR: SharedBoxService.MoveInGame)
+    /// drags and the card's buttons move inside it; elsewhere every move waits for the game to close.</summary>
+    string? LiveNote() => Loadout?.LiveGame is Game g && Box?.MovesInGame?.Invoke(g) != true
         ? $"{ChipLabel(g)} is running and this page shows it live. {SharedBoxService.WaitsFor(g)}"
         : null;
 

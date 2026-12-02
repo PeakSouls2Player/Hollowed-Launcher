@@ -323,7 +323,7 @@ public partial class LauncherRoot : Control
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);
         carried.Loadout = _inventory;
         // While a game runs the box waits (the game holds its own box) and shows the master as the game has it now.
-        carried.Box = new SharedBoxService(_characters) { RunningGame = RunningGame, LiveView = LiveMasterView };
+        carried.Box = new SharedBoxService(_characters) { RunningGame = RunningGame, LiveView = LiveMasterView, MovesInGame = MovesInGame, MoveInGame = MoveInGame };
         carried.SideBySide = _ui.InventorySideBySide;
         carried.SideBySideChanged += on => { _ui.InventorySideBySide = on; _ui.Save(); };
         // Starred items: kept with the shared character, the same list on the Inventory page and Equipment's picker.
@@ -1150,6 +1150,23 @@ public partial class LauncherRoot : Control
         var folded = DSCollection.Core.Migration.LiveMaster.Fold(m, master, live.Game, live.Character, out var problem);
         if (problem != null) GD.Print($"Inventory: live {live.Game}: the box shows the character file as is ({problem})");
         return folded;
+    }
+
+    /// <summary>Whether box moves apply inside the running <paramref name="game"/> (its DLL said "box" in its hello).</summary>
+    bool MovesInGame(Game game) => _overlay is { } o && o.ConnectedGame == game && o.CanMoveBox;
+
+    /// <summary>
+    /// A box move inside the running game (stage 2 of live sync; DSR so far): the item's own record, sent over the overlay
+    /// link, answered by the game and confirmed by its next inventory batch. Runs off the main thread (the box page's
+    /// Task.Run), so it can wait.
+    /// </summary>
+    (bool Ok, string Message) MoveInGame(Game game, InventoryItem item, bool toBox, int count)
+    {
+        if (_overlay is not { } o) return (false, "the game is not linked");
+        if (game != Game.Dsr || DSCollection.Core.Saves.LiveInventory.DsrRecordOf(item) is not { } rec) return (false, "not in this game yet");
+        var r = o.MoveBoxAsync(toBox, rec.Type, rec.Id, count).GetAwaiter().GetResult();
+        GD.Print($"Inventory: {(toBox ? "put" : "take")} {game} {rec.Type:x}:{rec.Id} x{count} in game: {(r.Ok ? "done" : "refused")} {r.Message}");
+        return r;
     }
 
     /// <summary>The Collection game that is running now, if any.</summary>

@@ -38,6 +38,8 @@ ULONGLONG g_lastFind = 0, g_lastRead = 0;
 int g_findTries = 0;
 bool g_resend = true, g_loggedRaw = false, g_disabled = false, g_iniRead = false;
 std::string g_lastSent;
+uint32_t g_current[32] = {};  // the last good read, for inv_apply (an equipped item is never boxed)
+int g_currentCount = 0;
 size_t g_dsrOffset = 0;        // equip array in PlayerGameData, 0 = not found yet
 ULONGLONG g_dsrLastScan = 0;
 int g_dsrBad = 0;
@@ -172,6 +174,12 @@ bool ReadDs2(uint32_t* ids, std::string& why) {
 
 void Resend() { g_resend = true; }
 
+int Current(uint32_t* out, int max) {
+    int n = g_currentCount < max ? g_currentCount : max;
+    std::memcpy(out, g_current, sizeof(uint32_t) * static_cast<size_t>(n));
+    return n;
+}
+
 bool Poll(GameId game, ULONGLONG now, bool playerLoaded, std::vector<std::string>& message) {
     if (!g_iniRead) {
         g_iniRead = true;
@@ -199,6 +207,8 @@ bool Poll(GameId game, ULONGLONG now, bool playerLoaded, std::vector<std::string
         return false;
     }
     lastWhy.clear();
+    std::memcpy(g_current, ids, sizeof(uint32_t) * static_cast<size_t>(count));
+    g_currentCount = count;
     std::string csv = Csv(ids, static_cast<size_t>(count));
     if (!g_loggedRaw) {
         g_loggedRaw = true;

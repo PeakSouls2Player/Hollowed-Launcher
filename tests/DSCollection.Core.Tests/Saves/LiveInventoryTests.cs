@@ -215,3 +215,31 @@ public sealed class LiveInventoryTests
         Assert.NotNull(problem);
     }
 }
+
+/// <summary>Stage 2: the launcher's box moves for the running game, on the wire and as DSR records.</summary>
+public sealed class LiveBoxMoveTests
+{
+    [Fact]
+    public void Box_moves_go_out_as_the_dll_reads_them_and_its_answer_parses()
+    {
+        Assert.Equal("box_put\tdsr\t7\t4\t292\t2\n", OverlayProtocol.BoxMove(true, Game.Dsr, 7, 4, 292, 2));
+        Assert.Equal("box_take\tdsr\t8\t0\t101000\t1\n", OverlayProtocol.BoxMove(false, Game.Dsr, 8, 0, 101000, 1));
+        var ok = Assert.IsType<OverlayEvent.InventoryApplied>(OverlayProtocol.Parse("inv_apply\t7\tok"));
+        Assert.Equal((7, true), (ok.Seq, ok.Ok));
+        var no = Assert.IsType<OverlayEvent.InventoryApplied>(OverlayProtocol.Parse("inv_apply\t8\tfail\tit is equipped (or a worn item shares its id)\r"));
+        Assert.Equal((false, "it is equipped (or a worn item shares its id)"), (no.Ok, no.Why));
+        Assert.Null(OverlayProtocol.Parse("inv_apply\tx\tok"));
+        Assert.Null(OverlayProtocol.Parse("inv_apply\t3\tmaybe"));
+    }
+
+    [Fact]
+    public void A_dsr_item_maps_back_to_the_record_the_game_holds()
+    {
+        var names = new DsrItemNames();
+        foreach (var (type, stored) in new (uint, int)[] { (0x00000000, 201005), (0x00000000, 1330300), (0x00000000, 2000000), (0x10000000, 390000), (0x20000000, 100), (0x40000000, 292) })
+        {
+            var item = LiveInventory.ToItems(Game.Dsr, [new LiveItem(false, (int)(type >> 28), stored, 1)], dsr: names).Single();
+            Assert.Equal(((int)(type >> 28), stored), LiveInventory.DsrRecordOf(item));
+        }
+    }
+}

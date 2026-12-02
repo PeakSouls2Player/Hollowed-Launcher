@@ -1,0 +1,149 @@
+#include "inv_apply_model.h"
+
+#include <cstring>
+
+namespace autoboot {
+namespace inv_apply {
+
+namespace {
+
+constexpr uint32_t kEmpty = 0xFFFFFFFFu;
+
+uint32_t Get(const std::vector<uint8_t>& b, size_t at) {
+    uint32_t v;
+    std::memcpy(&v, b.data() + at, 4);
+    return v;
+}
+void Put32(std::vector<uint8_t>& b, size_t at, uint32_t v) { std::memcpy(b.data() + at, &v, 4); }
+uint16_t Get16(const std::vector<uint8_t>& b, size_t at) {
+    uint16_t v;
+    std::memcpy(&v, b.data() + at, 2);
+    return v;
+}
+void Put16(std::vector<uint8_t>& b, size_t at, uint16_t v) { std::memcpy(b.data() + at, &v, 2); }
+
+int HeldCount(const DsrHeld& h) { return static_cast<int>(h.entries.size() / kDsrHeldEntry); }
+int BoxCount(const DsrBox& b) { return static_cast<int>(b.records.size() / kDsrBoxRecord); }
+
+// Held record fields.
+size_t H(int i, size_t field) { return static_cast<size_t>(i) * kDsrHeldEntry + field; }
+size_t B(int i, size_t field) { return static_cast<size_t>(i) * kDsrBoxRecord + field; }
+
+bool HeldIs(const DsrHeld& h, int i, uint32_t type, uint32_t id) {
+    return Get(h.entries, H(i, 0)) == type && Get(h.entries, H(i, 4)) == id && Get(h.entries, H(i, 0x10)) != 0;
+}
+bool BoxIs(const DsrBox& b, int i, uint32_t typed) {
+    return Get(b.records, B(i, 0)) == typed && Get16(b.records, B(i, 0xa)) == 1;
+}
+
+void ClearBox(DsrBox& b, int i) {
+    std::memset(b.records.data() + B(i, 0), 0, kDsrBoxRecord);
+    Put32(b.records, B(i, 0), kEmpty);
+    Put32(b.records, B(i, 4), kEmpty);
+    Put32(b.records, B(i, 0xc), kEmpty);
+}
+
+}  // namespace
+
+bool DsrStacks(uint32_t type, uint32_t id) {
+    return type == 0x40000000u || (type == 0 && id >= 2000000 && id < 2200000);
+}
+
+std::string DsrPut(DsrHeld& held, DsrBox& box, const uint32_t* equipped, int equippedCount, uint32_t type, uint32_t id,
+                   uint32_t qty, std::vector<int>& heldTouched, std::vector<int>& boxTouched) {
+    if (qty == 0) return "nothing to move";
+    if ((type & 0x0FFFFFFFu) != 0 || (type >> 28) > 4 || (type >> 28) == 3) return "not an item type";
+    // An equipped item stays where it is (the game's own box does not take it either).
+    for (int k = 0; k < equippedCount; k++)
+        if (equipped[k] == id) return "it is equipped (or a worn item shares its id)";
+    bool stacks = DsrStacks(type, id);
+    int from = -1;
+    for (int i = 0; i < HeldCount(held); i++)
+        if (HeldIs(held, i, type, id) && Get(held.entries, H(i, 8)) >= (stacks ? qty : 1u)) { from = i; break; }
+    if (from < 0) return "not held (or not that many)";
+    if (from < held.split) return "a key item stays in the bag";
+    if (!stacks && qty != 1) return "one at a time";
+    uint32_t typed = type | id;
+    // Where it goes: the same stack in the box (goods), else the first free record.
+    int to = -1;
+    if (stacks)
+        for (int i = 0; i < BoxCount(box); i++)
+            if (BoxIs(box, i, typed)) { to = i; break; }
+    bool fresh = to < 0;
+    if (fresh)
+        for (int i = 0; i < BoxCount(box); i++)
+            if (Get(box.records, B(i, 0)) == kEmpty) { to = i; break; }
+    if (to < 0) return "the box is full";
+    if (!fresh && Get16(box.records, B(to, 8)) + qty > 0xFFFF) return "too many for one box stack";
+
+    if (fresh) {
+        ClearBox(box, to);
+        Put32(box.records, B(to, 0), typed);
+        Put32(box.records, B(to, 4), Get(held.entries, H(from, 0xc)));        // order: the held record's
+        Put16(box.records, B(to, 8), static_cast<uint16_t>(qty));
+        Put16(box.records, B(to, 0xa), 1);
+        Put32(box.records, B(to, 0xc), Get(held.entries, H(from, 0x14)));     // durability
+        Put32(box.records, B(to, 0x10), Get(held.entries, H(from, 0x18)));
+        if (to > box.last) box.last = to;
+    } else {
+        Put16(box.records, B(to, 8), static_cast<uint16_t>(Get16(box.records, B(to, 8)) + qty));
+    }
+    uint32_t left = Get(held.entries, H(from, 8)) - qty;
+    if (left > 0) {
+        Put32(held.entries, H(from, 8), left);
+    } else {
+        // As the game clears it: type and id 0xFFFFFFFF, quantity and exists 0; order, durability, unk stay.
+        Put32(held.entries, H(from, 0), kEmpty);
+        Put32(held.entries, H(from, 4), kEmpty);
+        Put32(held.entries, H(from, 8), 0);
+        Put32(held.entries, H(from, 0x10), 0);
+        held.nonKey--;
+    }
+    heldTouched.push_back(from);
+    boxTouched.push_back(to);
+    return "";
+}
+
+std::string DsrTake(DsrHeld& held, DsrBox& box, uint32_t type, uint32_t id, uint32_t qty, std::vector<int>& heldTouched,
+                    std::vector<int>& boxTouched) {
+    if (qty == 0) return "nothing to move";
+    if ((type & 0x0FFFFFFFu) != 0 || (type >> 28) > 4 || (type >> 28) == 3) return "not an item type";
+    bool stacks = DsrStacks(type, id);
+    if (!stacks && qty != 1) return "one at a time";
+    uint32_t typed = type | id;
+    int from = -1;
+    for (int i = 0; i < BoxCount(box); i++)
+        if (BoxIs(box, i, typed) && Get16(box.records, B(i, 8)) >= qty) { from = i; break; }
+    if (from < 0) return "not in the box (or not that many)";
+    int to = -1;
+    if (stacks)
+        for (int i = held.split; i < HeldCount(held); i++)
+            if (HeldIs(held, i, type, id)) { to = i; break; }
+    bool fresh = to < 0;
+    if (fresh)
+        for (int i = held.split; i < HeldCount(held); i++)
+            if (Get(held.entries, H(i, 0)) == kEmpty && Get(held.entries, H(i, 0x10)) == 0) { to = i; break; }
+    if (to < 0) return "the bag is full";
+
+    if (fresh) {
+        Put32(held.entries, H(to, 0), type);
+        Put32(held.entries, H(to, 4), id);
+        Put32(held.entries, H(to, 8), qty);
+        Put32(held.entries, H(to, 0xc), Get(box.records, B(from, 4)));     // order: the box record's (the held one's)
+        Put32(held.entries, H(to, 0x10), 1);
+        Put32(held.entries, H(to, 0x14), Get(box.records, B(from, 0xc)));  // durability
+        Put32(held.entries, H(to, 0x18), Get(box.records, B(from, 0x10)));
+        held.nonKey++;
+    } else {
+        Put32(held.entries, H(to, 8), Get(held.entries, H(to, 8)) + qty);
+    }
+    uint16_t left = static_cast<uint16_t>(Get16(box.records, B(from, 8)) - qty);
+    if (left > 0) Put16(box.records, B(from, 8), left);
+    else ClearBox(box, from);
+    heldTouched.push_back(to);
+    boxTouched.push_back(from);
+    return "";
+}
+
+}  // namespace inv_apply
+}  // namespace autoboot

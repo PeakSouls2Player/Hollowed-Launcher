@@ -55,6 +55,39 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
     /// <summary>Whether the connected game's hello listed the "quit" call (a quitout to its title).</summary>
     public bool CanQuitToTitle => _calls?.Contains("quit") == true;
 
+    /// <summary>Whether the connected game's hello listed "box": launcher box moves apply inside it (dscboot inv_apply.h).</summary>
+    public bool CanMoveBox => _calls?.Contains("box") == true;
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<int, TaskCompletionSource<OverlayEvent.InventoryApplied>> _pendingMoves = new();
+    private int _moveSeq;
+    private TaskCompletionSource _nextBatch = NewSignal();
+    private static TaskCompletionSource NewSignal() => new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    /// <summary>
+    /// A launcher box move applied inside the running game: sends box_put / box_take, waits for the game's answer, then
+    /// for the inventory batch that shows it (the DLL sends one on every change). <paramref name="type"/> / <paramref name="id"/>
+    /// as inv_live's records. Fails (nothing changed) on the game's refusal, a timeout or a lost link.
+    /// </summary>
+    public async Task<(bool Ok, string Message)> MoveBoxAsync(bool put, int type, int id, int qty, TimeSpan? timeout = null)
+    {
+        if (_game is not Game game || !CanMoveBox) return (false, "the running game does not take box moves");
+        int seq = Interlocked.Increment(ref _moveSeq);
+        var answer = new TaskCompletionSource<OverlayEvent.InventoryApplied>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pendingMoves[seq] = answer;
+        var batch = _nextBatch.Task;
+        try { await SendAsync(OverlayProtocol.BoxMove(put, game, seq, type, id, qty)).ConfigureAwait(false); }
+        catch (Exception ex) when (ex is IOException or ObjectDisposedException or InvalidOperationException) { _pendingMoves.TryRemove(seq, out _); return (false, $"the game could not be reached ({ex.Message})"); }
+        var wait = timeout ?? TimeSpan.FromSeconds(6);
+        if (await Task.WhenAny(answer.Task, Task.Delay(wait)).ConfigureAwait(false) != answer.Task)
+        { _pendingMoves.TryRemove(seq, out _); return (false, "the game did not answer"); }
+        var a = await answer.Task.ConfigureAwait(false);
+        if (!a.Ok) return (false, a.Why);
+        // Confirmed by what the game now holds: the next inventory batch (a batch already on its way counts too).
+        if (await Task.WhenAny(batch, Task.Delay(TimeSpan.FromSeconds(3))).ConfigureAwait(false) != batch)
+            return (true, "done in game; its inventory has not been read back yet");
+        return (true, "");
+    }
+
     /// <summary>
     /// Answer every hello with the launcher line advertising "overlay", so F1 brings the launcher up over the game
     /// (<see cref="OverlayEvent.LauncherOverlayRequested"/>) instead of the DLL's built-in panel.
@@ -105,6 +138,8 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
                 _game = null;
                 _gamePid = null;
                 _calls = null;
+                foreach (var p in _pendingMoves.Values) p.TrySetResult(new OverlayEvent.InventoryApplied(0, false, "the game closed"));
+                _pendingMoves.Clear();
                 await server.DisposeAsync().ConfigureAwait(false);
             }
         }
@@ -122,8 +157,13 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
             // The inventory comes in chunks: only the whole batch goes on.
             if (message is OverlayEvent.InventoryBegin or OverlayEvent.InventoryPart or OverlayEvent.InventoryEnd)
             {
-                if (inventory.Feed(message) is { } whole) Received?.Invoke(whole);
+                if (inventory.Feed(message) is { } whole) { Received?.Invoke(whole); Interlocked.Exchange(ref _nextBatch, NewSignal()).TrySetResult(); }
                 else if (message is OverlayEvent.InventoryEnd && inventory.Dropped is { } why) Dropped?.Invoke(why);
+                continue;
+            }
+            if (message is OverlayEvent.InventoryApplied applied)
+            {
+                if (_pendingMoves.TryRemove(applied.Seq, out var waiting)) waiting.TrySetResult(applied);
                 continue;
             }
             if (message is OverlayEvent.Hello hello)

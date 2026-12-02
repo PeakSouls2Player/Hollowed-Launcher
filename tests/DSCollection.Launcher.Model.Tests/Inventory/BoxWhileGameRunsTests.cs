@@ -88,3 +88,43 @@ public sealed class BoxWhileGameRunsTests : IDisposable
         Assert.False(store.Load()!.Item(sword)!.InBox);   // character.json is untouched
     }
 }
+
+/// <summary>Stage 2: where the running game takes box moves (DSR), the card's buttons and drags move inside it.</summary>
+public sealed class BoxMovesInGameTests : IDisposable
+{
+    readonly string _dir = Path.Combine(Path.GetTempPath(), $"box-ingame-{Guid.NewGuid():N}");
+    public void Dispose() { try { Directory.Delete(_dir, true); } catch (IOException) { } }
+
+    static readonly InventoryItem Firebombs = new(ItemCategory.Goods, 292, 3, Name: "Firebomb");
+    static readonly InventoryItem Dagger = new(ItemCategory.Weapon, 101000, 1, Name: "Parrying Dagger");
+
+    [Fact]
+    public void A_move_in_the_running_game_goes_to_the_game_and_never_to_character_json()
+    {
+        var store = new CharacterStore(_dir);
+        var calls = new List<string>();
+        (bool, string) answer = (true, "");
+        var box = new SharedBoxService(store)
+        {
+            RunningGame = () => Game.Dsr,
+            MovesInGame = g => g == Game.Dsr,
+            MoveInGame = (g, item, toBox, n) => { calls.Add($"{g} {(toBox ? "put" : "take")} {item.Category} {item.Id} x{n}"); return answer; },
+        };
+        var (ok, message) = box.DepositRecord(Game.Dsr, Firebombs, 2);
+        Assert.True(ok, message);
+        Assert.Contains("Firebomb x2 went into the box in Dark Souls Remastered", message);
+        Assert.True(box.DepositRecord(Game.Dsr, Dagger, 5).Ok);          // one at a time for a weapon
+        Assert.True(BoxDrag.Execute(box, BoxDragItem.FromBag(Game.Dsr, "Firebomb", Firebombs, null, true, false, false), 9).Ok); // clamped to 3
+        Assert.Equal(["Dsr put Goods 292 x2", "Dsr put Weapon 101000 x1", "Dsr put Goods 292 x3"], calls);
+        Assert.False(File.Exists(Path.Combine(_dir, "character.json")));
+
+        // The game refuses: nothing changes, and why is shown.
+        answer = (false, "it is equipped");
+        Assert.Equal((false, "Not moved: it is equipped."), box.DepositRecord(Game.Dsr, Dagger));
+        // Another game's bag still waits for the running one to close; so does a game that takes no moves.
+        Assert.Equal((false, SharedBoxService.WaitsFor(Game.Dsr)), box.DepositRecord(Game.Ds3, Dagger));
+        box.MovesInGame = _ => false;
+        Assert.Equal((false, SharedBoxService.WaitsFor(Game.Dsr)), box.DepositRecord(Game.Dsr, Dagger));
+        Assert.Equal(4, calls.Count);
+    }
+}

@@ -44,6 +44,7 @@
 #include "photo.h"
 #include "pipe.h"
 #include "equip_live.h"
+#include "inv_apply.h"
 #include "inv_live.h"
 #include "realinput.h"
 #include "selftest.h"
@@ -183,8 +184,10 @@ static std::string g_toastText;  // under g_modelMutex
 static ULONGLONG g_toastUntil = 0;
 
 static void SendHello() {
-    pipe::Send({"hello", GameName(g_game), std::to_string(GetCurrentProcessId()),
-                calls::OfferedCalls()});
+    // "box": launcher box moves apply in this game (inv_apply.h).
+    std::string offered = calls::OfferedCalls();
+    if (inv_apply::Offered(g_game)) offered += offered.empty() ? "box" : ",box";
+    pipe::Send({"hello", GameName(g_game), std::to_string(GetCurrentProcessId()), offered});
     pipe::Send({"rest", g_resting ? "1" : "0"});
     equip_live::Resend();  // a new launcher: tell it what is equipped
     inv_live::Resend();    // ... and what is carried
@@ -986,6 +989,7 @@ static HRESULT STDMETHODCALLTYPE PresentHook(IDXGISwapChain* chain, UINT sync, U
     if (g_imguiReady && chain == g_swapChain) {
         g_frames++;
         perfhud::OnPresent();
+        inv_apply::RunPending(g_game);  // launcher box moves, on the game's thread
         if (g_pendingTravelMenu.exchange(false)) {
             bool ok = calls::OpenTravelMenu();
             Log("overlay: Travel menu %s", ok ? "opened" : "not available");
@@ -3043,6 +3047,7 @@ DWORD WINAPI Run(LPVOID) {
                 for (auto& line : carried) pipe::Send(line);
         }
         for (auto& msg : pipe::Receive()) {
+            if (inv_apply::Accept(g_game, msg)) continue;  // box_put / box_take: queued for the Present hook
             // "photo" "on" / "off": Photo mode from the launcher over the game (it closes itself first).
             if (msg.size() >= 2 && msg[0] == "photo") {
                 photo::Request(msg[1] == "on");
