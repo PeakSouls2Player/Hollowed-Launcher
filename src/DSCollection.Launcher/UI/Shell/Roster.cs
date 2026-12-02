@@ -35,7 +35,31 @@ public sealed class Roster
 
     public event Action? Changed;
 
-    public LoadedCharacter? Of(Game game) => _byGame.GetValueOrDefault(game);
+    public LoadedCharacter? Of(Game game) => _live.GetValueOrDefault(game) ?? _byGame.GetValueOrDefault(game);
+
+    // The running game's character as it is right now (its save + live gear and items), in memory only.
+    readonly Dictionary<Game, LoadedCharacter> _live = new();
+
+    /// <summary>
+    /// While a game runs: what its character has on and carries right now (InventoryScreen's live view): <see cref="Of"/>
+    /// returns it, and the pages that listen to <see cref="LiveChanged"/> follow it at once. Null ends it (the read-back after the game exits is authoritative).
+    /// Only the Collection's slot of that game is replaced: the same slot <see cref="Of"/> would read from the save.
+    /// </summary>
+    public void SetLive(Game game, LoadedCharacter? character)
+    {
+        if (character == null) { if (!_live.Remove(game)) return; }
+        else _live[game] = character;
+        LiveChanged?.Invoke();
+    }
+
+    /// <summary>
+    /// A live character came, changed or went (<see cref="SetLive"/>). Separate from <see cref="Changed"/> (a fresh read of the
+    /// saves): only pages that show what the character carries follow it, nothing that records or writes.
+    /// </summary>
+    public event Action? LiveChanged;
+
+    /// <summary>The game whose live character the roster shows, if any.</summary>
+    public IEnumerable<Game> LiveGames => _live.Keys;
 
     public string? ProblemOf(Game game) => _problems.GetValueOrDefault(game);
 

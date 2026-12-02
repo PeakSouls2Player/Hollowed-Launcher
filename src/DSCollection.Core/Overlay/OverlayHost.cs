@@ -44,6 +44,9 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
 
     public event Action<OverlayEvent>? Received;
 
+    /// <summary>An inventory batch from the game did not add up and was dropped (why, for the log); the next one is used.</summary>
+    public event Action<string>? Dropped;
+
     public Game? ConnectedGame => _game;
 
     /// <summary>The connected game's process id from its hello; null while nothing is connected.</summary>
@@ -110,11 +113,19 @@ public sealed class OverlayHost : IOverlayLink, IAsyncDisposable
     private async Task ReadAsync(NamedPipeServerStream server, CancellationToken ct)
     {
         using var reader = new StreamReader(server, new UTF8Encoding(false), false, 4096, leaveOpen: true);
+        var inventory = new LiveInventoryAssembler();
         while (!ct.IsCancellationRequested)
         {
             var line = await reader.ReadLineAsync(ct).ConfigureAwait(false);
             if (line is null) return;
             if (OverlayProtocol.Parse(line) is not { } message) continue;
+            // The inventory comes in chunks: only the whole batch goes on.
+            if (message is OverlayEvent.InventoryBegin or OverlayEvent.InventoryPart or OverlayEvent.InventoryEnd)
+            {
+                if (inventory.Feed(message) is { } whole) Received?.Invoke(whole);
+                else if (message is OverlayEvent.InventoryEnd && inventory.Dropped is { } why) Dropped?.Invoke(why);
+                continue;
+            }
             if (message is OverlayEvent.Hello hello)
             {
                 _game = hello.Game;

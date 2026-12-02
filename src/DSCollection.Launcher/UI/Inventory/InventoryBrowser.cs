@@ -113,6 +113,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _railButtons[RailKey(_category)].SetPressedNoSignal(true);
         _worldSwitch.SelectWorld(_world);
         _roster.Changed += Reload;
+        _roster.LiveChanged += Reload;
         InventoryData.Loaded += OnDataLoaded;
         InventoryData.StatusChanged += UpdateNote;
         if (Loadout != null) Loadout.DraftChanged += OnDraftChanged;
@@ -140,6 +141,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
     public override void _ExitTree()
     {
         _roster.Changed -= Reload;
+        _roster.LiveChanged -= Reload;
         InventoryData.Loaded -= OnDataLoaded;
         InventoryData.StatusChanged -= UpdateNote;
         if (Loadout != null) Loadout.DraftChanged -= OnDraftChanged;

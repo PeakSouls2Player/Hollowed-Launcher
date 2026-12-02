@@ -285,6 +285,14 @@ public partial class LauncherRoot : Control
         _inventory.SetMode(_settings.PlayMode, _ui.ClassicGame);
         _inventory.ClassicSlotChosen += SetClassicDefault;
         _inventory.ClassicGameChosen += g => { _ui.ClassicGame = g; _ui.Save(); };
+        // The running game's character, live (gear and items): the roster's pages and the shared box follow it, in memory
+        // only; the read-back after the game exits replaces it.
+        _inventory.LiveCharacterChanged += (g, c) =>
+        {
+            _liveCharacter = c == null ? null : new LiveCharacter(g, c.Character);
+            _roster.SetLive(g, c);
+        };
+
         AddPage(_inventory);
 
         // Build planner (Character > Planner): stats and gear against all three games' requirements.
@@ -314,7 +322,8 @@ public partial class LauncherRoot : Control
         // Character > Inventory: everything carried in all three worlds; Equip changes the Equipment tab's loadout.
         var carried = new DSCollection.Launcher.UI.Inventory.InventoryBrowser(_roster, _settings);
         carried.Loadout = _inventory;
-        carried.Box = new SharedBoxService(_characters);
+        // While a game runs the box waits (the game holds its own box) and shows the master as the game has it now.
+        carried.Box = new SharedBoxService(_characters) { RunningGame = RunningGame, LiveView = LiveMasterView };
         carried.SideBySide = _ui.InventorySideBySide;
         carried.SideBySideChanged += on => { _ui.InventorySideBySide = on; _ui.Save(); };
         // Starred items: kept with the shared character, the same list on the Inventory page and Equipment's picker.
@@ -1143,6 +1152,27 @@ public partial class LauncherRoot : Control
             catch (Exception ex) { GD.PushWarning($"Exit: the mods were left mounted ({ex.Message}); the next start recovers them"); }
         }
         GetTree().Quit();
+    }
+
+    // The running game's character as Equipment shows it live (InventoryScreen.LiveCharacterChanged); null between games.
+    sealed record LiveCharacter(Game Game, GameCharacter Character);
+    volatile LiveCharacter? _liveCharacter;
+    static readonly Lazy<DSCollection.Core.Migration.Migrator?> LiveMigrator = new(() =>
+    {
+        try { return new DSCollection.Core.Migration.Migrator(); }
+        catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException) { GD.PushWarning($"live master: {ex.Message}"); return null; }
+    });
+
+    /// <summary>
+    /// The master as the running game has it now: its live character folded in on a copy (LiveMaster), never saved. Runs
+    /// off the main thread (the box reads character.json there).
+    /// </summary>
+    DSCollection.Core.Migration.LauncherCharacter LiveMasterView(DSCollection.Core.Migration.LauncherCharacter master)
+    {
+        if (_liveCharacter is not { } live || LiveMigrator.Value is not { } m) return master;
+        var folded = DSCollection.Core.Migration.LiveMaster.Fold(m, master, live.Game, live.Character, out var problem);
+        if (problem != null) GD.Print($"Inventory: live {live.Game}: the box shows the character file as is ({problem})");
+        return folded;
     }
 
     /// <summary>The Collection game that is running now, if any.</summary>

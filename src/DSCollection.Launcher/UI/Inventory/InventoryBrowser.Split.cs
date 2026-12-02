@@ -14,7 +14,7 @@ namespace DSCollection.Launcher.UI.Inventory;
 /// (<see cref="BoxDrag"/>): a stack asks how many on the card's quantity row, Shift moves it whole. The card's Put in box
 /// and Take out stay; on a pad the d-pad crosses between the grids at their edges and Y moves the item. Remembered in
 /// ui.json; a window too narrow for two grids keeps the single view with the switch. Over a running game the page is
-/// live and read-only for drags (the card's buttons still work).
+/// live and read-only (every move waits for the game to close).
 /// </summary>
 public partial class InventoryBrowser
 {
@@ -300,9 +300,10 @@ public partial class InventoryBrowser
 
     // ================================================================ notes
 
-    /// <summary>Over a running game the page shows it live: drags are off (the card's buttons still work).</summary>
+    /// <summary>Over a running game the page shows it live: drags are off and the card's buttons are refused (the box service
+    /// refuses every move while a game runs: SharedBoxService.RunningGame).</summary>
     string? LiveNote() => Loadout?.LiveGame is Game g
-        ? $"{ChipLabel(g)} is running and this page shows it live, so dragging is off. Use Put in box or Take out on the card."
+        ? $"{ChipLabel(g)} is running and this page shows it live. {SharedBoxService.WaitsFor(g)}"
         : null;
 
     /// <summary>Side by side, the box's note sits over both grids: a refused drop, a held-back box, or how it works.</summary>
