@@ -165,6 +165,7 @@ public static class Program
             "ds3-casts-table" => CastsTable.Run(args),   // dscboot-casts.tsv + a school column (Magic ezStateBehaviorType), read-only
             "port-dsr-spells" => DsrSpells.Run(),
             "port-dsr-ds2-weapons" => DsrFromDs2.Weapons(),
+            "cast-hybrids" => HybridCasting.Run(args),   // melee weapons that cast in their source game cast in DSR / DS2 (--game dsr [--dsr DIR] | --game ds2 --pack PACK --stage DIR; --apply 1)
             "port-dsr-ds2-armor" => DsrFromDs2.Armor(),
             "port-dsr-ds2-spells" => DsrFromDs2.Spells(),
             "port-dsr-movesets" => PortDsrMovesets(args),
@@ -196,7 +197,7 @@ public static class Program
     /// <summary>Every DS3→DSR step in order (weapons start from the game's params; the rest build on out\dsr).</summary>
     static int AllDsr()
     {
-        foreach (var (name, step) in new (string, Func<int>)[] { ("port-dsr-weapons", DsrWeapons.Run), ("port-dsr-armor", DsrArmor.Run), ("port-dsr-spells", DsrSpells.Run), ("port-dsr-ds2-weapons", DsrFromDs2.Weapons), ("port-dsr-ds2-armor", DsrFromDs2.Armor), ("port-dsr-ds2-spells", DsrFromDs2.Spells), ("port-dsr-icons", DsrIcons.Run),
+        foreach (var (name, step) in new (string, Func<int>)[] { ("port-dsr-weapons", DsrWeapons.Run), ("port-dsr-armor", DsrArmor.Run), ("port-dsr-spells", DsrSpells.Run), ("port-dsr-ds2-weapons", DsrFromDs2.Weapons), ("cast-hybrids", () => HybridCasting.Dsr(DsrWeapons.OutDsr(), apply: true)), ("port-dsr-ds2-armor", DsrFromDs2.Armor), ("port-dsr-ds2-spells", DsrFromDs2.Spells), ("port-dsr-icons", DsrIcons.Run),
                                                                   ("port-dsr-tags", MovesetsDsr.DsrSpecials.Tags) })   // the text from port-dsr-weapons is fresh: re-tag
         {
             Console.WriteLine($"== {name}");
