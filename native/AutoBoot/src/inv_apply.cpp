@@ -178,6 +178,58 @@ std::string RunDs3(const Request& r) {
     return moved ? "" : "the game refused the move";
 }
 
+// DSR equipment (found with [trace] box_equip + box_guard, 2026-12-01: the Equipment menu's own path): EquipByIndex(_, slot,
+// inventory index) exe+0x638000 reads the item's id from the inventory entry, calls Equip(EquipInventoryData, slot, id,
+// index, true) and the menu's refresh. Taking a piece off = equipping its naked stand-in record (900000 + 1000 * piece for
+// armour, 900000 fists for hands), which the inventory holds like any item. Judged by the equip id array (PGD+0x324).
+constexpr const char* kDsrEquipPattern =
+    "48 89 5c 24 08 57 48 83 ec 30 48 8b 05 ?? ?? ?? ?? 8b fa 48 8b 58 10 48 85 db 74 ?? 49 63 c0 48 6b c8 1c 44 3b 83 c0 03 00 00";
+uintptr_t g_dsrEquip = 0;
+
+std::string RunDsrEquip(const Request& r) {
+    if (!g_dsrEquip) {
+        auto m = FindAll(MainModule(), ParsePattern(kDsrEquipPattern), 2);
+        if (m.size() != 1) return "the game's equip call was not found";
+        g_dsrEquip = reinterpret_cast<uintptr_t>(m[0]);
+        HMODULE exe = GetModuleHandleW(nullptr);
+        Log("inv apply: dsr equip call at exe+0x%llx", static_cast<unsigned long long>(g_dsrEquip - reinterpret_cast<uintptr_t>(exe)));
+    }
+    if (!g_static) {
+        auto m = FindAll(MainModule(), ParsePattern(kDsrGameDataPattern), 2);
+        if (m.empty()) return "GameDataMan not found";
+        g_static = reinterpret_cast<uintptr_t>(ResolveRelative(m[0], 3, 7));
+    }
+    if (r.slot < 0 || r.slot > 14 || (r.slot >= 4 && r.slot <= 7) || r.slot == 12) return "not a slot the launcher sets";
+    uintptr_t man = 0, pgd = 0, rest = 0;
+    int32_t count = 0;
+    if (!ReadPtr(g_static, man) || !man || !ReadPtr(man + 0x10, pgd) || !pgd || !ReadI32(pgd + kInv + kInvCount, count) ||
+        !ReadPtr(pgd + kInv + kInvRest, rest) || !rest || count <= 0 || count > kInvCap)
+        return "inventory unreadable";
+    std::vector<uint8_t> entries(static_cast<size_t>(count) * kDsrHeldEntry);
+    if (!SafeRead(reinterpret_cast<void*>(rest), entries.data(), entries.size())) return "inventory unreadable";
+    // What goes on: the item, or for a take-off the slot's empty stand-in.
+    uint32_t type = r.type, id = r.id;
+    if (r.kind == Kind::Unequip) {
+        if (r.slot >= 8 && r.slot <= 11) { type = 0x10000000u; id = 900000u + 1000u * static_cast<uint32_t>(r.slot - 8); }
+        else if (r.slot <= 3) { type = 0; id = 900000u; }
+        else return "rings come off in the game's own menu for now";
+    }
+    int index = -1;
+    for (int i = 0; i < count; i++) {
+        uint32_t t, d, exists;
+        std::memcpy(&t, entries.data() + static_cast<size_t>(i) * kDsrHeldEntry, 4);
+        std::memcpy(&d, entries.data() + static_cast<size_t>(i) * kDsrHeldEntry + 4, 4);
+        std::memcpy(&exists, entries.data() + static_cast<size_t>(i) * kDsrHeldEntry + 0x10, 4);
+        if (t == type && d == id && exists) { index = i; break; }
+    }
+    if (index < 0) return "not in the bag";
+    if (ShuttingDown()) return "the game is closing";
+    reinterpret_cast<void (*)(uintptr_t, int32_t, int32_t)>(g_dsrEquip)(0, r.slot, index);
+    uint32_t now = 0;
+    if (!SafeRead(reinterpret_cast<void*>(pgd + 0x324 + static_cast<uintptr_t>(r.slot) * 4), &now, 4)) return "equipment unreadable";
+    return now == id ? "" : "the game did not change it";
+}
+
 // DS3 equipment (found with [trace] box_equip, 2026-12-01: equipping in the game's own Equipment menu writes the equip id
 // array from these): EquipGameData = PGD+0x228; Equip(egd, slot, item ref, inventory position, 1, true, false) exe+0x584ff0
 // with the ref built as the menu builds it (exe+0xa32290 then exe+0xa323e0); Unequip(egd, slot, true) exe+0x5828f0;
@@ -299,7 +351,7 @@ std::string RunDs2(const Request& r) {
 // All three games: each through its own box menu's code (DSR deposit / withdraw, DS3 storage move, DS2 Item box move).
 bool Offered(GameId game) { return game != GameId::Unknown && Enabled(); }
 
-bool EquipOffered(GameId game) { return game == GameId::Ds3 && Enabled(); }
+bool EquipOffered(GameId game) { return (game == GameId::Ds3 || game == GameId::Dsr) && Enabled(); }
 
 bool Accept(GameId game, const std::vector<std::string>& msg) {
     if (!msg.empty() && (msg[0] == "equip_set" || msg[0] == "equip_clear")) {
@@ -349,7 +401,7 @@ void RunPending(GameId game) {
     }
     std::string why;
     if (r.kind == Kind::Equip || r.kind == Kind::Unequip) {
-        why = game == GameId::Ds3 ? RunDs3Equip(r) : "not in this game yet";
+        why = game == GameId::Ds3 ? RunDs3Equip(r) : game == GameId::Dsr ? RunDsrEquip(r) : "not in this game yet";
         Log("inv apply: %s %s slot %d id %u (seq %s): %s", GameName(game), r.kind == Kind::Equip ? "equip" : "unequip", r.slot, r.id,
             r.seq.c_str(), why.empty() ? "done" : why.c_str());
         Answer(r.seq, why);

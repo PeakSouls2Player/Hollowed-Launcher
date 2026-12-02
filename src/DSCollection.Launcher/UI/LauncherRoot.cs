@@ -1214,9 +1214,19 @@ public partial class LauncherRoot : Control
     (bool Ok, string Message) EquipInGame(Game game, DSCollection.Launcher.Model.Inventory.OwnedItem item, bool on)
     {
         if (_overlay is not { } o) return (false, "Not changed: the game is not linked.");
-        if (game != Game.Ds3 || DSCollection.Core.Saves.LiveInventory.Ds3RecordOf(item.Item) is not { } rec) return (false, $"Not changed: {SharedBoxService.WaitsFor(game)}");
+        // The record the game holds, and its equip slots (the equip id array's order: equip_live.h).
+        bool dsr = game == Game.Dsr;
+        (int Type, int Id)? record = game switch
+        {
+            Game.Dsr => DSCollection.Core.Saves.LiveInventory.DsrRecordOf(item.Item),
+            Game.Ds3 => DSCollection.Core.Saves.LiveInventory.Ds3RecordOf(item.Item),
+            _ => null,
+        };
+        if (record is not { } rec) return (false, $"Not changed: {SharedBoxService.WaitsFor(game)}");
         var ids = _inventory.LiveEquipIds;
-        if (ids == null || ids.Count < 22) return (false, "Not changed: the game has not sent its equipment yet.");
+        if (ids == null || ids.Count < (dsr ? 20 : 22)) return (false, "Not changed: the game has not sent its equipment yet.");
+        int head = dsr ? 8 : 12;
+        int[] rings = dsr ? [13, 14] : [17, 18, 19, 20];
         int? slot;
         if (on)
         {
@@ -1224,15 +1234,15 @@ public partial class LauncherRoot : Control
             {
                 DSCollection.Launcher.Model.Inventory.OwnedCategory.Weapons or DSCollection.Launcher.Model.Inventory.OwnedCategory.Catalysts => 1,
                 DSCollection.Launcher.Model.Inventory.OwnedCategory.Shields => 0,
-                DSCollection.Launcher.Model.Inventory.OwnedCategory.Head => 12,
-                DSCollection.Launcher.Model.Inventory.OwnedCategory.Chest => 13,
-                DSCollection.Launcher.Model.Inventory.OwnedCategory.Hands => 14,
-                DSCollection.Launcher.Model.Inventory.OwnedCategory.Legs => 15,
-                DSCollection.Launcher.Model.Inventory.OwnedCategory.Rings => Enumerable.Range(17, 4).Cast<int?>().FirstOrDefault(k => ids[k!.Value] is 0 or 0xFFFFFFFF) ?? 17,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Head => head,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Chest => head + 1,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Hands => head + 2,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Legs => head + 3,
+                DSCollection.Launcher.Model.Inventory.OwnedCategory.Rings => rings.Cast<int?>().FirstOrDefault(k => ids[k!.Value] is 0 or 0xFFFFFFFF) ?? rings[0],
                 _ => null,
             };
         }
-        else slot = Enumerable.Range(0, 21).Cast<int?>().FirstOrDefault(k => (ids[k!.Value] & 0x0FFFFFFF) == (uint)rec.Id);
+        else slot = Enumerable.Range(0, dsr ? 15 : 21).Cast<int?>().FirstOrDefault(k => (ids[k!.Value] & 0x0FFFFFFF) == (uint)rec.Id);
         if (slot is not int s) return (false, on ? "Not changed: no slot for it." : "Not changed: it is not on.");
         var r = o.EquipAsync(on, s, rec.Type, rec.Id).GetAwaiter().GetResult();
         string name = item.Name;

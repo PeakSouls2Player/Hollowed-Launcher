@@ -81,6 +81,57 @@ LONG CALLBACK OnException(EXCEPTION_POINTERS* info) {
     return EXCEPTION_CONTINUE_EXECUTION;
 }
 
+// [trace] box_guard = 1: a PAGE_GUARD on the watched places' page instead of debug registers (DSR crashed twice with
+// debug registers armed, 2026-12-01). A write into [watch, watch + len) of a watched slot is recorded; the guard is put back
+// after the faulting instruction with a single step (trap flag), only on that thread.
+thread_local uintptr_t t_rearm = 0;
+std::atomic<bool> g_guard{false};
+
+bool InWatch(uintptr_t a, int& slot) {
+    for (int s = 0; s < 4; ++s)
+        if (g_watch[s] && a >= g_watch[s] && a < g_watch[s] + static_cast<uintptr_t>(g_len[s])) { slot = s; return true; }
+    return false;
+}
+
+LONG CALLBACK OnGuard(EXCEPTION_POINTERS* info) {
+    auto* rec = info->ExceptionRecord;
+    CONTEXT* c = info->ContextRecord;
+    if (rec->ExceptionCode == STATUS_GUARD_PAGE_VIOLATION && g_guard.load()) {
+        uintptr_t a = static_cast<uintptr_t>(rec->ExceptionInformation[1]);
+        bool ours = false;
+        for (int s = 0; s < 4; ++s)
+            if (g_watch[s] && (a & ~uintptr_t(0xFFF)) == (g_watch[s] & ~uintptr_t(0xFFF))) ours = true;
+        if (!ours) return EXCEPTION_CONTINUE_SEARCH;
+        int slot = -1;
+        if (rec->ExceptionInformation[0] == 1 && InWatch(a, slot) && g_armed.load()) {
+            int i = g_next.fetch_add(1);
+            if (i < kMaxHits) {
+                Hit& h = g_hits[i];
+                h.slot = slot;
+                h.rip = c->Rip;
+                int n = 0;
+                auto* sp = reinterpret_cast<const uint64_t*>(c->Rsp);
+                for (int k = 0; k < 160 && n < kRets; ++k) {
+                    uint64_t v = 0;
+                    if (!SafeRead(sp + k, &v, 8)) break;
+                    if (InModule(v)) h.rets[n++] = v;
+                }
+                for (; n < kRets; ++n) h.rets[n] = 0;
+            }
+        }
+        t_rearm = a & ~uintptr_t(0xFFF);
+        c->EFlags |= 0x100;  // one step, then the guard goes back on
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    if (rec->ExceptionCode == EXCEPTION_SINGLE_STEP && t_rearm) {
+        DWORD old = 0;
+        VirtualProtect(reinterpret_cast<void*>(t_rearm), 1, PAGE_READWRITE | PAGE_GUARD, &old);
+        t_rearm = 0;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 void ApplyAll(bool on) {
     DWORD self = GetCurrentThreadId(), pid = GetCurrentProcessId();
     HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
@@ -127,7 +178,10 @@ bool Targets(GameId game) {
             uintptr_t st = first2("48 8B 05 ?? ?? ?? ?? 48 8B 48 10 48 81 C1 80 02 00 00"), man = 0;
             if (!st || !ReadPtr(st, man) || !man || !ReadPtr(man + 0x10, base) || !base) return false;
             base += 0x324;
-            at[0] = base + 8 * 4; at[1] = base + 9 * 4; at[2] = base + 10 * 4; at[3] = base + 1 * 4;
+            // DSR crashed with four slots armed (2026-12-01, a jump to a non-module address 6 s after arming): chest id and
+            // its inventory index (the save's parallel array, +0x6C before the ids) only.
+            at[1] = base + 9 * 4; at[2] = base - 0x6C + 9 * 4;
+            names[2] = "equip chest index";
         } else if (game == GameId::Ds3) {
             uintptr_t st = first2("48 8b 05 ? ? ? ? 48 85 c0 ? ? 48 8b 40 ? c3"), man = 0;
             if (!st || !ReadPtr(st, man) || !man || !ReadPtr(man + 0x10, base) || !base) return false;
@@ -140,7 +194,7 @@ bool Targets(GameId game) {
             at[0] = base + 6 * 0x14; at[1] = base + 7 * 0x14; at[2] = base + 8 * 0x14; at[3] = base + 1 * 0x14;
         }
         for (int s = 0; s < 4; ++s) { g_watch[s] = at[s]; g_name[s] = names[s]; g_len[s] = 4; }
-        return true;
+        return g_watch[0] || g_watch[1];
     }
     auto first = [](const char* pattern) -> uintptr_t {
         auto m = FindAll(MainModule(), ParsePattern(pattern), 2);
@@ -189,20 +243,29 @@ DWORD WINAPI Run(LPVOID param) {
     g_modBase = reinterpret_cast<uint64_t>(img.base);
     g_modSize = img.size;
     for (int tries = 0; tries < 60 && !Targets(game); ++tries) Sleep(2000);
-    if (!g_watch[0]) { Log("boxtrace: targets not found; off"); return 0; }
+    if (!g_watch[0] && !g_watch[1] && !g_watch[2] && !g_watch[3]) { Log("boxtrace: targets not found; off"); return 0; }
     for (int s = 0; s < 4; ++s) {
         Remember(g_watch[s]);
         Log("boxtrace: DR%d %s at 0x%llx (%d bytes, writes)", s, g_name[s], static_cast<unsigned long long>(g_watch[s]), g_len[s]);
     }
-    if (!AddVectoredExceptionHandler(1, OnException)) { Log("boxtrace: no vectored handler; off"); return 0; }
+    bool guard = IniInt(L"box_guard", 0) != 0;
+    if (!AddVectoredExceptionHandler(1, guard ? OnGuard : OnException)) { Log("boxtrace: no vectored handler; off"); return 0; }
     g_armed = true;
-    ApplyAll(true);
+    auto Guard = [] {
+        for (int s = 0; s < 4; ++s) {
+            if (!g_watch[s]) continue;
+            DWORD old = 0;
+            VirtualProtect(reinterpret_cast<void*>(g_watch[s] & ~uintptr_t(0xFFF)), 1, PAGE_READWRITE | PAGE_GUARD, &old);
+        }
+    };
+    if (guard) { g_guard = true; Guard(); Log("boxtrace: page guard mode"); }
+    else ApplyAll(true);
     std::map<std::string, int> seen;
     int done = 0;
     ULONGLONG end = GetTickCount64() + IniInt(L"box_seconds", 1500) * 1000ull;
     while (GetTickCount64() < end && !ShuttingDown()) {
         Sleep(400);
-        ApplyAll(true);
+        if (guard) Guard(); else ApplyAll(true);
         int n = g_next.load() < kMaxHits ? g_next.load() : kMaxHits;
         for (; done < n; ++done) {
             const Hit& h = g_hits[done];
@@ -216,7 +279,8 @@ DWORD WINAPI Run(LPVOID param) {
         }
     }
     g_armed = false;
-    ApplyAll(false);
+    g_guard = false;
+    if (!guard) ApplyAll(false);
     Log("boxtrace: done (%d hits)", g_next.load());
     return 0;
 }
