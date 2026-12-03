@@ -119,6 +119,9 @@ public static class Ds3MovesetsFromDs2
             string? ourKey = cats.ByCat.TryGetValue(sp, out var ours) ? ours.Key : cats.Dropped.Where(d => d.Category == sp).Select(d => d.Key).FirstOrDefault();
             w.TemplateSpAtk = ourKey != null && TplSpAtk(ourKey) is int t0 ? t0 : sp;
             if (w.Kind != "melee") { w.Skip = $"{w.Kind}: keeps the template moveset (scope)"; continue; }
+            // 2026-12-03 (visualpass batch I): a hybrid on a DS3 casting category (Bonfire's behaviour template: Blue Flame
+            // 207, Mace of the Insolent 220, Pilgrim's Spontoon 178) keeps it: only those categories cast on R2 / L2
+            if (BehaviourFields.Ds3CastCategories.Contains(w.TemplateSpAtk)) { w.Skip = $"hybrid: keeps the DS3 casting category {w.TemplateSpAtk} (R2 / L2 cast)"; continue; }
             var wr = wac[I(r2, "weaponActionCategoryId")];
             if (wr == null) { w.Skip = $"DS2 WeaponActionCategoryParam {I(r2, "weaponActionCategoryId")} missing"; continue; }
             var leafCache = new Dictionary<int, (Ds2MoveSource.Leaf? L, string Why)>();

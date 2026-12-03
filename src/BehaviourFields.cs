@@ -18,6 +18,18 @@ public static class BehaviourFields
         ["wepmotionCategory", "guardmotionCategory", "spAtkCategory", "swordArtsParamId", "behaviorVariationId",
          "wepmotionOneHandId", "wepmotionBothHandId", "enableParry", "enableGuard"];
 
+    /// <summary>
+    /// DS3's casting categories (2026-12-03, visualpass batch I): the spAtkCategory values c0000.hks lists for melee
+    /// weapons whose R2 (right hand) / L2 (left hand) casts the attuned spell (a000_040000 -> 040300 / a000_042000 ->
+    /// 042300, FP used) instead of the heavy attack; read from the hks constant pool (the list appears 5 times in
+    /// action\script\c0000.hks). Golden Ritual Spear 178, Cleric's Candlestick 207, Immolation Tinder 217, Heysel Pick 220,
+    /// 234 (12070000, miracles), Demon's Scar 257. The cast flags (enableMagic / enableMiracle / enablePyromancy) pick the
+    /// school only: a weapon with a flag but another category never casts (Pilgrim's Spontoon, a Golden Ritual Spear clone
+    /// left at spAtkCategory 0, swung its R2). Hard-coded in the hks, so a new category cannot cast. A port that casts
+    /// keeps its vanilla hybrid's category (no own moveset category over it).
+    /// </summary>
+    public static readonly HashSet<int> Ds3CastCategories = [178, 207, 217, 220, 234, 257];
+
     /// <summary>DSR EquipParamWeapon.</summary>
     public static readonly string[] Dsr =
         ["wepmotionCategory", "guardmotionCategory", "spAtkcategory", "behaviorVariationId",
