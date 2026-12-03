@@ -61,7 +61,7 @@ public class Ds2ItemModelsTests
     [InlineData(11290000, 1290, "shield")] // Loyce Shield (vanilla): sd_1290, not the sword's wp_1290
     public void The_live_pack_gives_ported_items_their_own_models(int item, int model, string slot)
     {
-        string reg = Ds2ParamTables.DefaultRegulations[0];
+        string reg = Ds2ParamTables.DevRegulation;
         if (!File.Exists(reg)) return;  // the Collection's DS2 pack is not on this machine
         var models = Ds2ItemModels.Read([reg], Defs, Tsv);
         Assert.True(models.FromParams > 1000, $"{models.FromParams} items from the pack");
