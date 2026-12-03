@@ -30,6 +30,15 @@ public static class MovesetProbe
             foreach (int b in new[] { 0, rp, pel })
                 if (b >= 0 && s.Tracks.TryGetValue(b, out var tr)) bones += $" {src.Skeleton.Names[b]} t0 ({tr[0].T[0]:0.00},{tr[0].T[1]:0.00},{tr[0].T[2]:0.00}) tN ({tr[^1].T[0]:0.00},{tr[^1].T[1]:0.00},{tr[^1].T[2]:0.00});";
             Console.WriteLine($"{l}: {r.How} clip {r.ClipId}: {clip.Duration:0.00}s {clip.NumFrames}f; {root}; hits {hits}; JT {jt};{bones}");
+            // GEARPORT_PROBE_EVENTS=1 (queue 2026-12-03, Sanctum Repeating Crossbow): every TAE event of the entry (type, window,
+            // first int params), e.g. to see how a crossbow shot fires its bolts
+            if (Environment.GetEnvironmentVariable("GEARPORT_PROBE_EVENTS") == "1")
+                foreach (var e in ev.Where(e => e.Type != 0))
+                {
+                    var pb = e.GetParameterBytes(false);
+                    var ints = Enumerable.Range(0, Math.Min(6, pb.Length / 4)).Select(i => BitConverter.ToInt32(pb, i * 4));
+                    Console.WriteLine($"    event {e.Type} [{e.StartTime:0.000}-{e.EndTime:0.000}] {string.Join(" ", ints)}");
+                }
             // world-rotation speed of the arm bones per frame (a decode glitch shows as a spike that returns; a swing as a ramp)
             var br = Ds1AnimBridge.Bridge(s);
             var pose = Lordran.Tools.Formats.Morpheme.MorphemePose.From(Ds1RigAnims.WithDs2Names(br.Skeleton));

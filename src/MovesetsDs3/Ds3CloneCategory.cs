@@ -14,6 +14,9 @@ namespace GearPort.MovesetsDs3;
 /// <see cref="Ds3Behavior.MaxCmsgChildren"/> per selector, checked before anything is written). The weapon family
 /// (ID..ID+9999) gets spAtkCategory N and the --set fields. Writes DIR\Data0.bdt, DIR\chr\c0000.anibnd.dcx and
 /// DIR\chr\c0000.behbnd.dcx in place (run it on a copy); without --apply 1 only the report.
+/// --replace-from F2 [--replace L,L...] (queue 2026-12-03, Sanctum Repeating Crossbow): the listed entries come from aF2 instead
+/// (its events, importing aF2's clip; registered on aF2's selector children), e.g. a294 (Repeat Fire art) with a084's triple
+/// shots. Without --replace it lists both TAEs' entries and their bullet events (type 2: judge) and writes nothing.
 /// </summary>
 public static class Ds3CloneCategory
 {
@@ -26,6 +29,8 @@ public static class Ds3CloneCategory
         var drop = P.GetValueOrDefault("drop", "")!.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToHashSet();
         string sets = P.GetValueOrDefault("set", "") ?? "";
         bool apply = P.GetValueOrDefault("apply") == "1";
+        int from2 = P.TryGetValue("replace-from", out var rf) ? int.Parse(rf) : -1;
+        var replace = P.GetValueOrDefault("replace", "")!.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToHashSet();
 
         var reg = new Ds1ToDs3.Ds3Regulation(Path.Combine(build, "Data0.bdt"));
         var wp = reg["EquipParamWeapon"];
@@ -42,6 +47,23 @@ public static class Ds3CloneCategory
         if (b.UsedCategories().Contains(to)) throw new InvalidDataException($"c0000.behbnd has a{to:D3} clips already");
         var src = ani.Files.FirstOrDefault(f => Leaf(f).Equals($"a{from:D2}.tae", StringComparison.OrdinalIgnoreCase) || Leaf(f).Equals($"a{from:D3}.tae", StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidDataException($"no a{from}.tae");
+
+        TAE? t2 = null;
+        if (from2 > 0)
+        {
+            var src2 = ani.Files.FirstOrDefault(f => Leaf(f).Equals($"a{from2:D2}.tae", StringComparison.OrdinalIgnoreCase) || Leaf(f).Equals($"a{from2:D3}.tae", StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException($"no a{from2}.tae");
+            t2 = TAE.Read(src2.Bytes);
+            if (replace.Count == 0)
+            {
+                static string Shots(TAE.Animation a) => string.Join(" ", a.Events.Where(e => e.Type == 2).Select(e => BitConverter.ToInt32(e.GetParameterBytes(false), 8)));
+                foreach (var (name, tt) in new[] { ($"a{from}", TAE.Read(src.Bytes)), ($"a{from2}", t2) })
+                    Console.WriteLine($"{name}: " + string.Join(", ", tt.Animations.Select(a => $"{a.ID:D6}" + (Shots(a) is { Length: > 0 } s ? $" [judge {s}]" : ""))));
+                return 0;
+            }
+            var miss = replace.Where(l => !t2.Animations.Any(a => a.ID == l)).ToList();
+            if (miss.Count > 0) throw new InvalidDataException($"a{from2} has no {string.Join(",", miss)}");
+        }
 
         // regulation: the weapon families
         var notes = new List<string>();
@@ -69,16 +91,26 @@ public static class Ds3CloneCategory
         var t = TAE.Read(src.Bytes);
         t.ID = 2000 + to;
         int dropped = t.Animations.RemoveAll(a => drop.Contains(a.ID));
-        foreach (var an in t.Animations)
+        // --replace: those entries from aF2 (own clips import aF2's clip)
+        if (t2 != null)
+            foreach (long l in replace)
+            {
+                t.Animations.RemoveAll(a => a.ID == l);
+                var a2 = t2.Animations.First(a => a.ID == l);
+                if (a2.MiniHeader is TAE.Animation.AnimMiniHeader.Standard s2 && (!s2.ImportsHKX || s2.ImportHKXSourceAnimID <= 0)) { s2.ImportsHKX = true; s2.ImportHKXSourceAnimID = from2 * 1_000_000 + (int)l; }
+                t.Animations.Add(a2);
+            }
+        t.Animations.Sort((x, y) => x.ID.CompareTo(y.ID));
+        foreach (var an in t.Animations.Where(a => !replace.Contains(a.ID)))
             // own clip = Standard without an import, or with ImportsHKX set but no source (a137 033500 is one)
             if (an.MiniHeader is TAE.Animation.AnimMiniHeader.Standard st && (!st.ImportsHKX || st.ImportHKXSourceAnimID <= 0)) { st.ImportsHKX = true; st.ImportHKXSourceAnimID = from * 1_000_000 + (int)an.ID; }
         string dir = src.Name[..(src.Name.Length - Leaf(src).Length)];
         ani.Files.Add(new BinderFile(src.Flags, 5_000_000 + to, dir + $"a{to:D3}.tae", t.Write()));
         ani.Files.Sort((x, y) => x.ID.CompareTo(y.ID));
-        Console.WriteLine($"a{to:D3}.tae: {t.Animations.Count} entries from a{from:D3} ({dropped} dropped: {string.Join(",", drop.Order())})");
+        Console.WriteLine($"a{to:D3}.tae: {t.Animations.Count} entries from a{from:D3} ({dropped} dropped: {string.Join(",", drop.Order())}" + (replace.Count > 0 ? $"; {replace.Count} from a{from2:D3}: {string.Join(",", replace.Order())}" : "") + ")");
 
         // behaviour
-        var regs = t.Animations.Select(an => new Ds3Behavior.Registration(to, (int)an.ID, new List<int> { from, motion })).ToList();
+        var regs = t.Animations.Select(an => new Ds3Behavior.Registration(to, (int)an.ID, replace.Contains(an.ID) ? new List<int> { from2, motion } : new List<int> { from, motion })).ToList();
         var counts = b.Register(regs, out var names);
         b.Save(names);
         int none = counts.Count(kv => kv.Value == 0);
