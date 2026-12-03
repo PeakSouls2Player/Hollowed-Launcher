@@ -301,24 +301,24 @@ public sealed class LauncherSettings
 
     /// <summary>
     /// DS1's item data for the Inventory, read-only: GameParam (the Collection's DSR mod output first, so its ported rows
-    /// are known, then the install), the install's paramdefs, the item texts (same order) and the menu folder (icons).
+    /// are known, then the install), the install's paramdefs, the item texts (same order) and the menu folders, same order
+    /// (icons: GearPort's out\dsr\menu adds the ported items' icons to the DLC layout and menu_5, see <see cref="Items.Ds1IconFiles"/>).
     /// </summary>
     public Items.Ds1ItemSources ResolveDs1ItemSources()
     {
         string install = InstallDirOf(Game.Dsr), mod = ModSourceRoots().DsrSource;
         string[] roots = [mod, install];
         string paramdef = Path.Combine(install, "paramdef", "paramdef.paramdefbnd.dcx");
-        string menu = Path.Combine(install, "menu");
         return new(
             roots.Select(r => Path.Combine(r, "param", "GameParam", "GameParam.parambnd.dcx")).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             File.Exists(paramdef) ? paramdef : null,
             roots.Select(r => Path.Combine(r, "msg", "ENGLISH", "item.msgbnd.dcx")).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            File.Exists(Path.Combine(menu, "menu.drb")) ? menu : null);
+            roots.Select(r => Path.Combine(r, "menu")).Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     /// <summary>
-    /// DS2's item data for the Inventory, read-only. The install's regulation is encrypted, so the params come from the
-    /// mods' unencrypted ones: Echoes of Lordran's pack, GearPort's output, the regulation the Echoes loader last loaded.
+    /// DS2's item data for the Inventory, read-only. The params come from the mods' regulations: Echoes of Lordran's pack
+    /// (encrypted like the game's; <see cref="Items.Ds2ItemCatalog"/> decrypts it), GearPort's output, the regulation the Echoes loader last loaded.
     /// Texts and icons: the pack's menu folder, then the unpacked DS2 menu folders (<see cref="ResolveDs2MenuDirs"/>).
     /// </summary>
     public Items.Ds2ItemSources ResolveDs2ItemSources()

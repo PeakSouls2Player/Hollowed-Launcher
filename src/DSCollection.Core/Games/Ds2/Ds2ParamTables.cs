@@ -101,7 +101,7 @@ public sealed class Ds2ParamTables
     /// from 1). Same cipher as data/items/standard/tools/Ds2RegulationCipher.cs (key from Smithbox's Keys.DS2_REGULATION_KEY);
     /// decrypt only, the tag is not checked.
     /// </summary>
-    static byte[] Plain(byte[] file)
+    public static byte[] Plain(byte[] file)
     {
         if (file.AsSpan().StartsWith("DCX\0"u8) || file.AsSpan().StartsWith("BND4"u8)) return file;
         var key = Convert.FromHexString("40178130DF0A94543309E171ECBF254C");

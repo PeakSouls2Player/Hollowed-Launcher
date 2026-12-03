@@ -4,8 +4,8 @@ using SoulsFormats;
 namespace DSCollection.Launcher.Model.Items;
 
 /// <summary>
-/// DS2 item numbers and texts from an unencrypted regulation (regulation.bnd: the mods' own, as the install's is
-/// encrypted) with data/ref/paramdefs/DS2S, and the unpacked menu\text\english FMGs (itemname, simpleexplanation,
+/// DS2 item numbers and texts from a regulation (the Echoes of Lordran pack's enc_regulation.bnd.dcx, decrypted; or an
+/// unencrypted regulation.bnd) with data/ref/paramdefs/DS2S, and the unpacked menu\text\english FMGs (itemname, simpleexplanation,
 /// detailedexplanation), keyed by the ItemParam id the save stores. ItemParam links each item to its WeaponParam,
 /// ArmorParam, RingParam or SpellParam row.
 /// Weapons: attack per element (WeaponReinforceParam's minimum at +0 and maximum at its last level, times the element's
@@ -27,8 +27,10 @@ public sealed class Ds2ItemCatalog : IItemCatalog
         foreach (var path in regulations.Where(File.Exists))
         {
             BND4 reg;
-            try { reg = BND4.Read(path); }
-            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException) { continue; }  // encrypted (the install's)
+            // The Echoes of Lordran pack's title\enc_regulation.bnd.dcx is encrypted like the game's (it holds the DS1 ports'
+            // rows, ids 24xxxxxx, and their iconIds): decrypted here as Ds2ParamTables does.
+            try { reg = BND4.Read(DSCollection.Core.Games.Ds2.Ds2ParamTables.Plain(File.ReadAllBytes(path))); }
+            catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException or ArgumentException or NotSupportedException) { continue; }  // unreadable
             void Load(string name, Dictionary<int, PARAM.Row> into)
             {
                 var file = reg.Files.FirstOrDefault(f => Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')).Equals(name, StringComparison.OrdinalIgnoreCase));
