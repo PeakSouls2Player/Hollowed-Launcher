@@ -98,7 +98,8 @@ public static class Program
             "shield-frame" => ShieldFrame.Run(args),   // model frame facts: node transforms, raw mesh bounds, dummies (read-only)
             "ds3-set" => Ds3Set.Run(args),
             "ds3-cmsg-top" => MovesetsDs3.Ds3CmsgTop.Run(args),   // queue 2026-12-03: fullest DS3 attack selectors (read-only)
-            "ds2-set" => Ds2Set.Run(args),   // queue 2026-12-03: test-package cells in a DS2 enc_regulation
+            "ds2-set" => Ds2Set.Run(args),
+            "icon-check" => IconCheck.Run(),   // queue 2026-12-03: every ported item's own inventory icon in DS3 / DS2 / DSR (read-only)   // queue 2026-12-03: test-package cells in a DS2 enc_regulation
             "ds3-regdiff" => Ds3RegDiff.Run(args),
             "ds2-regdiff" => Ds3RegDiff.Run(args),
             "spell-bullet-probe" => SpellBulletProbe.Run(),
