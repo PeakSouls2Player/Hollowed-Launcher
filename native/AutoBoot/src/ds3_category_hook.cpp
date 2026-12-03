@@ -138,6 +138,22 @@ int Detour(void* chr, int hand, int requestedId) {
 // from 0x140D91AF7), for the armed character ([self+8] = the character ResolveAnim gets).
 int CallbackDetour(void* self, int type, int animId) {
     int r = g_callbackOriginal(self, type, animId);
+    // probe_idle: the idle-category step (offsetType 11 = idle category + 300) for any character, deduplicated per
+    // (character, animId, result): stock DS3 should give 300000000-316000000 offsets where the a3xx clips exist
+    if (g_probeIdle > 0 && type == 11) {
+        static void* lastSelf[64];
+        static int lastAnim[64], lastR[64], nSeen = 0;
+        bool seen = false;
+        for (int i = 0; i < nSeen && !seen; ++i) seen = lastSelf[i] == self && lastAnim[i] == animId && lastR[i] == r;
+        if (!seen && nSeen < 64) {
+            lastSelf[nSeen] = self; lastAnim[nSeen] = animId; lastR[nSeen] = r; ++nSeen;
+            uintptr_t chr = 0;
+            ReadPtr(reinterpret_cast<uintptr_t>(self) + 8, chr);
+            if (g_idleLines.fetch_add(1) < g_probeIdle)
+                Log("ds3_category_hook: idle step chr %p offsetType 11 animId %d -> category offset %d", reinterpret_cast<void*>(chr),
+                    animId, r);
+        }
+    }
     void* armed = g_armedChr.load();
     uintptr_t chr = 0;
     if (armed && self && ReadPtr(reinterpret_cast<uintptr_t>(self) + 8, chr) && reinterpret_cast<void*>(chr) == armed && type != 11 && Debug())
