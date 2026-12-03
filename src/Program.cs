@@ -94,6 +94,7 @@ public static class Program
             "dsr-spell-names" => DsrKitClones.Names(args),
             "dsr-params-with" => DsrKitClones.ParamsWith(args),
             "row-diff" => RowDiff.Run(args),
+            "shield-frame" => ShieldFrame.Run(args),   // model frame facts: node transforms, raw mesh bounds, dummies (read-only)
             "ds3-set" => Ds3Set.Run(args),
             "ds3-regdiff" => Ds3RegDiff.Run(args),
             "ds2-regdiff" => Ds3RegDiff.Run(args),

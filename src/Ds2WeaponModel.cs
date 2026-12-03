@@ -14,8 +14,8 @@ namespace GearPort;
 /// <list type="bullet">
 /// <item>Frame (OBSERVED on shared weapons, Claymore DS3 wp_a_0602 vs DS2 wp_1820 and Uchigatana wp_a_0500 vs
 /// wp_1700): same grip origin and blade axis (-Y), but DS3 lays the blade flat across X where DS2 lays it across Z, so
-/// weapons turn 90° about Y: (x, y, z) → (-z, y, x) (a rotation, so face winding holds). Shields (Buckler wp_a_2000 vs
-/// sd_1000) already share DS2's frame.</item>
+/// weapons turn 90° about Y: (x, y, z) → (-z, y, x) (a rotation, so face winding holds). Shields turn a quarter about Z,
+/// (x, y, z) → (-y, x, z) (2026-12-03; before, they were taken unturned from the round Buckler wp_a_2000 vs sd_1000).</item>
 /// <item>Only the main FLVER (binder id 200) is ported; DS3's second model (201: sheaths, "saya") has no DS2 slot.</item>
 /// <item>Textures: DS3 albedo _a → DS2 _d (DXT1, DXT5 when it has alpha); DS3 BC7 normal _n (X = R, Y = G) → DS2
 /// DXT5nm (X = A, Y = G); DS3 reflectance _r → DS2 specular _s (both are specular colour). Each DS3 material keeps its
@@ -147,8 +147,12 @@ public static class Ds2WeaponModel
         // -X; FistFrame), not its sword frame, so the sword turn left DS3 fists a quarter turn off on the hand (knuckles and
         // claws out of the back of the hand). On such a template DS3 geometry takes (x, y, z) -> (-y, -z, x).
         bool fist = !shield && !headUp && FistFrame.IsDs2Fist(dst);
-        Vector3 Turn(Vector3 p) => shield ? p : headUp ? new Vector3(-p.Z, -p.Y, -p.X) : fist ? FistFrame.ToDs2(p) : new Vector3(-p.Z, p.Y, p.X);
-        Vector4 Turn4(Vector4 p) => shield ? p : new Vector4(Turn(new Vector3(p.X, p.Y, p.Z)), p.W);
+        // 2026-12-03 (everyitem gd1: the Giant Door Shield floated a body-width off the arm): DS2 builds every shield face toward
+        // -Z with its long end toward -Y, DS3 face toward -Z with its long end toward -X (Bonfire Ds2WeaponDummies.Frame, the
+        // DS2 -> DS3 turn (y, -x, z) checked in game in everyitem v011). DS3 shields here turn the inverse quarter about Z,
+        // (x, y, z) -> (-y, x, z): long end to -Y, face kept (Giant Door wp_a_1612: long X 1.63 m -> Y, as Havel's sd_1590).
+        Vector3 Turn(Vector3 p) => shield ? new Vector3(-p.Y, p.X, p.Z) : headUp ? new Vector3(-p.Z, -p.Y, -p.X) : fist ? FistFrame.ToDs2(p) : new Vector3(-p.Z, p.Y, p.X);
+        Vector4 Turn4(Vector4 p) => new Vector4(Turn(new Vector3(p.X, p.Y, p.Z)), p.W);
         var meshes = new List<FLVER2.Mesh>();
         // DS3 keeps a static mesh in the local space of the node its vertices name (v20014: bone index = node index, or
         // through the mesh's palette); DS2's template meshes are in model space, so the node's world transform is baked in
@@ -164,13 +168,32 @@ public static class Ds2WeaponModel
         // palette size), and a DS3 source value larger than the palette read garbage bone indices. Fixed below; boot-checked
         // in run 20 (whips, greatbows, War Banner, Butcher Knife and 21 other models with oversize Unk06).
         const bool skinFix = true;
+        Vector3 hMin = src.Header.BoundingBoxMin - new Vector3(0.01f), hMax = src.Header.BoundingBoxMax + new Vector3(0.01f);
+        bool Inside(Vector3 q) => q.X >= hMin.X && q.Y >= hMin.Y && q.Z >= hMin.Z && q.X <= hMax.X && q.Y <= hMax.Y && q.Z <= hMax.Z;
+        static bool Contains(FLVER.Node n, Vector3 q) => q.X >= n.BoundingBoxMin.X - 0.01f && q.Y >= n.BoundingBoxMin.Y - 0.01f && q.Z >= n.BoundingBoxMin.Z - 0.01f
+            && q.X <= n.BoundingBoxMax.X + 0.01f && q.Y <= n.BoundingBoxMax.Y + 0.01f && q.Z <= n.BoundingBoxMax.Z + 0.01f;
         Matrix4x4 VertexWorld(FLVER2.Mesh mesh, FLVER.Vertex v)
         {
             int Node(int k) => mesh.BoneIndices.Count > 0 ? mesh.BoneIndices[Math.Min(v.BoneIndices[k], mesh.BoneIndices.Count - 1)] : v.BoneIndices[k];
             // run 19: a skinned (Dynamic 1) mesh's vertices are already in model (bind) space (as in DsrWeaponModel) - only on
             // the templates verified in game (SkinFixTemplates); elsewhere the earlier transform is kept (see below)
             if (skinFix && mesh.Dynamic == 1 && v.BoneWeights[0] > 0) return Matrix4x4.Identity;
-            if (mesh.Dynamic == 0 || v.BoneWeights[0] <= 0) return World(Node(0));
+            // 2026-12-03: a static mesh hangs on its own node (Mesh.NodeIndex), not on the node its vertices' bone index 0 names
+            // (0 = Model_Dmy on most parts): only the own node's transform brings the vertices into the header's bounds. Giant Door
+            // wp_a_1612 keeps its vertices 4.4 m off on node 1 (T 1.65, 0.06, -4.12), so the DS2 shield hung 4 m off the arm;
+            // shield-frame --scan lists the 9 ported parts where the two differ (Wolf Knight's Greatsword 0.75 m, others 0-0.2 m).
+            if (mesh.Dynamic == 0)
+            {
+                // Wargod Wooden Shield wp_a_2129: one static mesh on node 0 also holds the strap, stored in node 1's frame (raw
+                // -2.5..0.5 / -5..3.9, node 1 scales it by 0.08): a vertex the own node leaves outside the header's bounds is
+                // taken by the node whose stored bounds hold it
+                var own = World(mesh.NodeIndex);
+                if (Inside(Vector3.Transform(v.Position, own))) return own;
+                for (int i = 0; i < src.Nodes.Count; i++)
+                    if (i != mesh.NodeIndex && src.Nodes[i].BoundingBoxMin.X <= src.Nodes[i].BoundingBoxMax.X && Contains(src.Nodes[i], v.Position) && Inside(Vector3.Transform(v.Position, World(i)))) return World(i);
+                return own;
+            }
+            if (v.BoneWeights[0] <= 0) return World(Node(0));
             var sum = new Matrix4x4();
             for (int k = 0; k < 4; k++) if (v.BoneWeights[k] > 0) sum += World(Node(k)) * v.BoneWeights[k];
             return sum;
@@ -235,7 +258,10 @@ public static class Ds2WeaponModel
             if (p >= 0) return oldMax > 1e-4f ? p * newMax / oldMax : p;
             return oldMin < -1e-4f ? p * newMin / oldMin : p;
         }
-        foreach (var d in dst.Dummies)
+        // 2026-12-03: a shield's attach dummies 1 (grip) and 2 stay where the template has them: DS2 puts dummy 2 at the same
+        // place on every shield whatever its size (78 vanilla sd_ models: (0, -0.054, 0.057) or (0, 0.048, 0.053)); stretched
+        // with a template only 0.6-1.4 cm deep it went up to 0.6 m off the shield (Kite Shield sd_9007: z 0.57)
+        foreach (var d in dst.Dummies.Where(d => !(shield && d.ReferenceID is 1 or 2)))
             d.Position = new Vector3(Stretch(d.Position.X, tMin.X, tMax.X, min.X, max.X), Stretch(d.Position.Y, tMin.Y, tMax.Y, min.Y, max.Y), Stretch(d.Position.Z, tMin.Z, tMax.Z, min.Z, max.Z));
         return dst;
     }
