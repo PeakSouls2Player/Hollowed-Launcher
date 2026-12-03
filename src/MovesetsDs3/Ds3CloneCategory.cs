@@ -1,0 +1,96 @@
+using SoulsFormats;
+using static GearPort.Cells;
+
+namespace GearPort.MovesetsDs3;
+
+/// <summary>
+/// <c>ds3-clone-category --build DIR --from F --to N --weapons ID[+ID] [--drop L,L...] [--set field=v;field=v] [--apply 1]</c>
+/// (2026-12-03, hks casting pass): gives weapons a copy of a vanilla moveset category under a new number, so that DS3's
+/// c0000.hks can treat the new number differently from F (the hks patch in scratch\everyitem\hks adds N to its
+/// hard-coded casting / twinblade lists; F itself stays as vanilla). aN.tae = aF.tae with TAE id 2000 + N, every own-clip
+/// entry importing aF's clip (as port-ds3-specials' "N&lt;-F"), minus the --drop local ids (entries the new category never
+/// plays, e.g. the R2 heavies of a casting weapon: R2 casts; dropped ids fall back to the row's wepmotionCategory, as every
+/// override-only category does). Each kept entry is registered in c0000.behbnd (a clone of aF's selector child; at most
+/// <see cref="Ds3Behavior.MaxCmsgChildren"/> per selector, checked before anything is written). The weapon family
+/// (ID..ID+9999) gets spAtkCategory N and the --set fields. Writes DIR\Data0.bdt, DIR\chr\c0000.anibnd.dcx and
+/// DIR\chr\c0000.behbnd.dcx in place (run it on a copy); without --apply 1 only the report.
+/// </summary>
+public static class Ds3CloneCategory
+{
+    public static int Run(string[] args)
+    {
+        var P = Program.Paths;
+        string build = P["build"];
+        int from = int.Parse(P["from"]), to = int.Parse(P["to"]);
+        var weapons = P["weapons"].Split('+').Select(int.Parse).ToList();
+        var drop = P.GetValueOrDefault("drop", "")!.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).ToHashSet();
+        string sets = P.GetValueOrDefault("set", "") ?? "";
+        bool apply = P.GetValueOrDefault("apply") == "1";
+
+        var reg = new Ds1ToDs3.Ds3Regulation(Path.Combine(build, "Data0.bdt"));
+        var wp = reg["EquipParamWeapon"];
+        string aniPath = Path.Combine(build, "chr", "c0000.anibnd.dcx"), behPath = Path.Combine(build, "chr", "c0000.behbnd.dcx");
+        var (ani, aniComp) = Ds3MovesetCore.ReadBnd(aniPath);
+        var (beh, behComp) = Ds3MovesetCore.ReadBnd(behPath);
+
+        static string Leaf(BinderFile f) => Path.GetFileName(f.Name.Replace('\\', '/'));
+        if (ani.Files.Any(f => f.ID == 5_000_000 + to || Leaf(f).Equals($"a{to:D3}.tae", StringComparison.OrdinalIgnoreCase)))
+            throw new InvalidDataException($"a{to:D3}.tae exists already");
+        var users = wp.Rows.Where(r => I(r, "spAtkCategory") == to).Select(r => r.ID).ToList();
+        if (users.Count > 0) throw new InvalidDataException($"category {to} is used by EquipParamWeapon {string.Join(",", users.Take(5))}");
+        var b = new Ds3Behavior(beh);
+        if (b.UsedCategories().Contains(to)) throw new InvalidDataException($"c0000.behbnd has a{to:D3} clips already");
+        var src = ani.Files.FirstOrDefault(f => Leaf(f).Equals($"a{from:D2}.tae", StringComparison.OrdinalIgnoreCase) || Leaf(f).Equals($"a{from:D3}.tae", StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException($"no a{from}.tae");
+
+        // regulation: the weapon families
+        var notes = new List<string>();
+        int motion = -1;
+        foreach (int wid in weapons)
+        {
+            var fam = wp.Rows.Where(r => r.ID >= wid && r.ID < wid + 10000).ToList();
+            if (fam.Count == 0) throw new InvalidDataException($"no weapon row {wid}");
+            foreach (var r in fam)
+            {
+                if (I(r, "spAtkCategory") != from) throw new InvalidDataException($"{r.ID} has spAtkCategory {I(r, "spAtkCategory")}, not {from}");
+                Set(r, "spAtkCategory", to);
+                foreach (var kv in sets.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(x => x.Split('=')))
+                {
+                    if (!Has(r, kv[0])) throw new InvalidDataException($"EquipParamWeapon has no field {kv[0]}");
+                    notes.Add($"{r.ID} {kv[0]} {Get(r, kv[0])}->{kv[1]}");
+                    Set(r, kv[0], double.Parse(kv[1], System.Globalization.CultureInfo.InvariantCulture));
+                }
+                motion = I(r, "wepmotionCategory");
+            }
+            Console.WriteLine($"{wid}: {fam.Count} row(s) spAtkCategory {from} -> {to}");
+        }
+
+        // TAE clone
+        var t = TAE.Read(src.Bytes);
+        t.ID = 2000 + to;
+        int dropped = t.Animations.RemoveAll(a => drop.Contains(a.ID));
+        foreach (var an in t.Animations)
+            // own clip = Standard without an import, or with ImportsHKX set but no source (a137 033500 is one)
+            if (an.MiniHeader is TAE.Animation.AnimMiniHeader.Standard st && (!st.ImportsHKX || st.ImportHKXSourceAnimID <= 0)) { st.ImportsHKX = true; st.ImportHKXSourceAnimID = from * 1_000_000 + (int)an.ID; }
+        string dir = src.Name[..(src.Name.Length - Leaf(src).Length)];
+        ani.Files.Add(new BinderFile(src.Flags, 5_000_000 + to, dir + $"a{to:D3}.tae", t.Write()));
+        ani.Files.Sort((x, y) => x.ID.CompareTo(y.ID));
+        Console.WriteLine($"a{to:D3}.tae: {t.Animations.Count} entries from a{from:D3} ({dropped} dropped: {string.Join(",", drop.Order())})");
+
+        // behaviour
+        var regs = t.Animations.Select(an => new Ds3Behavior.Registration(to, (int)an.ID, new List<int> { from, motion })).ToList();
+        var counts = b.Register(regs, out var names);
+        b.Save(names);
+        int none = counts.Count(kv => kv.Value == 0);
+        Console.WriteLine($"behaviour: {regs.Count} entries, {counts.Values.Sum()} selector slots, {none} without a weapon selector (TAE-only)");
+        int maxKids = Ds3Behavior.CheckCapacity(beh, "ds3-clone-category");
+        Console.WriteLine($"behaviour: largest attack selector {maxKids} clips (limit {Ds3Behavior.MaxCmsgChildren})");
+        foreach (var n in notes) Console.WriteLine("  " + n);
+        if (!apply) { Console.WriteLine("report only (--apply 1 writes)"); return 0; }
+        reg.Save("EquipParamWeapon");
+        File.WriteAllBytes(aniPath, aniComp != null ? DCX.Compress(ani.Write(), aniComp) : ani.Write());
+        File.WriteAllBytes(behPath, behComp != null ? DCX.Compress(beh.Write(), behComp) : beh.Write());
+        Console.WriteLine($"written: {Path.Combine(build, "Data0.bdt")}, {aniPath}, {behPath}");
+        return 0;
+    }
+}

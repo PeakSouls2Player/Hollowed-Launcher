@@ -113,6 +113,7 @@ public static class Program
             "ds2-apply-spell-casts" => Movesets.Ds2MovesetPorter.ApplySpellCastsCommand(),
             "ds3-clip-triggers" => MovesetsDs3.Ds3ClipTriggers.Run(args),
             "ds3-category-trim" => MovesetsDs3.Ds3CategoryTrim.Run(args),
+            "ds3-clone-category" => MovesetsDs3.Ds3CloneCategory.Run(args),   // a vanilla category under a new number (hks casting pass)
             "ds3-effective-diff" => MovesetsDs3.Ds3EffectiveDiff.Run(args),
             "gfx-abc" => GfxAbc.Run(args),
             "gfx-sprites" => GfxAbc.Sprites(args),
