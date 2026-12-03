@@ -241,6 +241,55 @@ void IdleProbe(void* cmsg, uint8_t idx) {
     }
 }
 
+// dump_bundles (2026-12-03): at the behaviour link step (0x14114CCB0, rcx = the object whose animation bundles give every clip
+// generator its animationInternalId), once per object: the bundles (name, size, running base) and the position of every
+// name that starts with a29 / a30 / a31 (ported 290-299 and vanilla a300-a316, our 317), so a missing a298_034000 shows.
+using LinkFn = uintptr_t (*)(void* holder, void* graph, void* out);
+LinkFn g_linkOriginal = nullptr;
+int g_dumpBundles = 0;
+std::atomic<int> g_bundleLines{0};
+void* g_dumped[8];
+std::atomic<int> g_nDumped{0};
+
+uintptr_t LinkDetour(void* holder, void* graph, void* out) {
+    if (holder && g_dumpBundles > 0) {
+        bool seen = false;
+        int nd = g_nDumped.load();
+        for (int i = 0; i < nd && i < 8; ++i) seen |= g_dumped[i] == holder;
+        if (!seen && nd < 8) {
+            g_dumped[g_nDumped.fetch_add(1) % 8] = holder;
+            uintptr_t h = reinterpret_cast<uintptr_t>(holder), arr = 0;
+            int32_t nb = 0;
+            if (ReadPtr(h + 0x30, arr) && arr && ReadI32(h + 0x38, nb) && nb > 0 && nb < 4096) {
+                Log("ds3_category_hook: bundles holder %p: %d bundle(s)", holder, nb);
+                int base = 0;
+                for (int b = 0; b < nb; ++b) {
+                    uintptr_t rec = arr + 0x18 * b, bn = 0, names = 0;
+                    int32_t cnt = 0;
+                    char bname[64] = {};
+                    if (ReadPtr(rec, bn) && (bn & ~uintptr_t(1))) SafeRead(reinterpret_cast<void*>(bn & ~uintptr_t(1)), bname, 63);
+                    ReadPtr(rec + 8, names);
+                    ReadI32(rec + 0x10, cnt);
+                    if (g_bundleLines.fetch_add(1) < g_dumpBundles)
+                        Log("ds3_category_hook: bundle %d '%s' names %d base %d", b, bname, cnt, base);
+                    for (int i = 0; names && i < cnt && i < 200000; ++i) {
+                        uintptr_t sp = 0;
+                        char nm[24] = {};
+                        if (!ReadPtr(names + 8 * i, sp) || !(sp & ~uintptr_t(1))) continue;
+                        SafeRead(reinterpret_cast<void*>(sp & ~uintptr_t(1)), nm, 23);
+                        if (nm[0] == 'a' && ((nm[1] == '2' && nm[2] == '9') || (nm[1] == '3' && (nm[2] == '0' || nm[2] == '1'))) &&
+                            g_bundleLines.fetch_add(1) < g_dumpBundles)
+                            Log("ds3_category_hook: bundle %d #%d (id %d) %s", b, i, base + i, nm);
+                    }
+                    base += cnt;
+                }
+                Log("ds3_category_hook: bundles holder %p: %d names in all", holder, base);
+            }
+        }
+    }
+    return g_linkOriginal(holder, graph, out);
+}
+
 uint8_t* FindOne(const ModuleImage& img, const char* pat) {
     auto pattern = ParsePattern(pat);
     auto hits = FindAll(img, pattern, 2);
@@ -290,6 +339,11 @@ DWORD WINAPI HookThread(LPVOID) {
     for (const auto& m : g_map)
         Log("ds3_category_hook: on: ResolveAnim at %p; weapon family %d -> category %d (%zu ids)", fn, m.family, m.category,
             LocalsOf(m.category).size());
+    if (g_dumpBundles > 0) {
+        uint8_t* link = FindOne(img, kLink);
+        bool ok = link && Hook(link, reinterpret_cast<void*>(&LinkDetour), reinterpret_cast<void**>(&g_linkOriginal), "link");
+        Log("ds3_category_hook: dump_bundles %d: link %p (%s)", g_dumpBundles, link, ok ? "on" : "off");
+    }
     if (g_debug > 0 || g_probeIdle > 0) {
         uint8_t* cb = FindOne(img, kCallback);
         uint8_t* sel = FindOne(img, kSelect);
@@ -314,7 +368,8 @@ void Start(GameId game) {
     g_map.erase(std::remove_if(g_map.begin(), g_map.end(), [](const Mapping& m) { return LocalsOf(m.category).empty(); }),
                 g_map.end());
     g_probeIdle = static_cast<int>(GetPrivateProfileIntW(L"ds3_category_hook", L"probe_idle", 0, SiblingPath(L"dscboot.ini").c_str()));
-    if (g_map.empty() && g_probeIdle <= 0) {
+    g_dumpBundles = static_cast<int>(GetPrivateProfileIntW(L"ds3_category_hook", L"dump_bundles", 0, SiblingPath(L"dscboot.ini").c_str()));
+    if (g_map.empty() && g_probeIdle <= 0 && g_dumpBundles <= 0) {
         Log("ds3_category_hook: off (no [ds3_category_hook] map)");
         return;
     }

@@ -45,6 +45,9 @@ constexpr int kHasAnimCall = 0x128;  // e8 rel32            call HasAnim(table, 
 // (0x140F17190), both unique in 1.15.2.
 constexpr const char* kCallback =
     "40 57 48 83 EC 30 48 C7 44 24 20 FE FF FF FF 48 89 5C 24 40 48 89 74 24 50 41 8B F0 48 8B D9 33 FF 83 EA 0B";
+// The behaviour link step that gives clip generators their animationInternalId from the animation bundles (0x14114CCB0).
+constexpr const char* kLink =
+    "48 85 D2 0F 84 ?? ?? ?? ?? 48 8B C4 55 53 56 48 8D A8 F8 FD FF FF 48 81 EC F0 02 00 00 48 89 78 08 4C 89 60 E0 48 8B F1";
 constexpr const char* kSelect =
     "40 53 48 83 EC 30 8B 81 9C 00 00 00 4C 8B CA 8B 91 98 00 00 00 0F 57 DB 48 8B D9 41 83 C8 FF 49 8B C9 89 44 24 20 E8";
 
