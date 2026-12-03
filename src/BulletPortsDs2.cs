@@ -64,6 +64,17 @@ public static class BulletPortsDs2
         var reg = BND4.Read(Ds2RegulationCipher.Decrypt(encrypted));
         var ds2 = GameParams.LoadDs2(reg, Program.Paths["smithbox"]);
         var bl = ds2["BulletParam"]; var dmg = ds2["PlayerDamageParam"]; var wam = ds2["WeaponAttackMotionParam"];
+        // Rules/bullet-durability-ds2.tsv (2026-12-03, checks m2c / m2e): per line, the durabilityDamage every damage row of its
+        // bullet (main + children) gets when it scales with the weapon (damageRate > 0) and is 0: a weapon-scaled bullet whose
+        // damage row has durabilityDamage 0 did not fire in DS2 (m2e); no vanilla main bullet damage row has 0. Value = the source move's own
+        // per-use cost mapped to DS2 by the weapon's durability ratio, else 1.
+        var durRule = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "bullet-durability-ds2.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#'))
+            .Select(l => l.Split('\t')).Where(c => c[0] != "line").ToDictionary(c => c[0], c => int.Parse(c[1]));
+        void Durability(string key, int id)
+        {
+            if (!durRule.TryGetValue(key, out int v)) return;
+            foreach (var r in dmg.Rows.Where(r => r.ID >= id && r.ID < id + 4 && Get(r, "damageRate") > 0 && I(r, "durabilityDamage") == 0)) Set(r, "durabilityDamage", v);
+        }
         var log = new List<string> { "anim\twhat\tbullet\ttemplate\twamRows\tresult" };
         int failed = 0;
         static double D(string s) => double.Parse(s, System.Globalization.CultureInfo.InvariantCulture);
@@ -100,7 +111,7 @@ public static class BulletPortsDs2
                 if (c[7] != "-1") Set(d, "damageRate", D(c[7]));
                 if (c[8] != "-1") Set(d, "damage01", D(c[8]));
                 if (c[9] != "-1") Set(d, "radius", D(c[9]));
-                bl.Rows.Add(b); dmg.Rows.Add(d);
+                bl.Rows.Add(b); dmg.Rows.Add(d); Durability($"anim {anim}", id);
                 // every attack motion of the ported animation fires it from slot 0
                 var rows = wam.Rows.Where(r => I(r, "attackAnim") == anim).ToList();
                 if (rows.Count == 0) { log.Add(Log("-", "FAILED: no WeaponAttackMotionParam row plays this animation")); failed++; continue; }
@@ -176,7 +187,7 @@ public static class BulletPortsDs2
                 }
                 int wamSrc = Col(16) == "-" ? 0 : int.Parse(Col(16));
                 bool clearOthers = Col(17) == "clear";
-                bl.Rows.Add(b); dmg.Rows.Add(d);
+                bl.Rows.Add(b); dmg.Rows.Add(d); Durability($"weapon {weapon}", id);
                 var nc = Clone(wac, src, wacId, $"[GearPort] {c[1]} (clone of {cur})");
                 var clones = new Dictionary<int, int>();
                 foreach (var cell in nc.Cells.Where(x => x.Def.InternalName.StartsWith("atkId") && pattern.IsMatch(x.Def.InternalName)))
