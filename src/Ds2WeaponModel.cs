@@ -157,8 +157,8 @@ public static class Ds2WeaponModel
         // vanilla DS2 shield stands straight (normal (0, 0, -1) within 2 degrees, all 87 sd_ models). On a greatshield
         // template - DS2's greatshield grip frame, dummy 1 forward (0, -0.174, 0.985) / up (-1, 0, 0), 17 vanilla models,
         // where the other shields have (0, 0.174, 0.985) / (1, 0, 0) - the turned plate is stood up: rotated about X through the
-        // grip (dummy 1, the origin) until its normal has no Y, so the grip-to-plate distance stays DS3's own. A plate too thick
-        // to read a normal from (smallest spread over 35% of the middle one) takes 20 degrees, the median of the measured ports.
+        // grip (dummy 1, the origin) until its normal has no Y, so the grip-to-plate distance stays DS3's own. A lean read as
+        // over 35 degrees (none of the 13 ports today: 10-27) is taken as a misread and gets 20, the median of the measured ports.
         Vector3 Quarter(Vector3 p) => new(-p.Y, p.X, p.Z);
         var stand = Matrix4x4.Identity;   // set below, once VertexWorld can place the source vertices
         Vector3 Turn(Vector3 p) => shield ? Vector3.Transform(Quarter(p), stand) : headUp ? new Vector3(-p.Z, -p.Y, -p.X) : fist ? FistFrame.ToDs2(p) : new Vector3(-p.Z, p.Y, p.X);
@@ -226,7 +226,8 @@ public static class Ds2WeaponModel
             var plate = ShieldLean.Of(src.Meshes.Where(m => m.FaceSets.Count > 0).Select(m => (
                 (IReadOnlyList<Vector3>)m.Vertices.Select(v => Quarter(Vector3.Transform(v.Position, VertexWorld(m, v)))).ToList(),
                 (IReadOnlyList<int>)(m.FaceSets.FirstOrDefault(f => f.Flags == FLVER2.FaceSet.FSFlags.None) ?? m.FaceSets[0]).Triangulate(allowPrimitiveRestarts: true, includeDegenerateFaces: false))));
-            float a = plate.Spread2 > 0.35f * plate.Spread1 ? -20f * MathF.PI / 180f : MathF.Atan(plate.Normal.Y / plate.Normal.Z);
+            float a = MathF.Atan(plate.Normal.Y / plate.Normal.Z);
+            if (MathF.Abs(a) > 35f * MathF.PI / 180f) a = -20f * MathF.PI / 180f;
             stand = Matrix4x4.CreateRotationX(a);
         }
         foreach (var sMesh in src.Meshes)
