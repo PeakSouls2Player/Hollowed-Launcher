@@ -90,6 +90,13 @@ public partial class LauncherRoot : Control
     /// me3's own last output lines for a DS3 start it refused (me3 exits 0 then, e.g. "require_steam"), from its
     /// last-launch.log; null for other games or when there is nothing to show.
     /// </summary>
+    /// <summary>
+    /// DSC_BOOT_INI_EXTRA=&lt;file&gt; (test runs only, DevHooks): dscboot.ini text added to every boot the launcher makes, as
+    /// <c>dsc boot --ini-extra</c> does: a real Travel test plays a copied save through its [save] redirect (required = 1).
+    /// </summary>
+    static string? TestBootIni() =>
+        DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_BOOT_INI_EXTRA") is { Length: > 0 } f && File.Exists(f) ? File.ReadAllText(f) : null;
+
     string? StarterOutput(Game game)
     {
         try
@@ -536,6 +543,7 @@ public partial class LauncherRoot : Control
                     OfflineConfirmed = boot.OfflineConfirmed,
                     ServerBlock = boot.ServerBlock,
                     RequireServerBlock = boot.RequireServerBlock,
+                    ExtraIni = TestBootIni(),
                 }), ct);
                 if (result.Outcome == BootOutcome.ServerBlockFailed) throw new InvalidOperationException(result.Detail);
                 // The game crashed before it reached the world: the trip failed, whatever the launch's "started" says.

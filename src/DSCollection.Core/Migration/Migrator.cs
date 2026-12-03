@@ -1214,6 +1214,189 @@ public sealed class Migrator
         return new ReadBackReport(ch, sync.Kind, notes, problems, changed);
     }
 
+    /// <summary>
+    /// A stale slot (written at an older revision; the master changed in another game since) whose items changed in the
+    /// game after the launcher wrote it: what changed there is folded into the master as changes, so that
+    /// <see cref="Plan"/> can then write the master over the slot without losing it (the slot's real contents win for
+    /// items, as in a read-back). A full read-back cannot be used: the master's newer stats, souls and loadout must stay.
+    /// Changes are taken against what the launcher wrote (the link's snapshot), never as absolute amounts, so items used up
+    /// or sold in another game since are not brought back: a written copy that is gone leaves the master, an upgraded one
+    /// takes the game's level, a stack takes the difference, anything new joins the master. Refused (problems, master
+    /// unchanged) when the slot's stats changed or a soul-value conversion is unsettled: those cannot be matched up safely.
+    /// With nothing changed it returns the character as it is (Changed false).
+    /// </summary>
+    public ReadBackReport ReconcileStaleItems(LauncherCharacter character, Game game, GameCharacter now)
+    {
+        var notes = new List<string>();
+        if (now.Game != game || !character.Links.TryGetValue(game, out var link0) || link0.Slot != now.Slot || !link0.ItemsTracked)
+            return new ReadBackReport(character, SyncKind.Unchanged, notes, [], false);
+        var ch = character.Clone();
+        NormalizeKeys(ch, notes);
+        var link = ch.Links[game];
+        var vault = ch.Vault(game);
+        if (UnsyncedChanges(game, link, now, vault.Storage).Count == 0) return new ReadBackReport(character, SyncKind.Unchanged, [], [], false);
+        if (link.WrittenStats is { } ws && !StatTranslator.StatsOf(now).SequenceEqual(ws))
+            return new ReadBackReport(character, SyncKind.Refused, notes, [$"{game} slot {link.Slot}: its stats changed in the game since the launcher wrote it, and the master changed in another game since, so the two cannot be matched up"], false);
+        if (link.Conversion != null)
+            return new ReadBackReport(character, SyncKind.Refused, notes, [$"{game} slot {link.Slot}: an unsettled soul-value conversion is in the slot"], false);
+
+        // What the slot holds now, read as UnsyncedChanges reads it (the slot's own items and game-bound ones left out).
+        bool nativeBox = SharedBox.NativeBox(game);
+        var actual = new List<(InventoryItem It, CatalogItem Item, int Qty)>();
+        var own = link.SlotOwn.Select(x => (x.Category, x.Id)).ToList();
+        foreach (var it in now.Inventory.Where(i => !i.InStorage))
+        {
+            var hit = _catalog.Find(game, it);
+            if (hit == null || hit.Item.Scope == ItemScope.GameBound || own.Remove((it.Category, it.Id))) continue;
+            actual.Add((it, hit.Item, hit.Item.Stackable ? it.Quantity : 1));
+        }
+        if (nativeBox)
+        {
+            var ownLeft = vault.Storage.Select(CopyOf).ToList();
+            foreach (var it in now.Inventory.Where(i => i.InStorage))
+            {
+                var hit = _catalog.Find(game, it);
+                if (hit == null || hit.Item.Scope == ItemScope.GameBound) continue;
+                int q = (hit.Item.Stackable ? it.Quantity : 1) - TakeOwn(ownLeft, it, hit.Item.Stackable);
+                if (q > 0) actual.Add((it, hit.Item, q));
+            }
+        }
+
+        var newWritten = new List<WrittenItem>();
+        var used = new HashSet<InventoryItem>(ReferenceEqualityComparer.Instance);
+        bool changed = false;
+
+        // ---- one copy: the same record, then the same item changed in the game, else gone
+        var copies = link.WrittenItems.Where(w => _catalog[w.Key]?.Stackable != true).ToList();
+        var left = new List<WrittenItem>();
+        foreach (var w in copies)
+        {
+            bool Exact((InventoryItem It, CatalogItem Item, int Qty) a) => !used.Contains(a.It) && !a.Item.Stackable && a.It.Category == w.Category
+                && a.It.Id == w.Id && a.It.Upgrade == w.Upgrade && a.It.Infusion == w.Infusion;
+            var hit = actual.FirstOrDefault(a => Exact(a) && a.It.InStorage == w.InBox);
+            if (hit.It == null) hit = actual.FirstOrDefault(Exact);
+            if (hit.It == null) { left.Add(w); continue; }
+            used.Add(hit.It);
+            newWritten.Add(Written(w.Uid, w.Key, hit.It));
+            if (hit.It.InStorage != w.InBox && ch.Item(w.Uid) is { } moved)
+            {
+                moved.InBox = hit.It.InStorage;
+                moved.BoxedUtc = moved.InBox ? DateTimeOffset.UtcNow : null;
+                changed = true;
+                notes.Add($"{hit.Item.Name} was {(moved.InBox ? "put in" : "taken out of")} the {game} box");
+            }
+        }
+        foreach (var w in left)
+        {
+            var e = ch.Item(w.Uid);
+            var hit = actual.FirstOrDefault(a => !used.Contains(a.It) && !a.Item.Stackable && (a.Item.Key == w.Key ||
+                (a.It.Category == w.Category && ItemCatalog.BaseId(game, a.It.Category, a.It.Id) == ItemCatalog.BaseId(game, w.Category, w.Id))));
+            string name = _catalog[w.Key]?.Name ?? w.Key;
+            if (hit.It != null)
+            {
+                used.Add(hit.It);
+                if (e != null)
+                {
+                    e.Native = new NativeState { Game = game, Id = hit.It.Id, Level = hit.It.Upgrade, Infusion = hit.It.Infusion };
+                    e.InBox = hit.It.InStorage;
+                    newWritten.Add(Written(e.Uid, e.Key, hit.It));
+                    notes.Add($"{name}: +{w.Upgrade} -> +{hit.It.Upgrade}{(hit.It.Infusion != null ? " " + hit.It.Infusion : "")} in {game}");
+                }
+                else used.Remove(hit.It);   // its entry left the master since: the record is new to it below
+                changed = true;
+                continue;
+            }
+            if (e != null)
+            {
+                ch.Inventory.Remove(e);
+                ch.Loadout.Remove(e.Uid);
+                notes.Add($"{name}{(w.Upgrade > 0 ? $" +{w.Upgrade}" : "")} is gone from {game} (sold, dropped or used there): removed from the master");
+                changed = true;
+            }
+        }
+
+        // ---- stacks: the difference against what was written, per item and place (bag or the game's box)
+        var stackWritten = link.WrittenItems.Where(w => _catalog[w.Key]?.Stackable == true).ToList();
+        var stackKeys = stackWritten.Select(w => (Category: w.Category, Id: w.Id, InBox: w.InBox))
+            .Union(actual.Where(a => a.Item.Stackable).Select(a => (Category: a.It.Category, Id: a.It.Id, InBox: a.It.InStorage))).ToList();
+        foreach (var k in stackKeys)
+        {
+            var recs = actual.Where(a => a.Item.Stackable && !used.Contains(a.It) && (a.It.Category, a.It.Id, a.It.InStorage) == k).ToList();
+            foreach (var r in recs) used.Add(r.It);
+            int found = recs.Sum(r => r.Qty);
+            var mine = stackWritten.Where(w => (w.Category, w.Id, w.InBox) == k).OrderBy(w => ch.Item(w.Uid)?.Native.Game == game ? 0 : 1).ToList();
+            int delta = found - mine.Sum(w => w.Quantity);
+            foreach (var w in mine)
+            {
+                var e = ch.Item(w.Uid);
+                int q = w.Quantity;
+                if (delta < 0)
+                {
+                    int cut = Math.Min(-delta, q);
+                    q -= cut;
+                    delta += cut;
+                    if (e != null && cut > 0)
+                    {
+                        e.Quantity -= cut * w.Units;
+                        notes.Add($"{_catalog[w.Key]?.Name ?? w.Key}: {cut} fewer in {game}");
+                        if (e.Quantity <= 0) { ch.Inventory.Remove(e); ch.Loadout.Remove(e.Uid); }
+                        changed = true;
+                    }
+                }
+                else if (delta > 0 && e != null)
+                {
+                    e.Quantity += delta * w.Units;
+                    q += delta;
+                    notes.Add($"{_catalog[w.Key]?.Name ?? w.Key}: {delta} more in {game}");
+                    delta = 0;
+                    changed = true;
+                }
+                if (q > 0 && ch.Item(w.Uid) != null)
+                    newWritten.Add(new WrittenItem { Uid = w.Uid, Key = w.Key, Category = w.Category, Id = w.Id, Quantity = q, Units = w.Units, HeldBack = w.HeldBack, InBox = w.InBox });
+            }
+            if (delta > 0 && recs.Count > 0)
+            {
+                var r0 = recs[0];
+                int units = UnitsOf(r0.Item, game, r0.It.Id);
+                var s = AddStack(ch, game, r0.Item, r0.It.Id, delta * units, k.InBox);
+                var w = newWritten.FirstOrDefault(x => x.Uid == s.Uid);
+                if (w != null) w.Quantity += delta;
+                else newWritten.Add(new WrittenItem { Uid = s.Uid, Key = s.Key, Category = k.Category, Id = k.Id, Quantity = delta, Units = units, InBox = k.InBox });
+                notes.Add($"new in {game}: {r0.Item.Name} x{delta}");
+                changed = true;
+            }
+        }
+
+        // ---- copies the launcher never wrote: new to the master
+        foreach (var (it, item, _) in actual)
+        {
+            if (used.Contains(it) || item.Stackable) continue;
+            used.Add(it);
+            var e = new LauncherItem
+            {
+                Uid = ch.NextUid++, Key = item.Key, Quantity = 1,
+                Native = new NativeState { Game = game, Id = it.Id, Level = it.Upgrade, Infusion = it.Infusion },
+                InBox = it.InStorage, BoxedUtc = it.InStorage ? DateTimeOffset.UtcNow : null,
+            };
+            ch.Inventory.Add(e);
+            newWritten.Add(Written(e.Uid, e.Key, it));
+            notes.Add($"new in {game}: {item.Name}{(it.Upgrade > 0 ? $" +{it.Upgrade}" : "")}");
+            changed = true;
+        }
+
+        link.WrittenItems = newWritten;
+        var held = newWritten.Select(w => w.Uid).ToHashSet();
+        vault.Held = vault.Held.Where(v => !held.Contains(v.Uid) && ch.Item(v.Uid) != null).ToList();
+        if (changed) ch.Revision++;
+        ch.Validate();
+        return new ReadBackReport(ch, SyncKind.Unchanged, notes, [], changed);
+
+        static WrittenItem Written(int uid, string key, InventoryItem it) => new()
+        {
+            Uid = uid, Key = key, Category = it.Category, Id = it.Id, Upgrade = it.Upgrade, Infusion = it.Infusion, Quantity = 1, InBox = it.InStorage,
+        };
+    }
+
     // ================================================================== shared steps
 
     /// <summary>
