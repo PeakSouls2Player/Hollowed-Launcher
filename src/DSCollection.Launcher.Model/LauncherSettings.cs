@@ -228,7 +228,11 @@ public sealed class LauncherSettings
         .. DevDs3DataDirs,
     ];
     static readonly string[] DevDs3DataDirs = [@"C:\Modding\BonfireCollection\data\ds3-build", @"C:\Modding\BonfireCollection\data\ds3"];
-    public static readonly string[] DefaultDs3Regulations = [@"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt"];
+    public static string[] DefaultDs3Regulations =>
+    [
+        .. (IEnumerable<string>?)Core.Launch.BundledMods.Ds3Packages?.Reverse().Select(p => Path.Combine(p, "Data0.bdt")) ?? [],
+        @"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt",
+    ];
 
     /// <summary>
     /// The game's folder: its InstallDir when set, else the first Steam library holding it (<see cref="SteamRoot"/>, Steam's
@@ -262,8 +266,12 @@ public sealed class LauncherSettings
 
     // 2026-11-18: the Collection's live DS2 pack first (what the game loads). Its DS1 gear ports (e.g. Eastern Leggings
     // 24028103, 326 rows) drew blank in the preview: only GearPort's DS2 output and vanilla data were searched.
-    public static readonly string[] DefaultDs2ModelDirs =
-        [@"C:\Modding\Ds2Collection\pack\gamedata\model", @"C:\Modding\GearPort\out\ds2\pack\gamedata\model", @"C:\Modding\BonfireCollection\data\ds2\model"];
+    // A player's PC: the shipped pack (mods\ds2\pack) first.
+    public static string[] DefaultDs2ModelDirs =>
+    [
+        .. Core.Launch.BundledMods.Ds2Pack is { } shipped ? [Path.Combine(shipped, "gamedata", "model")] : Array.Empty<string>(),
+        @"C:\Modding\Ds2Collection\pack\gamedata\model", @"C:\Modding\GearPort\out\ds2\pack\gamedata\model", @"C:\Modding\BonfireCollection\data\ds2\model",
+    ];
     public const string DefaultGearPortOut = @"C:\Modding\GearPort\out";
 
     public IReadOnlyList<string> ResolveDs2ModelDirs() =>

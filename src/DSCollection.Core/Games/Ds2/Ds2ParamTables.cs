@@ -23,10 +23,15 @@ public sealed class Ds2ParamTables
     public IReadOnlyDictionary<int, Ds2ItemModel> Models { get; init; } = new Dictionary<int, Ds2ItemModel>();
 
     /// <summary>The regulations tried by <see cref="Default"/>, in order.</summary>
-    public static readonly string[] DefaultRegulations =
+    public static string[] DefaultRegulations =>
     [
-        @"C:\Modding\Ds2Collection\pack\title\enc_regulation.bnd.dcx",
+        // The shipped pack (mods\ds2\pack) when there is one: a player's PC has no C:\Modding.
+        .. Launch.BundledMods.Ds2Pack is { } shipped ? [Path.Combine(shipped, "title", "enc_regulation.bnd.dcx")] : Array.Empty<string>(),
+        DevRegulation,
     ];
+
+    /// <summary>The Collection's DS2 pack on the dev PC.</summary>
+    public const string DevRegulation = @"C:\Modding\Ds2Collection\pack\title\enc_regulation.bnd.dcx";
 
     static readonly Lazy<Ds2ParamTables?> _default = new(() =>
     {

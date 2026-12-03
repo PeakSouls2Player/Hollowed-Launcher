@@ -18,9 +18,14 @@ public sealed class Ds3ParamTables
     public required IReadOnlyDictionary<int, int> SortIds { get; init; }
 
     /// <summary>The regulations tried by <see cref="Default"/>, in order.</summary>
-    public static readonly string[] DefaultRegulations =
+    /// <summary>The Collection's DS3 build on the dev PC.</summary>
+    public const string DevRegulation = @"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt";
+
+    public static string[] DefaultRegulations =>
     [
-        @"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt",
+        // The shipped packages' regulation (the last package that has one wins, as in me3's load order).
+        .. (IEnumerable<string>?)Launch.BundledMods.Ds3Packages?.Reverse().Select(p => Path.Combine(p, "Data0.bdt")) ?? [],
+        DevRegulation,
         @"C:\Program Files (x86)\Steam\steamapps\common\DARK SOULS III\Game\Data0.bdt",
     ];
 
