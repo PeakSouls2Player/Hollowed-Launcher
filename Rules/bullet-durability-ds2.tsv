@@ -46,3 +46,4 @@ weapon 19030000	1	DS3 Pierce Shield art Shield Bash (no bullet)	0	-	-	bash melee
 weapon 19029000	1	DS3 Spiked Shield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
 weapon 19008000	1	DS3 Ghru Rotshield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
 weapon 19015000	1	DS3 Plank Shield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
+weapon 18471000	1	DSR Crystal Shield bash (no bullet)	0	-	-	bash melee hits 1 (Havel's bash rows cost 15 / 13 per hit)	1
