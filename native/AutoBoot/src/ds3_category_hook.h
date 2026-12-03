@@ -41,6 +41,12 @@ constexpr const char* kResolveAnim =
     "41 8B F0 44 8B F2 48 8B D9 44 89 45 40 41 8B F8 44 89 45 48 48 8B 81 20 01 00 00 48 85 C0 0F 84 ?? ?? ?? ?? 41 83";
 constexpr int kVcallOffset = 0x6C;   // ff 90 00 03 00 00   call [rax+0x300]
 constexpr int kHasAnimCall = 0x128;  // e8 rel32            call HasAnim(table, id)
+// Debug probes ([ds3_category_hook] debug = N): the offsetType -> category step (0x1409A1F30) and the CMSG child pick
+// (0x140F17190), both unique in 1.15.2.
+constexpr const char* kCallback =
+    "40 57 48 83 EC 30 48 C7 44 24 20 FE FF FF FF 48 89 5C 24 40 48 89 74 24 50 41 8B F0 48 8B D9 33 FF 83 EA 0B";
+constexpr const char* kSelect =
+    "40 53 48 83 EC 30 8B 81 9C 00 00 00 4C 8B CA 8B 91 98 00 00 00 0F 57 DB 48 8B D9 41 83 C8 FF 49 8B C9 89 44 24 20 E8";
 
 void Start(GameId game);
 

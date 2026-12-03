@@ -79,6 +79,17 @@ int main(int argc, char** argv) {
             if (ok) { ++hits; at = i; }
         }
         std::printf("exe: %zu bytes, ResolveAnim pattern hits %d at file offset 0x%zx\n", d.size(), hits, at);
+        for (const char* extra : {kCallback, kSelect}) {
+            auto q = ParsePattern(extra);
+            int n = 0;
+            for (size_t i = 0; i + q.size() < d.size(); ++i) {
+                bool ok = true;
+                for (size_t k = 0; k < q.size() && ok; ++k) ok = q[k].wildcard || q[k].value == d[i + k];
+                if (ok) ++n;
+            }
+            std::printf("exe: debug probe pattern hits %d\n", n);
+            CHECK(n == 1);
+        }
         CHECK(hits == 1);
         if (hits == 1) {
             CHECK(d[at + kVcallOffset] == 0xFF && d[at + kVcallOffset + 1] == 0x90 && d[at + kVcallOffset + 2] == 0x00 &&

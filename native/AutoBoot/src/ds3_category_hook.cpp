@@ -59,45 +59,125 @@ namespace {
 using ResolveFn = int (*)(void* chr, int hand, int requestedId);
 using WeaponFn = int (*)(void* chr, int h);
 using HasAnimFn = bool (*)(void* table, int id);
+using CallbackFn = int (*)(void* self, int type, int animId);  // 0x1409A1F30: category * 1e6 for a CMSG offsetType
+using SelectFn = uint8_t (*)(void* cmsg, void* ctx);           // 0x140F17190: the CMSG's child index
 
 ResolveFn g_original = nullptr;
+CallbackFn g_callbackOriginal = nullptr;
+SelectFn g_selectOriginal = nullptr;
 HasAnimFn g_hasAnim = nullptr;
 std::vector<Mapping> g_map;
 std::atomic<int> g_logged{0};
+std::atomic<int> g_debugLines{0};
+std::atomic<void*> g_armedChr{nullptr};   // debug: the character last seen holding a mapped weapon
+int g_debug = 0;                          // [ds3_category_hook] debug = N: up to 3N debug lines in all
+constexpr int kOverrideLines = 60;
+
+bool Debug() { return g_debug > 0 && g_debugLines.fetch_add(1) < g_debug * 3; }
 
 // ResolveAnim's own hand -> vtable argument: 1 right -> -1, 0 left -> -2, -1 current grip (style 2 = left two-handed).
-bool WeaponArg(void* chr, int hand, int& h) {
+bool WeaponArg(void* chr, int hand, int& h, int32_t& style) {
     uintptr_t grip = 0;
+    style = -99;
     if (!ReadPtr(reinterpret_cast<uintptr_t>(chr) + 0x120, grip) || !grip) return false;
+    ReadI32(grip, style);
     if (hand == 1) h = -1;
     else if (hand == 0) h = -2;
-    else if (hand == -1) {
-        int32_t style = 0;
-        if (!ReadI32(grip, style)) return false;
-        h = style == 2 ? -2 : -1;
-    } else return false;
+    else if (hand == -1) h = style == 2 ? -2 : -1;
+    else return false;
     return true;
+}
+
+int WeaponOf(void* chr, int h) {
+    uintptr_t vt = 0, fn = 0;
+    if (!ReadPtr(reinterpret_cast<uintptr_t>(chr), vt) || !ReadPtr(vt + 0x300, fn) || !fn) return -1;
+    return reinterpret_cast<WeaponFn>(fn)(chr, h);
+}
+
+bool Mapped(int wid) {
+    int fam = wid / 10000 * 10000;
+    for (const auto& m : g_map)
+        if (m.family == fam) return true;
+    return false;
+}
+
+int HasAnim(void* chr, int id) {
+    uintptr_t t = 0, table = 0;
+    if (!g_hasAnim || id < 0 || !ReadPtr(reinterpret_cast<uintptr_t>(chr) + 0x50, t) || !t || !ReadPtr(t + 0x10, table) || !table)
+        return -1;
+    return g_hasAnim(reinterpret_cast<void*>(table), id) ? 1 : 0;
 }
 
 // Runs on the game's behaviour thread for every weapon animation pick: no allocation, a few log lines only.
 int Detour(void* chr, int hand, int requestedId) {
     int r = g_original(chr, hand, requestedId);
     int h = 0;
-    if (!chr || !WeaponArg(chr, hand, h)) return r;
-    uintptr_t vt = 0, fn = 0;
-    if (!ReadPtr(reinterpret_cast<uintptr_t>(chr), vt) || !ReadPtr(vt + 0x300, fn) || !fn) return r;
-    int wid = reinterpret_cast<WeaponFn>(fn)(chr, h);
+    int32_t style = 0;
+    if (!chr || !WeaponArg(chr, hand, h, style)) return r;
+    int wid = WeaponOf(chr, h);
     int pick = Pick(g_map, wid, requestedId, r);
-    if (pick != r && g_logged.fetch_add(1) < 60) {
-        // the game's own table check for the id we return (diagnostic: the measured cause)
-        int has = -1;
-        uintptr_t t = 0, table = 0;
-        if (g_hasAnim && ReadPtr(reinterpret_cast<uintptr_t>(chr) + 0x50, t) && t && ReadPtr(t + 0x10, table) && table)
-            has = g_hasAnim(reinterpret_cast<void*>(table), pick) ? 1 : 0;
-        Log("ds3_category_hook: weapon %d hand %d requested %d: game %d -> %d (game's table has it: %d)", wid, hand,
-            requestedId, r, pick, has);
+    if (g_debug > 0) {
+        int wr = WeaponOf(chr, -1), wl = WeaponOf(chr, -2);
+        if (Mapped(wr) || Mapped(wl)) {
+            g_armedChr = chr;
+            if (Debug())
+                Log("ds3_category_hook: dbg ResolveAnim chr %p hand %d style %d -> arg %d weapon %d (right %d left %d) "
+                    "requested %d game %d (table %d) -> %d (table %d)", chr, hand, style, h, wid, wr, wl, requestedId, r,
+                    HasAnim(chr, r), pick, HasAnim(chr, pick));
+        }
     }
+    if (pick != r && g_logged.fetch_add(1) < kOverrideLines)
+        Log("ds3_category_hook: weapon %d hand %d requested %d: game %d -> %d (game's table has it: %d)", wid, hand,
+            requestedId, r, pick, HasAnim(chr, pick));
     return pick;
+}
+
+// Debug probe: the per-character offsetType -> category step (0x1409A1F30, reached from the CMSG callback 0x1409A2100 and
+// from 0x140D91AF7), for the armed character ([self+8] = the character ResolveAnim gets).
+int CallbackDetour(void* self, int type, int animId) {
+    int r = g_callbackOriginal(self, type, animId);
+    void* armed = g_armedChr.load();
+    uintptr_t chr = 0;
+    if (armed && self && ReadPtr(reinterpret_cast<uintptr_t>(self) + 8, chr) && reinterpret_cast<void*>(chr) == armed && Debug())
+        Log("ds3_category_hook: dbg category step offsetType %d animId %d -> category offset %d", type, animId, r);
+    return r;
+}
+
+// Debug probe: which child a weapon CMSG picked while the armed character exists.
+uint8_t SelectDetour(void* cmsg, void* ctx) {
+    uint8_t idx = g_selectOriginal(cmsg, ctx);
+    if (!g_armedChr.load() || !cmsg) return idx;
+    int32_t type = 0, anim = 0, n = 0;
+    uintptr_t c = reinterpret_cast<uintptr_t>(cmsg), nameP = 0, gens = 0, gen = 0, genName = 0;
+    if (!ReadI32(c + 0x98, type) || (type != 13 && type != 14 && type != 16)) return idx;
+    ReadI32(c + 0x9C, anim);
+    ReadI32(c + 0x90, n);
+    char name[48] = {}, child[48] = {};
+    if (ReadPtr(c + 0x38, nameP) && nameP) SafeRead(reinterpret_cast<void*>(nameP & ~uintptr_t(1)), name, sizeof name - 1);
+    if (idx != 0xFF && ReadPtr(c + 0x88, gens) && gens &&
+        ReadPtr(gens + 8 * static_cast<intptr_t>(static_cast<int8_t>(idx)), gen) && gen && ReadPtr(gen + 0x38, genName) && genName)
+        SafeRead(reinterpret_cast<void*>(genName & ~uintptr_t(1)), child, sizeof child - 1);
+    name[sizeof name - 1] = child[sizeof child - 1] = 0;
+    if (Debug())
+        Log("ds3_category_hook: dbg CMSG %s offsetType %d animId %d -> child %d of %d: %s", name, type, anim, idx, n, child);
+    return idx;
+}
+
+uint8_t* FindOne(const ModuleImage& img, const char* pat) {
+    auto pattern = ParsePattern(pat);
+    auto hits = FindAll(img, pattern, 2);
+    return hits.size() == 1 ? hits[0] : nullptr;
+}
+
+bool Hook(uint8_t* at, void* detour, void** original, const char* what) {
+    MH_STATUS cr = MH_CreateHook(at, detour, original);
+    MH_STATUS en = cr == MH_OK ? MH_EnableHook(at) : cr;
+    if (cr != MH_OK || en != MH_OK) {
+        Log("ds3_category_hook: could not hook %s at %p (create %d, enable %d)", what, at, cr, en);
+        if (cr == MH_OK) MH_RemoveHook(at);
+        return false;
+    }
+    return true;
 }
 
 DWORD WINAPI HookThread(LPVOID) {
@@ -127,16 +207,18 @@ DWORD WINAPI HookThread(LPVOID) {
         Log("ds3_category_hook: MH_Initialize failed (%d): off", st);
         return 0;
     }
-    MH_STATUS cr = MH_CreateHook(fn, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original));
-    MH_STATUS en = cr == MH_OK ? MH_EnableHook(fn) : cr;
-    if (cr != MH_OK || en != MH_OK) {
-        Log("ds3_category_hook: could not hook ResolveAnim at %p (create %d, enable %d): off", fn, cr, en);
-        if (cr == MH_OK) MH_RemoveHook(fn);
-        return 0;
-    }
+    if (!Hook(fn, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original), "ResolveAnim")) return 0;
     for (const auto& m : g_map)
         Log("ds3_category_hook: on: ResolveAnim at %p; weapon family %d -> category %d (%zu ids)", fn, m.family, m.category,
             LocalsOf(m.category).size());
+    if (g_debug > 0) {
+        uint8_t* cb = FindOne(img, kCallback);
+        uint8_t* sel = FindOne(img, kSelect);
+        bool a = cb && Hook(cb, reinterpret_cast<void*>(&CallbackDetour), reinterpret_cast<void**>(&g_callbackOriginal), "callback");
+        bool b = sel && Hook(sel, reinterpret_cast<void*>(&SelectDetour), reinterpret_cast<void**>(&g_selectOriginal), "CMSG select");
+        Log("ds3_category_hook: debug %d: probes callback %p (%s), CMSG select %p (%s)", g_debug, cb, a ? "on" : "off", sel,
+            b ? "on" : "off");
+    }
     return 0;
 }
 
@@ -149,6 +231,7 @@ void Start(GameId game) {
     std::string buf;
     for (const wchar_t* p = wbuf; *p; ++p) buf += *p < 128 ? static_cast<char>(*p) : '?';
     g_map = ParseMap(buf);
+    g_debug = static_cast<int>(GetPrivateProfileIntW(L"ds3_category_hook", L"debug", 0, SiblingPath(L"dscboot.ini").c_str()));
     g_map.erase(std::remove_if(g_map.begin(), g_map.end(), [](const Mapping& m) { return LocalsOf(m.category).empty(); }),
                 g_map.end());
     if (g_map.empty()) {
