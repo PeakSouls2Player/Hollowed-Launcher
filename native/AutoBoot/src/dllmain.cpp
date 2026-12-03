@@ -31,6 +31,7 @@
 #include "fps.h"
 #include "possess.h"
 #include "ds3_icon_sheets.h"
+#include "ds3_category_hook.h"
 #include "attunetrace.h"
 #include "boxtrace.h"
 #include "saveredirect.h"
@@ -663,6 +664,8 @@ static DWORD WINAPI Run(LPVOID) {
     possess::Start(game);
     // DS3 icon cells for ported items ([ds3_icons]; on unless enabled = 0): icon ids 20000+ to the sheets' extension rows.
     ds3_icon_sheets::Start(game);
+    // Ported weapons' own animation category where DS3 ignores it ([ds3_category_hook] map; off when absent).
+    ds3_category_hook::Start(game);
     // Hide first: the overlay's start (a D3D device to find Present) can hold this up long
     // enough for the game's first screens to show.
     if (c.enabled && c.autoload) cloak::Begin(cloak::ParseMode(c.hide.c_str()), c.mute);

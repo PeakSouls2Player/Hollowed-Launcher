@@ -1,0 +1,48 @@
+#pragma once
+// [ds3_category_hook] (DS3 only, 2026-12-03, test build): gives three ported weapons their own animation category where
+// the game's own choice ignores it (two-handed torch swings, greatbow aim / shot). Research: scratch\everyitem\hks\SURVEY.md.
+//
+// How DS3 1.15.2 picks a weapon animation (static, DarkSoulsIII.exe EF5E07C5...):
+//   CMSG (CustomManualSelectorGenerator) 0x140F17190 -> 0x140F18AD0 (offsetType 13 right / 14 left / 16 both) -> callback
+//   0x1409A2100 -> 0x1409A1F30 -> 0x1409A6780 -> 0x14088B920 "ResolveAnim"(chrIns, hand, requestedId) -> final anim id;
+//   the CMSG then plays the child whose name contains "aCCC_LLLLLL" (not found: its first child).
+//   ResolveAnim reads the hand's weapon id (vtable +0x300; -1 right, -2 left), its EquipParamWeapon row (word +0xEA =
+//   spAtkCategory) and, when spAtk > 0, returns spAtk * 1e6 + local IF the character's animation table has that id
+//   (0x14081E260); else the requested id (class category) or a hand fallback (a023 right / a048 left).
+//   Measured: the ported 298 / 299 / 317 lose that table check for their two-handed / bow ids (034000, 034320, 035500)
+//   while the one-handed ones (030000, 030320) pass, so the selector gets another category and plays its first child.
+//
+// What this hook does: after ResolveAnim, if the hand's weapon family (id / 10000 * 10000) is in `map` and the requested
+// local id is one the mapped category has (compiled lists, the install-prep18 TAEs), the result becomes cat * 1e6 + local.
+// Everything else (every other weapon, every other id) is the game's own result. Off unless [ds3_category_hook] map is set.
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "games.h"
+
+namespace autoboot {
+namespace ds3_category_hook {
+
+struct Mapping { int family; int category; };
+
+// "60540000:298,42160000:299" -> mappings (bad items skipped).
+std::vector<Mapping> ParseMap(const std::string& s);
+
+// The local ids (anim id % 1e6) a mapped category has; empty = unknown category (no override).
+const std::vector<int>& LocalsOf(int category);
+
+// The decision, game-free: given the hand's weapon id, the requested id and the game's result, the id to return.
+int Pick(const std::vector<Mapping>& map, int weaponId, int requestedId, int gameResult);
+
+// ResolveAnim's first 0x48 bytes (unique in 1.15.2), and where its vtable +0x300 call and its first table-check call sit.
+constexpr const char* kResolveAnim =
+    "48 8B C4 55 57 41 54 41 56 41 57 48 8B EC 48 83 EC 70 48 C7 45 B8 FE FF FF FF 48 89 58 08 48 89 70 10 "
+    "41 8B F0 44 8B F2 48 8B D9 44 89 45 40 41 8B F8 44 89 45 48 48 8B 81 20 01 00 00 48 85 C0 0F 84 ?? ?? ?? ?? 41 83";
+constexpr int kVcallOffset = 0x6C;   // ff 90 00 03 00 00   call [rax+0x300]
+constexpr int kHasAnimCall = 0x128;  // e8 rel32            call HasAnim(table, id)
+
+void Start(GameId game);
+
+}  // namespace ds3_category_hook
+}  // namespace autoboot

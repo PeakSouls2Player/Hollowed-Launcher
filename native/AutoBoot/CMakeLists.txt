@@ -79,6 +79,7 @@ add_library(dscboot SHARED
   src/pipe.cpp
   src/possess.cpp
   src/ds3_icon_sheets.cpp
+  src/ds3_category_hook.cpp
   src/realinput.cpp
   src/attunehook.cpp
   src/attunetrace.cpp
