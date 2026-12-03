@@ -1,0 +1,7 @@
+# DS3 port icons whose own source picture is blank (GearPort port-ds3-icons, queue 2026-12-03). source	srcId	sourceIconId	why
+# DSR's Dragon Head / Body / Arms / Legs rows have iconId 0 (an empty sprite: they are the transformation's parts, never in the menu);
+# the stones that give them carry the pictures: Dragon Head Stone (goods 377, EquIcon 2121), Dragon Torso Stone (goods 378, EquIcon 2122).
+dsr:armour	1000000	2121	Dragon Head: Dragon Head Stone's picture
+dsr:armour	1001000	2122	Dragon Body: Dragon Torso Stone's picture
+dsr:armour	1002000	2122	Dragon Arms: Dragon Torso Stone's picture (the torso stone gives body, arms and legs)
+dsr:armour	1003000	2122	Dragon Legs: Dragon Torso Stone's picture

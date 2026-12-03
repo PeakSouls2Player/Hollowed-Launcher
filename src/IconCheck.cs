@@ -56,9 +56,9 @@ public static class IconCheck
 
     static void Ds3(List<string> rows, List<string> hook)
     {
-        string build = @"C:\Modding\BonfireCollection\data\ds3-build", vanillaData = @"C:\Modding\BonfireCollection\data\ds3";
+        string build = Program.Paths.GetValueOrDefault("ds3-build", @"C:\Modding\BonfireCollection\data\ds3-build")!, vanillaData = @"C:\Modding\BonfireCollection\data\ds3";
         var live = new Ds1ToDs3.Ds3Regulation(Path.Combine(build, "Data0.bdt"));
-        var before = new Ds1ToDs3.Ds3Regulation(Path.Combine(build, "Data0.before-equipment.bdt"));
+        var before = new Ds1ToDs3.Ds3Regulation(@"C:\Modding\BonfireCollection\data\ds3-build\Data0.before-equipment.bdt");
         var common = TPF.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(build, "menu", "01_common.tpf.dcx"))).ToArray());
         var sheets = new Dictionary<string, Lordran.Tools.Textures.Image?>();
         Lordran.Tools.Textures.Image? Sheet(string n)
@@ -146,5 +146,26 @@ public static class IconCheck
             string res = !texNames.Contains(tex) ? "NO texture" : ti > 62 ? "texture index > 62 (black in HUD)" : c[6] == "ok" ? "ok" : "template icon";
             rows.Add(Row("dsr", dsrId, name, kind, icon, res, $"EquIcon_{icon:0000} tex {ti} {tex}; icons.tsv {c[6]}"));
         }
+    }
+}
+
+/// <summary><c>dsr-drb-find REGEX [DRB]</c> (queue 2026-12-03): every dialog / sprite of a DSR menu.drb (default GearPort out\dsr's)
+/// whose name matches REGEX, with its texture index, texture name and texel rectangle. Read-only.</summary>
+public static class DsrDrbFind
+{
+    public static int Run(string[] args)
+    {
+        var a = Program.WithoutOptions(args);
+        var rx = new System.Text.RegularExpressions.Regex(a[1]);
+        string path = a.Length > 2 ? a[2] : @"C:\Modding\GearPort\out\dsr\menu\menu.drb.dcx";
+        var drb = DRB.Read(DCX.Decompress(File.ReadAllBytes(path)).ToArray(), DRB.DRBVersion.DarkSoulsRemastered);
+        foreach (var d in drb.Dlgs)
+            foreach (var e in d.Dlgos.Where(e => rx.IsMatch(e.Name)))
+            {
+                string extra = e.Shape is DRB.Shape.SpriteBase sb && e.Shape is DRB.Shape.Sprite s
+                    ? $"tex {sb.TextureIndex} {(sb.TextureIndex >= 0 && sb.TextureIndex < drb.Textures.Count ? drb.Textures[sb.TextureIndex].Name : "?")} ({s.TexLeftEdge},{s.TexTopEdge})-({s.TexRightEdge},{s.TexBottomEdge})" : e.Shape?.GetType().Name ?? "";
+                Console.WriteLine($"{d.Name}\t{e.Name}\t{extra}");
+            }
+        return 0;
     }
 }

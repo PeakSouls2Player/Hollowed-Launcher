@@ -153,6 +153,16 @@ public static class Ds3Icons
         else Console.WriteLine($"DS1-origin icons skipped: no DSR GameParam / menu.drb under '{dsr}'");
 
         SoulsFormats.PARAM? ds2Items = null;
+        // Rules\ds3-icon-overrides.tsv (queue 2026-12-03): source, srcId, the source icon id to use instead (DSR: an EquIcon sprite id)
+        // for items whose own source icon is blank (DSR Dragon Head / Body / Arms / Legs: iconId 0 = an empty sprite). Such an item is
+        // re-picked even in incremental runs (its installed id is not kept).
+        var overrides = new Dictionary<(string, int), int>();
+        string ovPath = Path.Combine(AppContext.BaseDirectory, "Rules", "ds3-icon-overrides.tsv");
+        if (File.Exists(ovPath))
+            foreach (var c in File.ReadLines(ovPath).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t')))
+                if (c.Length >= 3 && int.TryParse(c[1], out int a) && int.TryParse(c[2], out int b)) overrides[(c[0], a)] = b;
+        // key: the source plus the row kind (a DSR weapon and a DSR armour piece can share an id: 1002000)
+        static string OvKey(Job j) => j.Source + (j.Spell ? ":spell" : j.Kind != "" ? ":" + j.Kind : j.Armor ? ":armour" : ":weapon");
         Image? Source(Job j, out string why)
         {
             why = "";
@@ -177,6 +187,7 @@ public static class Ds3Icons
             var row = (j.Kind == "goods" ? dsrParams["EquipParamGoods"] : j.Kind == "ring" ? dsrParams["EquipParamAccessory"]
                 : j.Spell ? dsrParams["Magic"] : j.Armor ? dsrParams["EquipParamProtector"] : dsrParams["EquipParamWeapon"])[j.SrcId];
             int id = row == null ? -1 : j.Spell ? I(row, "iconId") : j.Armor ? (I(row, "iconIdM") > 0 ? I(row, "iconIdM") : I(row, "iconIdF")) : I(row, "iconId");
+            if (overrides.TryGetValue((OvKey(j), j.SrcId), out int ovId)) id = ovId;
             if (!(sprites.TryGetValue($"EquIcon_{id:D4}", out var sp) || sprites.TryGetValue($"EquIcon_{id}", out sp)) || sp.TextureIndex < 0
                 || !atlases.TryGetValue(drb.Textures[sp.TextureIndex].Name, out var atlas)) { why = $"no DSR icon sprite (iconId {id})"; return null; }
             int cw = sp.TexRightEdge - sp.TexLeftEdge, ch = sp.TexBottomEdge - sp.TexTopEdge;
@@ -288,6 +299,7 @@ public static class Ds3Icons
             for (int k = 0; k < jobs.Count; k++)
             {
                 var j = jobs[k]; var row = RowOf(j);
+                if (overrides.ContainsKey((OvKey(j), j.SrcId))) continue;
                 if (row == null) continue;
                 int cur = j.Armor && j.Kind == "" && !j.Spell ? I(row, "iconIdM") : I(row, "iconId");
                 if (cur > 0 && !templateIds.Contains(cur) && (cur < 10000 || IsExt(cur)))
