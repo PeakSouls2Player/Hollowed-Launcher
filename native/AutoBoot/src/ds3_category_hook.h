@@ -48,6 +48,9 @@ constexpr const char* kCallback =
 // The behaviour link step that gives clip generators their animationInternalId from the animation bundles (0x14114CCB0).
 constexpr const char* kLink =
     "48 85 D2 0F 84 ?? ?? ?? ?? 48 8B C4 55 53 56 48 8D A8 F8 FD FF FF 48 81 EC F0 02 00 00 48 89 78 08 4C 89 60 E0 48 8B F1";
+// DS3's own animationInternalId assigner (0x140DAC7C0): holder, anim-id -> TAE-index map.
+constexpr const char* kAssign =
+    "4C 8B DC 49 89 53 10 53 55 56 57 41 54 41 55 41 56 41 57 48 83 EC 38 49 C7 43 A8 FE FF FF FF 48 8B DA 48 8B F9 49 8D 43 08";
 constexpr const char* kSelect =
     "40 53 48 83 EC 30 8B 81 9C 00 00 00 4C 8B CA 8B 91 98 00 00 00 0F 57 DB 48 8B D9 41 83 C8 FF 49 8B C9 89 44 24 20 E8";
 

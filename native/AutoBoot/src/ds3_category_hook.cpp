@@ -290,6 +290,54 @@ uintptr_t LinkDetour(void* holder, void* graph, void* out) {
     return g_linkOriginal(holder, graph, out);
 }
 
+// dump_bundles, part 2 (2026-12-03): DS3's own assigner 0x140DAC7C0 (rcx = holder, rdx = animation-id -> TAE index map) walks a
+// std::map at holder+0x48 whose nodes (+0x78) hold lists of clip generators (+0x20 data, +0x48 count) and writes each one's
+// animationInternalId (+0xBC) = map[parse(animationName)] (int16). After it ran: every a29x / a31x clip generator it saw,
+// with the id it got, and how many generators it walked. A clone missing here keeps the file's -1.
+using AssignFn = uintptr_t (*)(void* holder, void* map);
+AssignFn g_assignOriginal = nullptr;
+std::atomic<int> g_assignCalls{0};
+
+void LogGen(uintptr_t gen, int list, int idx) {
+    uintptr_t np = 0, ap = 0;
+    char nm[40] = {}, an[24] = {};
+    int16_t id = 0;
+    if (ReadPtr(gen + 0x90, ap) && (ap & ~uintptr_t(1))) SafeRead(reinterpret_cast<void*>(ap & ~uintptr_t(1)), an, 23);
+    if (!(an[0] == 'a' && ((an[1] == '2' && an[2] == '9') || (an[1] == '3' && (an[2] == '0' || an[2] == '1'))))) return;
+    if (ReadPtr(gen + 0x38, np) && (np & ~uintptr_t(1))) SafeRead(reinterpret_cast<void*>(np & ~uintptr_t(1)), nm, 39);
+    SafeRead(reinterpret_cast<void*>(gen + 0xBC), &id, 2);
+    if (g_bundleLines.fetch_add(1) < g_dumpBundles)
+        Log("ds3_category_hook: assign list %d #%d %s (%s) -> internalId %d", list, idx, an, nm, id);
+}
+
+uintptr_t AssignDetour(void* holder, void* map) {
+    uintptr_t r = g_assignOriginal(holder, map);
+    if (!holder || g_dumpBundles <= 0 || g_assignCalls.fetch_add(1) >= 16) return r;
+    uintptr_t head = 0, root = 0;
+    if (!ReadPtr(reinterpret_cast<uintptr_t>(holder) + 0x48, head) || !head || !ReadPtr(head + 8, root)) return r;
+    uintptr_t stack[128];
+    int sp = 0, lists = 0, gens = 0;
+    uintptr_t cur = root;
+    auto isnil = [](uintptr_t n) { uint8_t b = 1; return !n || !SafeRead(reinterpret_cast<void*>(n + 0x19), &b, 1) || b; };
+    while ((!isnil(cur) || sp > 0) && lists < 100000) {
+        while (!isnil(cur) && sp < 128) { stack[sp++] = cur; ReadPtr(cur, cur); }
+        if (sp == 0) break;
+        cur = stack[--sp];
+        uintptr_t list = 0, data = 0;
+        int32_t n = 0;
+        if (ReadPtr(cur + 0x78, list) && list && ReadI32(list + 0x48, n) && n > 0 && n < 100000 && ReadPtr(list + 0x20, data) && data) {
+            for (int i = 0; i < n; ++i) {
+                uintptr_t g = 0;
+                if (ReadPtr(data + 8 * i, g) && g) { LogGen(g, lists, i); ++gens; }
+            }
+        }
+        ++lists;
+        ReadPtr(cur + 0x10, cur);
+    }
+    Log("ds3_category_hook: assign holder %p map %p: %d lists, %d clip generators walked", holder, map, lists, gens);
+    return r;
+}
+
 uint8_t* FindOne(const ModuleImage& img, const char* pat) {
     auto pattern = ParsePattern(pat);
     auto hits = FindAll(img, pattern, 2);
@@ -342,7 +390,10 @@ DWORD WINAPI HookThread(LPVOID) {
     if (g_dumpBundles > 0) {
         uint8_t* link = FindOne(img, kLink);
         bool ok = link && Hook(link, reinterpret_cast<void*>(&LinkDetour), reinterpret_cast<void**>(&g_linkOriginal), "link");
-        Log("ds3_category_hook: dump_bundles %d: link %p (%s)", g_dumpBundles, link, ok ? "on" : "off");
+        uint8_t* asg = FindOne(img, kAssign);
+        bool ok2 = asg && Hook(asg, reinterpret_cast<void*>(&AssignDetour), reinterpret_cast<void**>(&g_assignOriginal), "assign");
+        Log("ds3_category_hook: dump_bundles %d: link %p (%s), assign %p (%s)", g_dumpBundles, link, ok ? "on" : "off", asg,
+            ok2 ? "on" : "off");
     }
     if (g_debug > 0 || g_probeIdle > 0) {
         uint8_t* cb = FindOne(img, kCallback);
