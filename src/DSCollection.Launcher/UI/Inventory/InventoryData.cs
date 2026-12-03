@@ -140,6 +140,7 @@ public static class InventoryData
         load.ContinueWith(t => Callable.From(() =>
         {
             Texture2D? tex = t.IsCompletedSuccessfully && t.Result is { } img ? ImageTexture.CreateFromImage(img) : null;
+            if (tex != null) tex.ResourceName = $"game:{iconId}";   // where the picture came from (DSC_ICON_AUDIT)
             Icons[key] = tex;
             var callbacks = Waiting[key];
             Waiting.Remove(key);
