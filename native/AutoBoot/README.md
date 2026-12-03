@@ -61,6 +61,8 @@ Press Esc or any pad button to take over at any time.
 
 `[ds3_icons]` (`src/ds3_icon_sheets.h`, DS3 only): `enabled` (1). Icon ids 20000-22339 draw from extension rows 12-24 (y >= 1920) of the 15 stock 160 px icon sheets, which GearPort makes 2048 x 4096 for ported items; every other id is the game's own. A MinHook detour on DS3's MakeIconSpec (0x140A45CB0), placed only when its bytes and the 12-column 160 px layout check out (else `ds3_icons: ...: off` and stock icons). Evidence and the GearPort contract: [`docs/research/ds3-icon-sheets.md`](../../docs/research/ds3-icon-sheets.md). Test: `test/ds3_icon_sheets_test.cpp` (build line at its top).
 
+`[ds3_clip_cap]` (`src/ds3_clip_cap.h`, DS3 only): `cap` (16384; 0 = off). DS3 keeps the player's hkbClipGenerators in one list of capacity 0x2000 (8192; constructor 0x140F17A21, other characters 0x800) and silently drops the rest; a dropped generator never gets an animation id and every selector skips it (first-child fallback). The ported movesets bring c0000.behbnd past 8192 (stock 7026, live 8187, the full Skull Lantern + DS2 greatbows 8248). One 4-byte write of the immediate before any character loads, only when the surrounding bytes match (else `ds3_clip_cap: ...: off` and the game's 8192); other characters keep 0x800. Test: `test/ds3_clip_cap_test.cpp` (build line at its top).
+
 The `[overlay]` section turns on the in-game Collection overlay (DS3 for now). Its keys, the
 link protocol and the evidence ledger are in [`docs/research/overlay.md`](../../docs/research/overlay.md).
 
