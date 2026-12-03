@@ -48,6 +48,20 @@ public static class Ds3MovesetCore
     /// category (496, 600, 602). Nothing above it is ever written (hard error in <see cref="Assemble"/> / <see cref="SaveFront"/>).</summary>
     public const int MaxCategory = 295;
 
+    /// <summary>2026-12-03 (test option <c>--ds3-extra-categories N[,N]</c>, default none): category numbers above
+    /// <see cref="MaxCategory"/> a build may use. Static disassembly (run 16, scratch\everyitem\run16\exe-bound\NOTES.md) puts
+    /// DS3's real bound in the behaviour, not in the number: every attack selector (CMSG) indexes its clips with a signed
+    /// byte, so no selector may hold more than <see cref="Ds3Behavior.MaxCmsgChildren"/> (checked in <see cref="Assemble"/>
+    /// for every selector). 296+ crashed in runs 12-15 only in builds with 41 selectors over 128; whether a number above 295
+    /// plays in a build with every selector at 127 or fewer is what this option tests (no in-game proof yet).</summary>
+    public static HashSet<int> ExtraCategories => (Program.Paths.GetValueOrDefault("ds3-extra-categories", "") ?? "")
+        .Split(',', '+', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)
+        .Select(c => c > MaxCategory && c <= 999 ? c : throw new InvalidDataException($"--ds3-extra-categories {c}: must be {MaxCategory + 1}-999")).ToHashSet();
+
+    /// <summary>A weapon animation category a build may write: 0-<see cref="MaxCategory"/>, or one of
+    /// <see cref="ExtraCategories"/>.</summary>
+    public static bool Allowed(int c) => c <= MaxCategory || ExtraCategories.Contains(c);
+
     /// <summary>run 16: weapons left on their template moveset because no category <= <see cref="MaxCategory"/> was free, per
     /// front-end, written to out/ds3/movesets/fallbacks-&lt;front&gt;.tsv.</summary>
     public static void WriteFallbacks(string front, IEnumerable<(int Ds3Id, string Name, string Key)> rows, string? reason = null)
@@ -73,7 +87,7 @@ public static class Ds3MovesetCore
             var c = l.Split('\t');
             if (c.Length < 4 || c[0] == "category") continue;
             int cat = int.Parse(c[0]);
-            if (cat < 268 || cat > MaxCategory) throw new InvalidDataException($"slot plan {p}: category {cat} is outside 268-{MaxCategory}");
+            if (cat < 268 || !Allowed(cat)) throw new InvalidDataException($"slot plan {p}: category {cat} is outside 268-{MaxCategory} (and not in --ds3-extra-categories)");
             rows.Add((cat, c[1], int.Parse(c[2]), c[3]));
         }
         foreach (var g in rows.GroupBy(r => r.Item1).Where(g => g.Select(r => r.Item2).Distinct().Count() > 1))
@@ -129,7 +143,7 @@ public static class Ds3MovesetCore
         // skip weapons left without a category, and the stored categories.tsv to drop numbers above 295): allocate 268-295 only.
         // run 16 test option --ds3-gap-categories N,N: vanilla-unused numbers below 268 offered first (in-game check of gaps)
         var gaps = Program.Paths.GetValueOrDefault("ds3-gap-categories", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).Where(c => c >= 0 && c < 268).ToList();
-        var order = gaps.Concat(Enumerable.Range(268, MaxCategory - 268 + 1)).Where(c => !used.Contains(c)).Distinct().ToList();   // run 16: none above MaxCategory
+        var order = gaps.Concat(Enumerable.Range(268, MaxCategory - 268 + 1)).Concat(ExtraCategories.Order()).Where(c => !used.Contains(c)).Distinct().ToList();   // run 16: none above MaxCategory (2026-12-03: unless --ds3-extra-categories)
         return order;
     }
 
@@ -148,7 +162,7 @@ public static class Ds3MovesetCore
                 var c = l.Split('\t');
                 if (c.Length < 4) continue;
                 int cat = int.Parse(c[0]);
-                if (cat > MaxCategory) { Dropped.Add((cat, c[1])); continue; }   // run 16: never reused
+                if (!Allowed(cat)) { Dropped.Add((cat, c[1])); continue; }   // run 16: never reused (2026-12-03: unless --ds3-extra-categories)
                 ByKey[c[1]] = cat; ByCat[cat] = (c[1], c[2], c[3]);
             }
         }
@@ -327,7 +341,7 @@ public static class Ds3MovesetCore
         var regs = new StringBuilder("category\tlocal\tkind\tsource\ttemplateCats\n");
         foreach (var c in cats)
         {
-            if (c.Category > MaxCategory) throw new InvalidDataException($"{front}: animation category {c.Category} is above {MaxCategory} (run 16 guard)");
+            if (!Allowed(c.Category)) throw new InvalidDataException($"{front}: animation category {c.Category} is above {MaxCategory} and not in --ds3-extra-categories (run 16 guard)");
             var tpl = TAE.Read(vanillaAnibnd.Files.First(f => f.ID == TaeFileBase + c.TemplateTae).Bytes);
             tpl.ID = 2000 + c.Category;
             tpl.Animations = c.Entries.OrderBy(e => e.Local).Select(e => e.Entry!).ToList();
@@ -377,8 +391,8 @@ public static class Ds3MovesetCore
         var dupTae = newTae.GroupBy(f => f.ID).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
         if (dupTae.Count > 0) throw new InvalidDataException($"two front-ends wrote the same category: {string.Join(", ", dupTae.Select(i => i - TaeFileBase))}");
         // run 16: hard guard: no weapon animation category above MaxCategory reaches the binders
-        if (newTae.Select(f => f.ID - TaeFileBase).Where(c => c > MaxCategory).ToList() is { Count: > 0 } over)
-            throw new InvalidDataException($"DS3 animation categories above {MaxCategory} (DS3 crashes or ignores them): {string.Join(", ", over)}");
+        if (newTae.Select(f => f.ID - TaeFileBase).Where(c => !Allowed(c)).ToList() is { Count: > 0 } over)
+            throw new InvalidDataException($"DS3 animation categories above {MaxCategory} not in --ds3-extra-categories (DS3 crashes or ignores them): {string.Join(", ", over)}");
         foreach (var f in newTae) Insert(ani, f);
         foreach (var f in newClips) Insert(a9, f);
         var b = new Ds3Behavior(beh);
@@ -386,6 +400,19 @@ public static class Ds3MovesetCore
         b.Save(names);
         int maxKids = Ds3Behavior.CheckCapacity(beh, "assemble");   // run 17: hard error above 127 clips per selector
         log.Add($"assemble: largest attack selector {maxKids} clips (limit {Ds3Behavior.MaxCmsgChildren})");
+        // 2026-12-03: categories above MaxCategory: every selector they were added to, with its clip count and the position
+        // of the new clip (the signed-byte bound; CheckCapacity above already failed the build if any selector is over)
+        var extra = regs.Select(r => r.Category).Where(c => c > MaxCategory).ToHashSet();
+        if (extra.Count > 0)
+        {
+            var after = new Ds3Behavior(beh);
+            foreach (int c in extra.Order())
+                foreach (var m in after.Cmsgs.Where(m => m.Children.Any(k => after.ClipAnim.GetValueOrDefault(k, "").StartsWith($"a{c:D3}_"))).OrderBy(m => m.AnimId).ThenBy(m => m.Name))
+                {
+                    int pos = m.Children.FindIndex(k => after.ClipAnim.GetValueOrDefault(k, "").StartsWith($"a{c:D3}_"));
+                    log.Add($"  a{c} selector {m.Name} (animId {m.AnimId:D6}): {m.Children.Count} clips, a{c} at position {pos} (limit {Ds3Behavior.MaxCmsgChildren})");
+                }
+        }
         int dropped = counts.Count(kv => kv.Value == 0);
         log.Add($"assemble: {taes} TAEs, {clips} clips, {regs.Count} entries registered in {counts.Values.Sum()} CMSG slots ({names.Count} animation names; {dropped} without a weapon CMSG)");
         Write(Path.Combine(ChrOut, "c0000.anibnd.dcx"), ani, aniComp);

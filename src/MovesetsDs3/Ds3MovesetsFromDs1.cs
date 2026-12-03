@@ -72,6 +72,9 @@ public static class Ds3MovesetsFromDs1
         public string Key = "";
         public int Category;
         public string Skip = "";
+        /// <summary>--override-only (2026-12-03): only the slots the weapon's own DS1 spAtk TAE overrides are ported (the
+        /// vanilla DS3 pattern of a small spAtk category, e.g. a223 = 4 cast ids); every other id falls back to the DS3 class.</summary>
+        public bool OverrideOnly;
     }
 
     static string Report => Path.Combine(Ds3MovesetCore.Dir, "report-ds1.txt");
@@ -98,6 +101,8 @@ public static class Ds3MovesetsFromDs1
         // --event-class DS3ID=CLASS[+...] (run 12): events from another DS3 class (Manus Catalyst's melee R2s took the catalyst
         // class a41's R2 entries, which import its spell cast 41030000: DS3 crashed playing them, exe+0x12d5547)
         var evClass = Program.Paths.GetValueOrDefault("event-class", "").Split('+', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('=')).ToDictionary(x => int.Parse(x[0]), x => int.Parse(x[1]));
+        // --override-only DS3ID+DS3ID (2026-12-03): port only what the weapon's DS1 spAtk TAE overrides (default: every slot)
+        var overrideOnly = Program.Paths.GetValueOrDefault("override-only", "").Split('+', ',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
         var weapons = new List<Weapon>();
         foreach (var r in table.Rows.Where(r => r[table["result"]] == "new"))
         {
@@ -113,6 +118,7 @@ public static class Ds3MovesetsFromDs1
             w.Motion = I(tpl, "wepmotionCategory"); w.TemplateSpAtk = I(tpl, "spAtkCategory"); w.EventClass = evClass.GetValueOrDefault(w.Ds3Id, evClass.GetValueOrDefault(w.Ds1Id));
             // --force-ids ID+ID (2026-11-10): items outside the melee scope whose own DS1 attacks are unique (Manus Catalyst's R2s)
             if (w.Kind != "melee" && !force.Contains(w.Ds3Id) && !force.Contains(w.Ds1Id)) w.Skip = $"{w.Kind}: keeps the template moveset (scope)";
+            w.OverrideOnly = overrideOnly.Contains(w.Ds3Id) || overrideOnly.Contains(w.Ds1Id);
             weapons.Add(w);
         }
         log.Add($"selection: {weapons.Count} weapons ({weapons.Count(w => w.Skip == "")} in scope)");
@@ -124,10 +130,11 @@ public static class Ds3MovesetsFromDs1
             {
                 Ds1MoveSource.Resolved? res = null;
                 foreach (int c in cands) if ((res = ds1.Resolve(w.Ds1SpAtk, w.Ds1Motion, c)) != null) break;
+                if (res != null && w.OverrideOnly && (w.Ds1SpAtk <= 0 || res.Tae != w.Ds1SpAtk)) { log.Add($"  {w.Name}: {l3:D6} {name} left to the DS3 class (--override-only: DS1 {res.How} is not the item's own a{w.Ds1SpAtk})"); continue; }
                 if (res != null) w.Slots.Add((l3, name, res));
             }
-            if (w.Slots.Count == 0) { w.Skip = "no DS1 attack resolves"; continue; }
-            w.Key = $"ds1|N{w.Motion}|T{w.TemplateSpAtk}|" + string.Join(";", w.Slots.Select(s => $"{s.Ds3}=a{s.R.Tae}#{s.R.Local}@{s.R.ClipId}"));
+            if (w.Slots.Count == 0) { w.Skip = w.OverrideOnly ? $"--override-only: the DS1 spAtk TAE a{w.Ds1SpAtk} overrides no slot" : "no DS1 attack resolves"; continue; }
+            w.Key = $"ds1|N{w.Motion}|T{w.TemplateSpAtk}|{(w.OverrideOnly ? "ov|" : "")}" + string.Join(";", w.Slots.Select(s => $"{s.Ds3}=a{s.R.Tae}#{s.R.Local}@{s.R.ClipId}"));
         }
         var cats = new Ds3MovesetCore.CategoryTable();
         var paramVals = wp.Rows.SelectMany(r => new[] { I(r, "wepmotionCategory"), I(r, "spAtkCategory"), I(r, "wepmotionOneHandId"), I(r, "wepmotionBothHandId") })
@@ -178,6 +185,9 @@ public static class Ds3MovesetsFromDs1
                     try { t3 = ds3.Resolve(evSp, evMo, fb); tl = fb; } catch (Exception ex) { tHow = ex.Message; }
                     if (t3 == null && TemplateFallback(fb) is int fb2 and > 0) { try { t3 = ds3.Resolve(evSp, evMo, fb2); tl = fb2; } catch { } }
                 }
+                // --override-only (2026-12-03): a left-hand L1 the template class has no entry for (catalyst a41: 032000 imports
+                // -1) takes its events from the class's left-hand strike 032100 (a41: the left bash, judge 400)
+                if (t3 == null && w.OverrideOnly && l3 is 32000 or 32030 or 32060) { try { t3 = ds3.Resolve(evSp, evMo, 32100); tl = 32100; } catch (Exception ex) { tHow = ex.Message; } }
                 if (t3 == null) { log.Add($"  kept {l3:D6} {slotName}: the DS3 template has no {l3:D6} entry {tHow}"); continue; }
                 if (w.EventClass > 0) { Ds3AnimSource.Resolved? own = null; foreach (int x in new[] { l3, TemplateFallback(l3) }.Where(x => x > 0)) { try { own = ds3.Resolve(w.TemplateSpAtk, w.Motion, x); } catch { } if (own != null) break; } if (own == null) { log.Add($"  kept {l3:D6} {slotName}: the template class a{w.Motion} has no {l3:D6} (--event-class only replaces events)"); continue; } }
                 if (behIndex.Hosts(l3, [w.TemplateSpAtk, w.Motion]).Count == 0) { log.Add($"  kept {l3:D6} {slotName}: no weapon CMSG in the behaviour"); continue; }
@@ -242,7 +252,7 @@ public static class Ds3MovesetsFromDs1
             bool on = w.Skip == "" && specs.Any(s => s.Category == w.Category);
             // run 16: a weapon the category guard left out falls back to its plain DS3 class moveset (0), as installed
             int sp = on ? w.Category : w.Skip.StartsWith("no DS3 animation category") ? 0 : w.TemplateSpAtk;
-            if (sp > Ds3MovesetCore.MaxCategory) throw new InvalidDataException($"{w.Name}: spAtkCategory {sp} is above {Ds3MovesetCore.MaxCategory} (run 16 guard)");
+            if (!Ds3MovesetCore.Allowed(sp)) throw new InvalidDataException($"{w.Name}: spAtkCategory {sp} is above {Ds3MovesetCore.MaxCategory} and not in --ds3-extra-categories (run 16 guard)");
             if (I(row, "spAtkCategory") != sp) { Set(row, "spAtkCategory", sp); if (on) set++; else restored++; }
             else if (on) set++;
         }

@@ -259,7 +259,7 @@ public static class Ds3MovesetsFromDs2
             bool on = w.Skip == "" && specs.Any(s => s.Category == w.Category);
             // run 16: a weapon the category guard left out falls back to its plain DS3 class moveset (0), as installed
             int sp = on ? w.Category : w.Skip.StartsWith("no DS3 animation category") ? 0 : w.TemplateSpAtk;
-            if (sp > Ds3MovesetCore.MaxCategory) throw new InvalidDataException($"{w.Name}: spAtkCategory {sp} is above {Ds3MovesetCore.MaxCategory} (run 16 guard)");
+            if (!Ds3MovesetCore.Allowed(sp)) throw new InvalidDataException($"{w.Name}: spAtkCategory {sp} is above {Ds3MovesetCore.MaxCategory} and not in --ds3-extra-categories (run 16 guard)");
             if (I(row, "spAtkCategory") != sp) { Set(row, "spAtkCategory", sp); if (on) set++; else restored++; }
             else if (on) set++;
         }

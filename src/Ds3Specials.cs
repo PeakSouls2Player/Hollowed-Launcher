@@ -53,7 +53,7 @@ public static class Ds3Specials
             string catSpec = c[2], mode = c.Length > 13 ? c[13] : "add";
             bool noTae = catSpec == "-"; int cloneFrom = catSpec.Contains("<-") ? int.Parse(catSpec.Split("<-")[1]) : -1;
             int cat = noTae ? -1 : int.Parse(catSpec.Split("<-")[0]);
-            if (cat > MovesetsDs3.Ds3MovesetCore.MaxCategory) throw new InvalidDataException($"category {cat} is above {MovesetsDs3.Ds3MovesetCore.MaxCategory}: DS3 never plays it (run 16 guard)");
+            if (!MovesetsDs3.Ds3MovesetCore.Allowed(cat)) throw new InvalidDataException($"category {cat} is above {MovesetsDs3.Ds3MovesetCore.MaxCategory} and not in --ds3-extra-categories (run 16 guard)");
             int wid = int.Parse(c[0]), dummy = int.Parse(c[4]), judge = int.Parse(c[5]), newVar = int.Parse(c[6]);
             int bTpl = int.Parse(c[7]), aTpl = int.Parse(c[10]);
             try
