@@ -1,14 +1,16 @@
 # Can't-carry description lines for ports in DS3 (GearPort port-tags --game ds3 --file item_dlc2.msgbnd.dcx COPY; anim survey 2026-12-01).
 # The item works as its DS3 template; this line goes after the first line ("From DSx") of its weapon long description (ids id..id+9999).
 # Bonfire Collection's DS2 rows: run on a copy of data\ds3-build\msg\engus\item_dlc2.msgbnd.dcx after a Bonfire text rebuild.
+# line "-" = retired: the item now carries it, only the line in "replaces" is taken out (2026-12-03, install-prep18: own moves
+# on DS3 categories above 295).
 # id	name	line	replaces
 56140000	Sanctum Shield	Spell casting not available in DS3: DS3 shields cannot cast	
 42220000	Shield Crossbow	Guard while loaded not available in DS3: DS3 crossbows cannot guard	
 42490000	Sorcerer's Twinblade	Spell casting not available in DS3: DS3 has no casting twinblade	
-60600000	Manus Catalyst	Own melee attacks not available in DS3: no free DS3 moveset category (DS1 Manus Catalyst's own swings)	
-60420000	Tin Banishment Catalyst	Own thrusts not available in DS3: no free DS3 moveset category (DS1 catalyst's own R2 and running thrusts)	
-60460000	Tin Crystallization Catalyst	Own thrusts not available in DS3: no free DS3 moveset category (DS1 catalyst's own R2 and running thrusts)	
-60470000	Demon's Catalyst	Own thrusts not available in DS3: no free DS3 moveset category (DS1 catalyst's own R2 and running thrusts)	
-60540000	Skull Lantern	Own swing not available in DS3: no free DS3 moveset category (DS1 Skull Lantern's own swing)	
-42160000	Alonne Greatbow	Own shot animation not available in DS3: no free DS3 moveset category (shoots as the Dragonslayer Greatbow)	
-42180000	Possessed Armor Greatbow	Own shot animation not available in DS3: no free DS3 moveset category (shoots as the Dragonslayer Greatbow)	
+60600000	Manus Catalyst	-	Own melee attacks not available in DS3: no free DS3 moveset category (DS1 Manus Catalyst's own swings)
+60420000	Tin Banishment Catalyst	-	Own thrusts not available in DS3: no free DS3 moveset category (DS1 catalyst's own R2 and running thrusts)
+60460000	Tin Crystallization Catalyst	-	Own thrusts not available in DS3: no free DS3 moveset category (DS1 catalyst's own R2 and running thrusts)
+60470000	Demon's Catalyst	-	Own thrusts not available in DS3: no free DS3 moveset category (DS1 catalyst's own R2 and running thrusts)
+60540000	Skull Lantern	-	Own swing not available in DS3: no free DS3 moveset category (DS1 Skull Lantern's own swing)
+42160000	Alonne Greatbow	-	Own shot animation not available in DS3: no free DS3 moveset category (shoots as the Dragonslayer Greatbow)
+42180000	Possessed Armor Greatbow	-	Own shot animation not available in DS3: no free DS3 moveset category (shoots as the Dragonslayer Greatbow)

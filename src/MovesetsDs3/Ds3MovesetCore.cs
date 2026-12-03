@@ -58,6 +58,12 @@ public static class Ds3MovesetCore
         .Split(',', '+', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse)
         .Select(c => c > MaxCategory && c <= 999 ? c : throw new InvalidDataException($"--ds3-extra-categories {c}: must be {MaxCategory + 1}-999")).ToHashSet();
 
+    /// <summary>2026-12-03 (--variants 1): the level / infusion rows of a weapon (id + 1 .. id + 9999, DS3's id + 100·k +
+    /// level), which must play the same category as the base row; a build on top of an installed regulation (whose infusion
+    /// rows were cloned before) sets them too. Default off: only the base row.</summary>
+    public static IEnumerable<SoulsFormats.PARAM.Row> Variants(SoulsFormats.PARAM wp, int id) =>
+        Program.Paths.GetValueOrDefault("variants") == "1" ? wp.Rows.Where(r => r.ID > id && r.ID < id + 10_000) : [];
+
     /// <summary>A weapon animation category a build may write: 0-<see cref="MaxCategory"/>, or one of
     /// <see cref="ExtraCategories"/>.</summary>
     public static bool Allowed(int c) => c <= MaxCategory || ExtraCategories.Contains(c);
@@ -231,7 +237,9 @@ public static class Ds3MovesetCore
 
     /// <summary>The events of a ported entry (C3). <paramref name="tpl"/> is the DS3 template entry, <paramref name="tplDur"/>
     /// its clip's duration.</summary>
-    public static List<TAE.Event> BuildEvents(TAE.Animation tpl, float tplDur, SourceTiming src, List<string> notes, out List<TAE.EventGroup> groups)
+    /// <param name="keepBullets">2026-12-03: a ranged port (a bow shot) keeps the template's bullet events (event 2, the arrow),
+    /// warped like the other events; melee ports drop them (default).</param>
+    public static List<TAE.Event> BuildEvents(TAE.Animation tpl, float tplDur, SourceTiming src, List<string> notes, out List<TAE.EventGroup> groups, bool keepBullets = false)
     {
         var outEv = new List<TAE.Event>();
         var grp = new Dictionary<int, TAE.EventGroup>();
@@ -299,7 +307,7 @@ public static class Ds3MovesetCore
         foreach (var e in tpl.Events)
         {
             if (e.Type == 0 || HitTypes.Contains(e.Type)) continue;
-            if (e.Type == 2) { bullets++; continue; }
+            if (e.Type == 2 && !keepBullets) { bullets++; continue; }
             Add(Warp(anchors, e.StartTime), Warp(anchors, e.EndTime), e, (byte[])e.GetParameterBytes(false).Clone(), e.Type);
         }
         if (bullets > 0) notes.Add($"{bullets} template bullet event(s) not used");

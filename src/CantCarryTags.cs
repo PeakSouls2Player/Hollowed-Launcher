@@ -15,7 +15,8 @@ namespace GearPort;
 /// entry id. Ds2Collection's tag-text.cmd runs it (and the check) after every pack build / ds1gear apply.</item>
 /// </list>
 /// Rules: "id  name  line  [replaces]"; replaces = an older line for the same thing that is taken out first. Idempotent (a
-/// line already there is left alone). FILE is edited in place: give a copy, never a live file.
+/// line already there is left alone). line "-" (2026-12-03) = retired: the item now carries the thing; only the line in
+/// "replaces" is taken out. FILE is edited in place: give a copy, never a live file.
 /// --check 1: change nothing; exit 2 (listing them) unless every rule line is in place (in its entry, at its place, the
 /// replaced line gone).
 /// </summary>
@@ -51,14 +52,14 @@ public static class CantCarryTags
                     if (check)
                     {
                         int at = Array.FindIndex(lines, l => l.TrimEnd('\r') == w.Line);
-                        if (at != Slot(lines)) report.Add($"MISSING {what} {e.ID} ({w.Name}): {w.Line}" + (at < 0 ? "" : $" (at line {at + 1}, not {Slot(lines) + 1})"));
+                        if (w.Line != "-" && at != Slot(lines)) report.Add($"MISSING {what} {e.ID} ({w.Name}): {w.Line}" + (at < 0 ? "" : $" (at line {at + 1}, not {Slot(lines) + 1})"));
                         if (w.Replaces != "" && lines.Any(l => l.TrimEnd('\r') == w.Replaces)) report.Add($"STALE {what} {e.ID} ({w.Name}): {w.Replaces}");
                         continue;
                     }
                     string t = e.Text;
                     if (w.Replaces != "") t = string.Join("\n", t.Split('\n').Where(l => l.TrimEnd('\r') != w.Replaces)).TrimEnd('\n');
                     lines = t.Split('\n');
-                    if (!lines.Any(l => l.TrimEnd('\r') == w.Line))
+                    if (w.Line != "-" && !lines.Any(l => l.TrimEnd('\r') == w.Line))
                         t = string.Join("\n", lines.Take(Slot(lines)).Append(w.Line).Concat(lines.Skip(Slot(lines))));
                     if (t != e.Text) { e.Text = t; k++; report.Add($"{what} {e.ID}: {w.Line}"); }
                 }

@@ -149,6 +149,26 @@ public sealed class Ds3Behavior
         return counts;
     }
 
+    /// <summary>2026-12-03 (ds3-category-trim): removes every selector child whose animationName is in <paramref name="anims"/>
+    /// (the array is rewritten without them, as <see cref="Register"/> rewrites it with additions; the clip generators stay,
+    /// unreferenced). Returns the number of children removed.</summary>
+    public int RemoveChildren(IReadOnlySet<string> anims)
+    {
+        int removed = 0;
+        foreach (var m in Cmsgs)
+        {
+            var keep = m.Children.Where(k => !(k >= 0 && ClipAnim.TryGetValue(k, out var a) && anims.Contains(a))).ToList();
+            if (keep.Count == m.Children.Count) continue;
+            removed += m.Children.Count - keep.Count;
+            int at = beh.Append(new byte[8 * Math.Max(1, keep.Count)], 16);
+            for (int i = 0; i < keep.Count; i++) beh.AddGlobal(at + 8 * i, keep[i]);
+            beh.RetargetLocal(m.Offset + 0x88, at);
+            beh.PatchI32(m.Offset + 0x90, keep.Count);
+            beh.PatchI32(m.Offset + 0x94, keep.Count | unchecked((int)0x80000000));
+        }
+        return removed;
+    }
+
     int CloneClip(int child, string animName)
     {
         var bytes = beh.Bytes(child, ClipGenSize);

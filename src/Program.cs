@@ -112,6 +112,8 @@ public static class Program
             "port-ds2-spell-cast" => Movesets.Ds2MovesetPorter.RunSpellCast(args),
             "ds2-apply-spell-casts" => Movesets.Ds2MovesetPorter.ApplySpellCastsCommand(),
             "ds3-clip-triggers" => MovesetsDs3.Ds3ClipTriggers.Run(args),
+            "ds3-category-trim" => MovesetsDs3.Ds3CategoryTrim.Run(args),
+            "ds3-effective-diff" => MovesetsDs3.Ds3EffectiveDiff.Run(args),
             "gfx-abc" => GfxAbc.Run(args),
             "gfx-sprites" => GfxAbc.Sprites(args),
             "tpf-list" => IconPng.List(args),

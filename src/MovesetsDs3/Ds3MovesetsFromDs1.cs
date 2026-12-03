@@ -103,6 +103,9 @@ public static class Ds3MovesetsFromDs1
         var evClass = Program.Paths.GetValueOrDefault("event-class", "").Split('+', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('=')).ToDictionary(x => int.Parse(x[0]), x => int.Parse(x[1]));
         // --override-only DS3ID+DS3ID (2026-12-03): port only what the weapon's DS1 spAtk TAE overrides (default: every slot)
         var overrideOnly = Program.Paths.GetValueOrDefault("override-only", "").Split('+', ',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
+        // --leave-slots DS3ID:L.L[,DS3ID:L] (2026-12-03): slots left to the DS3 class for that weapon (a selector with no room)
+        var leave = Program.Paths.GetValueOrDefault("leave-slots", "").Split(',', '+', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split(':'))
+            .ToDictionary(x => int.Parse(x[0]), x => x[1].Split('.').Select(int.Parse).ToHashSet());
         var weapons = new List<Weapon>();
         foreach (var r in table.Rows.Where(r => r[table["result"]] == "new"))
         {
@@ -130,6 +133,7 @@ public static class Ds3MovesetsFromDs1
             {
                 Ds1MoveSource.Resolved? res = null;
                 foreach (int c in cands) if ((res = ds1.Resolve(w.Ds1SpAtk, w.Ds1Motion, c)) != null) break;
+                if (res != null && (leave.GetValueOrDefault(w.Ds3Id)?.Contains(l3) ?? false)) { log.Add($"  {w.Name}: {l3:D6} {name} left to the DS3 class (--leave-slots)"); continue; }
                 if (res != null && w.OverrideOnly && (w.Ds1SpAtk <= 0 || res.Tae != w.Ds1SpAtk)) { log.Add($"  {w.Name}: {l3:D6} {name} left to the DS3 class (--override-only: DS1 {res.How} is not the item's own a{w.Ds1SpAtk})"); continue; }
                 if (res != null) w.Slots.Add((l3, name, res));
             }
@@ -253,6 +257,7 @@ public static class Ds3MovesetsFromDs1
             // run 16: a weapon the category guard left out falls back to its plain DS3 class moveset (0), as installed
             int sp = on ? w.Category : w.Skip.StartsWith("no DS3 animation category") ? 0 : w.TemplateSpAtk;
             if (!Ds3MovesetCore.Allowed(sp)) throw new InvalidDataException($"{w.Name}: spAtkCategory {sp} is above {Ds3MovesetCore.MaxCategory} and not in --ds3-extra-categories (run 16 guard)");
+            foreach (var vr in Ds3MovesetCore.Variants(wp, w.Ds3Id).Where(vr => I(vr, "spAtkCategory") == I(row, "spAtkCategory") && I(vr, "spAtkCategory") != sp)) Set(vr, "spAtkCategory", sp);   // --variants 1 (2026-12-03)
             if (I(row, "spAtkCategory") != sp) { Set(row, "spAtkCategory", sp); if (on) set++; else restored++; }
             else if (on) set++;
         }

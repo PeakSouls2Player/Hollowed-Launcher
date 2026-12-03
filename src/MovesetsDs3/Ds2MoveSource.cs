@@ -99,6 +99,22 @@ public sealed class Ds2MoveSource
         return new Leaf(attackAnim, pick.Leaf, pick.Clip, names.Files[pick.Clip], net.U32(psa.Offset + 0x78), net.ClipDuration(psa), ta, how + (fs != 0 || fe != 1 ? $" [clip {fs:0.###}-{fe:0.###}]" : ""), fs, fe);
     }
 
+    /// <summary>2026-12-03 (--ds2-leaf ANIM=CLIP@NODE): the leaf <paramref name="node"/> that plays the clip whose file name
+    /// starts with <paramref name="clipPrefix"/>, for an attack outside the attack state machine (DS2's bow shots live in the
+    /// MoveAttack network: nmb-where shows e.g. AttackID_Number 230010 + AttackID_Category 41 → leaf 5162,
+    /// a41_24_0010_LargeBowShoot2Han).</summary>
+    public Leaf? ResolveLeaf(int attackAnim, string clipPrefix, int node, out string why)
+    {
+        why = "";
+        var n = net.GetNode(node);
+        if (n.Type != 104 || NmbNetwork.Find(n, 21) is not { } sa) { why = $"node {node} is not a clip leaf"; return null; }
+        int ci = net.ClipIndex(sa);
+        if (ci >= names.Files.Count || !names.Files[ci].StartsWith(clipPrefix, StringComparison.OrdinalIgnoreCase)) { why = $"leaf {node} plays {(ci < names.Files.Count ? names.Files[ci] : "?")}, not {clipPrefix}"; return null; }
+        var (fs, fe) = net.ClipFractions(sa);
+        if (!(fe > fs)) { why = $"leaf {node} plays an empty clip range"; return null; }
+        return new Leaf(attackAnim, node, ci, names.Files[ci], net.U32(sa.Offset + 0x78), net.ClipDuration(sa), TimeActOf(node), $"leaf {node} {names.Files[ci]} (--ds2-leaf)" + (fs != 0 || fe != 1 ? $" [clip {fs:0.###}-{fe:0.###}]" : ""), fs, fe);
+    }
+
     List<int> Owned(int root)
     {
         var o = new List<int>(); var st = new Stack<int>(); st.Push(root);

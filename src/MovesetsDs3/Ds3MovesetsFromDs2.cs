@@ -43,6 +43,14 @@ public static class Ds3MovesetsFromDs2
         (34900, "atkIdSingle2HandRolling", "2H rolling"), (34920, "atkIdSingle2HandStep", "2H backstep"),
     ];
 
+    /// <summary>2026-12-03, --override-only on a bow / crossbow row: the shot only. DS3's bow fire (AttackArrowRightFire, 034000)
+    /// shares its id with the two-handed R1; DS2's two-handed R1 of a bow is its shot. The template's other entries (aim,
+    /// reload, the art) are imported unchanged; the template's bullet event (the arrow) is kept and warped.</summary>
+    public static readonly (int Ds3, string Field, string Name)[] RangedSlots =
+    [
+        (34000, "atkIdSingle2HandNormal1st", "2H R1 / bow shot"),
+    ];
+
     /// <summary>D7: DS2 CancelControl track → DS3 JumpTable of the same input (Ds2MovesetPorter.CancelFromDs3, inverted).
     /// The track's window is when the input does NOT cancel; the DS3 JumpTable opens where it ends.</summary>
     public static readonly Dictionary<string, int> CancelJt = new()
@@ -69,6 +77,8 @@ public static class Ds3MovesetsFromDs2
         public List<string> Kept = [];
         public string Key = "", Skip = "";
         public int Category;
+        /// <summary>--override-only bow / crossbow (2026-12-03): <see cref="RangedSlots"/>, no hit needed, bullets kept.</summary>
+        public bool Ranged;
     }
 
     static string Report => Path.Combine(Ds3MovesetCore.Dir, "report-ds2.txt");
@@ -97,6 +107,11 @@ public static class Ds3MovesetsFromDs2
         // ---- selection
         string want = Program.Paths.GetValueOrDefault("weapons", "all");
         var ids = want == "all" ? null : want.Split('+', ',').Select(int.Parse).ToHashSet();
+        // --override-only DS3ROW+... (2026-12-03): bows / crossbows of these rows get their own DS2 shot (RangedSlots)
+        var overrideOnly = Program.Paths.GetValueOrDefault("override-only", "").Split('+', ',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToHashSet();
+        // --ds2-leaf ANIM=CLIPPREFIX@NODE[,...] (2026-12-03): attacks outside the attack state machine (bow shots), by leaf
+        var leafOverride = Program.Paths.GetValueOrDefault("ds2-leaf", "").Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => x.Split('=', '@'))
+            .ToDictionary(x => int.Parse(x[0]), x => (Clip: x[1], Node: int.Parse(x[2])));
         var wp2 = ds2.Params["WeaponParam"]; var wac = ds2.Params["WeaponActionCategoryParam"]; var wam = ds2.Params["WeaponAttackMotionParam"];
         var weapons = new List<Weapon>();
         foreach (var l in File.ReadLines(rowsPath).Where(l => l.Length > 0 && !l.StartsWith('#')))
@@ -118,26 +133,31 @@ public static class Ds3MovesetsFromDs2
             // run 16: also a category dropped for being above MaxCategory (its key is in cats.Dropped)
             string? ourKey = cats.ByCat.TryGetValue(sp, out var ours) ? ours.Key : cats.Dropped.Where(d => d.Category == sp).Select(d => d.Key).FirstOrDefault();
             w.TemplateSpAtk = ourKey != null && TplSpAtk(ourKey) is int t0 ? t0 : sp;
-            if (w.Kind != "melee") { w.Skip = $"{w.Kind}: keeps the template moveset (scope)"; continue; }
+            w.Ranged = w.Kind == "ranged" && (overrideOnly.Contains(w.Ds3Row) || overrideOnly.Contains(w.Ds2Id));
+            if (w.Kind != "melee" && !w.Ranged) { w.Skip = $"{w.Kind}: keeps the template moveset (scope)"; continue; }
             // 2026-12-03 (visualpass batch I): a hybrid on a DS3 casting category (Bonfire's behaviour template: Blue Flame
             // 207, Mace of the Insolent 220, Pilgrim's Spontoon 178) keeps it: only those categories cast on R2 / L2
             if (BehaviourFields.Ds3CastCategories.Contains(w.TemplateSpAtk)) { w.Skip = $"hybrid: keeps the DS3 casting category {w.TemplateSpAtk} (R2 / L2 cast)"; continue; }
             var wr = wac[I(r2, "weaponActionCategoryId")];
             if (wr == null) { w.Skip = $"DS2 WeaponActionCategoryParam {I(r2, "weaponActionCategoryId")} missing"; continue; }
             var leafCache = new Dictionary<int, (Ds2MoveSource.Leaf? L, string Why)>();
-            foreach (var (l3, field, name) in Slots)
+            foreach (var (l3, field, name) in w.Ranged ? RangedSlots : Slots)
             {
                 int wamId = I(wr, field);
                 var m = wamId > 0 ? wam[wamId] : null;
                 if (m == null) { w.Kept.Add($"{l3:D6} {name}: {field} = WAM {wamId} missing"); continue; }
                 int anim = I(m, "attackAnim");
-                if (!leafCache.TryGetValue(anim, out var lc)) { var lf = ds2.Resolve(anim, out var why); leafCache[anim] = lc = (lf, why); }
+                if (!leafCache.TryGetValue(anim, out var lc))
+                {
+                    var lf = leafOverride.TryGetValue(anim, out var lo) ? ds2.ResolveLeaf(anim, lo.Clip, lo.Node, out var why) : ds2.Resolve(anim, out why);
+                    leafCache[anim] = lc = (lf, why);
+                }
                 if (lc.L == null) { w.Kept.Add($"{l3:D6} {name}: {field} WAM {wamId} anim {anim}: {lc.Why}"); continue; }
-                if (ds2.Hits(lc.L.TimeAct is > 0 ? lc.L.TimeAct : anim).Count == 0) { w.Kept.Add($"{l3:D6} {name}: {field} anim {anim}: c000100_pl has no 2200 hit for TimeAct {lc.L.TimeAct}"); continue; }
+                if (!w.Ranged && ds2.Hits(lc.L.TimeAct is > 0 ? lc.L.TimeAct : anim).Count == 0) { w.Kept.Add($"{l3:D6} {name}: {field} anim {anim}: c000100_pl has no 2200 hit for TimeAct {lc.L.TimeAct}"); continue; }
                 w.Slots.Add((l3, name, lc.L, F(m, "startPlaySpeed"), F(m, "endPlaySpeed"), wamId));
             }
             if (w.Slots.Count == 0) { w.Skip = $"no DS2 attack resolves ({(w.Kept.Count > 0 ? w.Kept[0] : "no slot")})"; continue; }
-            w.Key = $"ds2|N{w.Motion}|T{w.TemplateSpAtk}|" + string.Join(";", w.Slots.Select(s => $"{s.Ds3}={s.L.AttackAnim}@{s.L.Clip}x{s.S0:0.###}/{s.S1:0.###}"));
+            w.Key = $"ds2|N{w.Motion}|T{w.TemplateSpAtk}|{(w.Ranged ? "ranged|" : "")}" + string.Join(";", w.Slots.Select(s => $"{s.Ds3}={s.L.AttackAnim}@{s.L.Clip}x{s.S0:0.###}/{s.S1:0.###}"));
         }
         log.Add($"selection: {weapons.Count} rows ({weapons.Count(w => w.Skip == "")} in scope)");
 
@@ -173,7 +193,7 @@ public static class Ds3MovesetsFromDs2
         {
             var w = grp.First();
             int C = grp.Key;
-            var spec = new Ds3MovesetCore.CategorySpec { Category = C, Key = w.Key, Label = string.Join(", ", grp.Select(x => x.Name)), TemplateTae = w.Motion };
+            var spec = new Ds3MovesetCore.CategorySpec { Category = C, Key = w.Key, Label = string.Join(", ", grp.Select(x => x.Name)), TemplateTae = ds3.Tae(w.Motion) != null ? w.Motion : w.TemplateSpAtk };   // greatbows: no a045 TAE, the header comes from the override a083
             log.Add($"a{C}: {spec.Label} — DS3 template class a{w.Motion}, override a{w.TemplateSpAtk}");
             foreach (var k in w.Kept) log.Add($"  kept {k}");
             var ported = new HashSet<int>();
@@ -200,7 +220,7 @@ public static class Ds3MovesetsFromDs2
                 if (tm.Note != "") notes.Add(tm.Note);
                 if (Math.Abs(clipDur - leaf.NetDuration) > 0.02) notes.Add($"NSA {clipDur:0.###} s vs network {leaf.NetDuration:0.###} s");
                 var timing = Ds2Timing(ds2, leaf, clipDur, tm, t3.Entry, tc.Duration, notes);
-                var events = Ds3MovesetCore.BuildEvents(t3.Entry, tc.Duration, timing, notes, out var groups);
+                var events = Ds3MovesetCore.BuildEvents(t3.Entry, tc.Duration, timing, notes, out var groups, keepBullets: w.Ranged);
                 // clip
                 string ck = $"{leaf.Clip}:{leaf.MapId:X8}:{s0:0.###}/{s1:0.###}";
                 string kind; int source = 0;
@@ -260,6 +280,7 @@ public static class Ds3MovesetsFromDs2
             // run 16: a weapon the category guard left out falls back to its plain DS3 class moveset (0), as installed
             int sp = on ? w.Category : w.Skip.StartsWith("no DS3 animation category") ? 0 : w.TemplateSpAtk;
             if (!Ds3MovesetCore.Allowed(sp)) throw new InvalidDataException($"{w.Name}: spAtkCategory {sp} is above {Ds3MovesetCore.MaxCategory} and not in --ds3-extra-categories (run 16 guard)");
+            foreach (var vr in Ds3MovesetCore.Variants(wp, w.Ds3Row).Where(vr => I(vr, "spAtkCategory") == I(row, "spAtkCategory") && I(vr, "spAtkCategory") != sp)) Set(vr, "spAtkCategory", sp);   // --variants 1 (2026-12-03)
             if (I(row, "spAtkCategory") != sp) { Set(row, "spAtkCategory", sp); if (on) set++; else restored++; }
             else if (on) set++;
         }

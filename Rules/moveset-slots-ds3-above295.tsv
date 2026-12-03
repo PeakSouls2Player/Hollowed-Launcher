@@ -1,0 +1,15 @@
+# DS3 categories above 295 (install-prep18, 2026-12-03): override-only ports of item-unique moves. Category 296 proven in game (ds3cat296 boot
+# c296c: 296030320 / 296034320 played, no crash): DS3 plays any number as long as every attack selector holds <= 127 clips.
+# Build on top of an installed ds3-build (chr + Data0), see install-prep18\MANIFEST.txt:
+#   ds3-category-trim --chr CHR --reg DATA0 --apply CHRBASE   (removes only entries whose class fallback is identical)
+#   port-ds3-movesets --weapons 60600000+60420000+60460000+60470000+60540000 --force-ids (same) --override-only (same) --leave-slots 60540000:34330
+#   port-ds3-movesets-ds2 --build OUT\ds3 --rows ds2-weapon-rows.tsv --weapons 42160000+42180000 --override-only 42160000+42180000 --ds2-leaf 41230010=a41_24_0010@5162
+#   both with --ds3-extra-categories 296,297,298,299,317 --slot-plan THIS --ds3-chr CHRBASE --variants 1
+category	front	ds3Id	name	why
+296	ds1	60600000	Manus Catalyst	DS1 a136 own R2s + left L1 (tested c296c)
+297	ds1	60420000	Tin Banishment Catalyst	DS1 a127 own R2s + left L1 (shared)
+297	ds1	60460000	Tin Crystallization Catalyst	DS1 a127 (shared)
+297	ds1	60470000	Demon's Catalyst	DS1 a127 (shared)
+298	ds1	60540000	Skull Lantern	DS1 a121 own swing
+299	ds2	42160000	Alonne Greatbow	DS2 shot 41230010 (WAM 20009300, speed 0.8/0.6)
+317	ds2	42180000	Possessed Armor Greatbow	DS2 shot 41230010 (WAM 20098000, speed 0.7/0.6)
