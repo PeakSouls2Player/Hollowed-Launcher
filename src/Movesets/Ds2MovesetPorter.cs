@@ -1012,7 +1012,13 @@ public static partial class Ds2MovesetPorter
                     if (td <= 0) continue;
                     var tdr = dmg[td] ?? throw new InvalidDataException($"WAM {u.TemplateWam}.{f} = {td}: no PlayerDamageParam row");
                     int nd = u.NewWam + j - 1;
-                    dmg.Rows.Add(Clone(dmg, tdr, nd, $"GearPort {w.Game} {w.Name}: {u.Slot.Name} #{j}"));
+                    var ndr = Clone(dmg, tdr, nd, $"GearPort {w.Game} {w.Name}: {u.Slot.Name} #{j}");
+                    // shield arts (queue 2026-12-03): the ported art's melee hits cost the source's per-use durability (1), not the
+                    // DS2 greatshield bash's 13-18 per hit (Havel's 10073600: 16), as the bullet-port greatshields' bash rows
+                    // (install-prep16h / 16i). A row that costs nothing (the medium-shield parry 10071100) stays 0.
+                    int tdur = I(ndr, "durabilityDamage");
+                    if (w.OnlySlots == ShieldSlots && tdur > 1) { Set(ndr, "durabilityDamage", 1); dn.Add($"{nd}.durabilityDamage {tdur} to 1 (source per-use cost)"); }
+                    dmg.Rows.Add(ndr);
                     Set(r, f, nd);
                     dn.Add($"{f} {td}→{nd}");
                 }
