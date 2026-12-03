@@ -400,8 +400,9 @@ public static class Ds2WeaponDummies
     /// <summary>
     /// A DS2 shield's lean (2026-12-03, ds3-shieldgrip follow-up: the class lean put Pate's Shield's wrist bracket 23 mm into
     /// DS3's forearm, where the flat part had been clear): the class lean (<see cref="ShieldLean"/> / <see cref="GreatshieldLean"/>)
-    /// and 3/4, 1/2, 1/4 and none of it are each tried on the model as it will be drawn (DS2 node map, quarter turn, lean); the
-    /// largest that reaches the least forearm intrusion (within 0.5 mm) is taken. Intrusion: the deepest point of the model's
+    /// and 7/8 .. none of it are each tried on the model as it will be drawn (DS2 node map, quarter turn, lean). A candidate
+    /// must be no deeper (+0.5 mm) than the part as built before 2026-12-03 in any pose of the skin; of those, the least
+    /// worst-pose depth wins, the larger lean on a tie; none qualifying keeps the old placement. Intrusion: the deepest point of the model's
     /// triangles (sampled every 6 mm) behind DS3's c0000 bare forearm skin at idle, Rules\ds3-forearm-skin.tsv (1156 forearm /
     /// hand / finger points with normals in the left weapon frame, from queue\ds3-shieldgrip's check: fc_m_0000 #09#/#10#/#11#
     /// skinned to a000_000000).
