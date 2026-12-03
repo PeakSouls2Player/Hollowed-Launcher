@@ -128,10 +128,10 @@ public static class IconCheck
         var drb = DRB.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(outDsr, "menu", "menu.drb.dcx"))).ToArray(), DRB.DRBVersion.DarkSoulsRemastered);
         var dlg = drb.Dlgs.First(d => d.Name == "Icon");
         var sprites = dlg.Dlgos.Where(e => e.Name.StartsWith("EquIcon_")).ToDictionary(e => e.Name, e => e);
-        var texNames = new HashSet<string>();
+        var texNames = new HashSet<string>(); var texBytes = new Dictionary<string, byte[]>(); var atlas = new Dictionary<string, Lordran.Tools.Textures.Image?>();
         foreach (var f in new[] { Path.Combine(outDsr, "menu", "menu_5.tpf.dcx"), Path.Combine(outDsr, "menu", "menu.tpf.dcx") }
                      .Concat(Enumerable.Range(0, 6).Select(i => Path.Combine(install, "menu", $"menu_{i}.tpf.dcx"))))
-            if (File.Exists(f)) foreach (var t in TPF.Read(DCX.Decompress(File.ReadAllBytes(f)).ToArray()).Textures) texNames.Add(t.Name);
+            if (File.Exists(f)) foreach (var t in TPF.Read(DCX.Decompress(File.ReadAllBytes(f)).ToArray()).Textures) { if (texNames.Add(t.Name) && t.Name.StartsWith("Icon")) texBytes[t.Name] = t.Bytes; }
         var tsv = File.ReadLines(Path.Combine(outDsr, "icons.tsv")).Skip(1).Select(l => l.Split('\t')).Where(c => c.Length >= 7).ToList();
         foreach (var c in tsv)
         {
@@ -139,11 +139,17 @@ public static class IconCheck
             string param = kind switch { "weapon" => "EquipParamWeapon", "armor" or "armour" => "EquipParamProtector", "ring" => "EquipParamAccessory", "goods" => "EquipParamGoods", "spell" => "Magic", _ => "EquipParamWeapon" };
             var row = gp[param]?.Rows.FirstOrDefault(r => r.ID == dsrId);
             if (row == null) { rows.Add(Row("dsr", dsrId, name, kind, -1, "NO param row", param)); continue; }
-            int icon = I(row, "iconId");
+            int icon = param == "EquipParamProtector" ? (I(row, "iconIdM") > 0 ? I(row, "iconIdM") : I(row, "iconIdF")) : I(row, "iconId");
             if (!sprites.TryGetValue($"EquIcon_{icon:0000}", out var sp)) { rows.Add(Row("dsr", dsrId, name, kind, icon, "NO sprite", $"EquIcon_{icon:0000}")); continue; }
             int ti = sp.Shape is DRB.Shape.SpriteBase sb ? sb.TextureIndex : -1;
             string tex = ti >= 0 && ti < drb.Textures.Count ? drb.Textures[ti].Name : "?";
-            string res = !texNames.Contains(tex) ? "NO texture" : ti > 62 ? "texture index > 62 (black in HUD)" : c[6] == "ok" ? "ok" : "template icon";
+            bool blank = false;
+            if (texBytes.TryGetValue(tex, out var tb) && sp.Shape is DRB.Shape.Sprite ss)
+            {
+                if (!atlas.TryGetValue(tex, out var img)) atlas[tex] = img = Dds.Read(tb).DecodeTop();
+                if (img != null) blank = !Drawn(img, ss.TexLeftEdge, ss.TexTopEdge, ss.TexRightEdge - ss.TexLeftEdge, ss.TexBottomEdge - ss.TexTopEdge);
+            }
+            string res = !texNames.Contains(tex) ? "NO texture" : ti > 62 ? "texture index > 62 (black in HUD)" : blank ? "BLANK sprite" : c[6] == "ok" ? "ok" : "template icon";
             rows.Add(Row("dsr", dsrId, name, kind, icon, res, $"EquIcon_{icon:0000} tex {ti} {tex}; icons.tsv {c[6]}"));
         }
     }
