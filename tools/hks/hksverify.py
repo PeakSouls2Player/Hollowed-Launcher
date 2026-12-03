@@ -8,6 +8,8 @@ import hksparse as h
 
 src, dst = (open(p, 'rb').read() for p in sys.argv[1:3])
 newcats = {float(x) for x in sys.argv[3].split(',')}
+gate = tuple(float(x) for x in sys.argv[4].split(':')) if len(sys.argv) > 4 else None   # 137:100990 (pkg2)
+if gate: newcats |= {1116.0, gate[1]}
 ms, es, _ = h.parse(src); md, ed, _ = h.parse(dst)
 assert src[es:] == dst[ed:], 'trailer differs'
 assert src[:ms.start] == dst[:md.start], 'header differs'
@@ -24,8 +26,8 @@ for (p, a), (_, b) in zip(fs, fd):
         assert a.maxstack == b.maxstack and not extra and tuple(a.lines) == tuple(b.lines) and a.locs == b.locs
         continue
     changed += 1
-    fresh = a.maxstack if b.maxstack == a.maxstack + 1 else None
-    assert b.maxstack in (a.maxstack, a.maxstack + 1)
+    fresh = a.maxstack if b.maxstack in (a.maxstack + 1, a.maxstack + 3) else None
+    assert b.maxstack in (a.maxstack, a.maxstack + 1, a.maxstack + 3)
     # mark inserted instructions in b
     ins = [False] * len(b.code); groups = []
     pc = 0
@@ -33,6 +35,17 @@ for (p, a), (_, b) in zip(fs, fd):
         op, A, B, C, bx = h.dec(b.code[pc]); n = h.OPS[op]
         if n == 'EQ' and A == 1 and C & 0x100 and b.k[C & 0xFF][0] == 3 and b.k[C & 0xFF][1] in newcats and (C & 0xFF) >= len(a.k):
             groups.append((pc, 2, B, b.k[C & 0xFF][1])); ins[pc] = ins[pc + 1] = True; pc += 2; continue
+        if gate and fresh is not None and n == 'LOADK' and A == fresh + 1 and b.k[bx][1] == gate[0]:
+            ops = [h.OPS[h.dec(x)[0]] for x in b.code[pc:pc + 12]]
+            assert ops == ['LOADK', 'EQ', 'JMP', 'GETGLOBAL_MEM', 'DATA', 'LOADK', 'LOADK', 'CALL_I', 'GETGLOBAL_MEM', 'DATA', 'EQ', 'JMP'], (p, pc, ops)
+            e1 = h.dec(b.code[pc + 1]); j1 = h.dec(b.code[pc + 2])
+            assert e1[1] == 0 and e1[3] == fresh + 1 and pc + 3 + j1[4] - 0xFFFF == pc + 12      # cat ~= 137 -> list start
+            assert b.k[h.dec(b.code[pc + 3])[4]][1] == 'env' and b.k[h.dec(b.code[pc + 8])[4]][1] == 'TRUE'
+            assert b.k[h.dec(b.code[pc + 5])[4]][1] == 1116.0 and b.k[h.dec(b.code[pc + 6])[4]][1] == gate[1]
+            c7 = h.dec(b.code[pc + 7]); assert c7[1] == fresh and b.code[pc + 7] == ((2 << 25) | (3 << 17) | (2 << 8) | fresh)
+            e2 = h.dec(b.code[pc + 10]); assert e2[1] == 1 and e2[2] == fresh and e2[3] == fresh + 1
+            for q in range(pc, pc + 12): ins[q] = True
+            groups.append((pc, 12, e1[2], gate[0])); pc += 12; continue
         if fresh is not None and n == 'LOADK' and A == fresh:
             op2, A2, B2, C2, _ = h.dec(b.code[pc + 1])
             assert h.OPS[op2] == 'EQ' and A2 == 1 and C2 == fresh and b.k[bx][1] in newcats
@@ -66,6 +79,7 @@ for (p, a), (_, b) in zip(fs, fd):
         assert reg0 == reg, (p, g)
         vals = [r[1] for r in run]
         model = 178.0 if 178.0 in vals else 137.0
+        if size == 12: model = 178.0
         mt = next(r[3] for r in run if r[1] == model)
         assert old_target(t_new) == mt, (p, g, old_target(t_new), mt)
         inserted += 1

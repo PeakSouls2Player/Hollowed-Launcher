@@ -129,3 +129,69 @@ def insert_cases(f, at, reg, pairs):
     line = f.lines[at] if at < len(f.lines) else f.lines[-1]
     f.lines = tuple(f.lines[:at]) + (line,) * k + tuple(f.lines[at:])
     f.locs = [(n, m_pc(s) if s != at else s, m_pc(e) if e != at else e) for n, s, e in f.locs]
+
+
+def enc_ggm(a, bx):
+    return (91 << 25) | (bx << 8) | a
+
+
+def enc_call_i(a, nargs, nres):
+    return (2 << 25) | ((nargs + 1) << 17) | ((nres + 1) << 8) | a
+
+
+def global_pair(f, name):
+    """(GETGLOBAL_MEM constant index, the DATA word that follows it) as the function already uses them."""
+    for pc, ins in enumerate(f.code):
+        op, a, b, c, bx = h.dec(ins)
+        if h.OPS[op] == 'GETGLOBAL_MEM' and f.k[bx][0] == 4 and f.k[bx][1] == name:
+            assert h.OPS[h.dec(f.code[pc + 1])[0]] == 'DATA'
+            return bx, f.code[pc + 1]
+    raise ValueError('%s: no GETGLOBAL_MEM %s to copy' % (f.name, name))
+
+
+GATE_LEN = 12
+
+
+def insert_gated(f, at, reg, value, spfx, tgt):
+    """Before old pc `at` (start of a category list on register `reg`), insert:
+         if R<reg> == value and env(1116, spfx) == TRUE then goto old `tgt` end
+       using three fresh registers (old maxstack .. +2; maxstack += 3), the function's own env / TRUE globals.
+       env(1116, id) = has SpEffect id (vanilla: Demon's Scar 100580, rush 100260)."""
+    prev = h.OPS[h.dec(f.code[at - 1])[0]] if at else None
+    if prev in SKIPPERS: raise ValueError('%s: pc %d follows a conditional skip (%s)' % (f.name, at, prev))
+    if not hasattr(f, 'fresh'):
+        f.fresh = f.maxstack; f.maxstack += 3
+        assert f.maxstack < 256
+    r0 = f.fresh
+    kv, k1116, ksp = const_index(f, value), const_index(f, 1116), const_index(f, spfx)
+    env_k, env_data = global_pair(f, 'env'); true_k, true_data = global_pair(f, 'TRUE')
+    k = GATE_LEN
+    def m_pc(x): return x if x < at else x + k
+    def m_tgt(x): return x if x <= at else x + k
+    new = []
+    for pc, ins in enumerate(f.code):
+        op, a, b, c, bx = h.dec(ins)
+        if h.OPS[op] in JUMPS:
+            t = pc + 1 + bx - 0xFFFF
+            ins = (ins & ~(0x1FFFF << 8)) | ((m_tgt(t) - m_pc(pc) - 1 + 0xFFFF) << 8)
+        new.append(ins)
+    after = at + k                     # new pc of the old list start
+    code = [
+        enc_loadk(r0 + 1, kv),         # 0
+        enc_eq_rr(0, reg, r0 + 1),     # 1  equal -> skip 2
+        None,                          # 2  JMP -> after
+        enc_ggm(r0, env_k), env_data,  # 3, 4
+        enc_loadk(r0 + 1, k1116),      # 5
+        enc_loadk(r0 + 2, ksp),        # 6
+        enc_call_i(r0, 2, 1),          # 7
+        enc_ggm(r0 + 1, true_k), true_data,  # 8, 9
+        enc_eq_rr(1, r0, r0 + 1),      # 10 not equal -> skip 11
+        None,                          # 11 JMP -> target
+    ]
+    code[2] = enc_jmp(after - (at + 3))
+    code[11] = enc_jmp(m_tgt(tgt) - (at + 12))
+    assert len(code) == k
+    f.code = new[:at] + code + new[at:]
+    line = f.lines[at] if at < len(f.lines) else f.lines[-1]
+    f.lines = tuple(f.lines[:at]) + (line,) * k + tuple(f.lines[at:])
+    f.locs = [(n, m_pc(s) if s != at else s, m_pc(e) if e != at else e) for n, s, e in f.locs]
