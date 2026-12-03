@@ -17,6 +17,10 @@ public class InventoryTests
     [InlineData(Game.Ds3, 21003000, SlotKind.Legs)]    // Knight Leggings
     [InlineData(Game.Ds3, 120014000, SlotKind.Chest)]   // Bonfire Collection DS2 row (Wanderer Coat), slot from ds2-armor-rows.tsv
     [InlineData(Game.Ds3, 120015000, SlotKind.Hands)]   // Wanderer Manchettes (the old examples were DS2's naked-body rows, no longer ported)
+    [InlineData(Game.Ds3, 110175000, SlotKind.Head)]    // DSR's Smough's Helm ported to DS3 (gear-ports.tsv): the piece is the source row's
+    [InlineData(Game.Ds3, 110176000, SlotKind.Chest)]   // Smough's Armor: thousands digit 6, a chest by its DSR row 81000
+    [InlineData(Game.Ds3, 110178000, SlotKind.Legs)]    // Smough's Leggings
+    [InlineData(Game.Dsr, 8500000, SlotKind.Head)]      // DS2's Pate's Helm ported to DSR
     public void Armor_slot_follows_each_games_id_scheme(Game game, int id, SlotKind expected)
     {
         Assert.True(Rules.ModArmorLoaded, "data/ref/ds2-armor-rows.tsv should be found from the test folder");

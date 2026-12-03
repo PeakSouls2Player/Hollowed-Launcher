@@ -229,12 +229,20 @@ public partial class InventoryScreen : Control
 
     void BuildLayout()
     {
+        // The character stands behind the whole page, under the slot tiles and the card: framed in the middle pane as
+        // before, but a greatsword's tip, a raised arm or a close zoom carries on over the slots instead of being cut off
+        // at the pane's edges. The page's own rows let the pointer through to it, so dragging and zooming work as before.
+        _view = new CharacterView { StatusLift = 122 };
+        _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(_view);
         var page = Ui.VBox(0);
         page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        page.MouseFilter = MouseFilterEnum.Ignore;
         AddChild(page);
         page.AddChild(new Control { CustomMinimumSize = new Vector2(0, 4), MouseFilter = MouseFilterEnum.Ignore });
         var row = Ui.HBox(0);
         row.SizeFlagsVertical = SizeFlags.ExpandFill;
+        row.MouseFilter = MouseFilterEnum.Ignore;
         page.AddChild(row);
         row.AddChild(BuildEquipment());
         row.AddChild(BuildCenter());
@@ -280,16 +288,25 @@ public partial class InventoryScreen : Control
         _status.SizeFlagsHorizontal = SizeFlags.Fill;
         col.AddChild(Ui.Margin(_status, 0, 0, 0, 0));
         SetStatus("");
-        return Ui.Margin(col, 48, 12, 12, 22);
+        var column = Ui.Margin(col, 48, 12, 12, 22);
+        PassThrough(column);
+        return column;
     }
 
     Control BuildCenter()
     {
-        var stage = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Pass };
-        // The caption sits above the body switch (which lies over the stage's foot), not under the page's bottom edge.
-        _view = new CharacterView { StatusLift = 122 };
-        _view.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        stage.AddChild(_view);
+        // The middle pane: where the character is framed (the view itself lies behind the whole page, BuildLayout). The
+        // pane lets the pointer through to the view under it. The caption sits above the body switch (which lies over the
+        // pane's foot), not under the page's bottom edge.
+        var stage = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        void Reframe()
+        {
+            if (!IsInstanceValid(_view) || !_view.IsInsideTree() || !stage.IsInsideTree()) return;
+            var at = _view.GetGlobalTransform().AffineInverse() * stage.GetGlobalTransform();
+            _view.Frame = new Rect2(at.Origin, stage.Size);
+        }
+        stage.ItemRectChanged += Reframe;
+        _view.ItemRectChanged += Reframe;
 
         // Top: the DS3 character slot and save.
         var top = Ui.HBox(8);
@@ -647,7 +664,8 @@ public partial class InventoryScreen : Control
         ShowTab(Tab.Status, null);
         RefreshStatus();
         RefreshPreview();
-        if (_draft?.Notes.Count > 0) SetStatus(string.Join("  ·  ", _draft.Notes.Take(2)));
+        // Ids the save names but the held inventory lacks: for the log, not a line on the page.
+        if (_draft?.Notes.Count > 0) foreach (var note in _draft.Notes) GD.Print($"[equipment] {note}");
     }
 
     /// <summary>Only the look changes: the same character drawn on another game's body, face and skeleton.</summary>
@@ -704,7 +722,22 @@ public partial class InventoryScreen : Control
         _equipBox.AddChild(Ui.Margin(Row(("ATTUNED SPELLS", spells.Take(5), 52)), 0, 4, 0, 0));
         if (spells.Count > 5) _equipBox.AddChild(Row(("", spells.Skip(5), 52)));
         foreach (var slot in _slotTiles.Keys) UpdateSlotTile(slot);
+        PassThrough(_equipBox);
         CallDeferred(MethodName.FocusFirstSlot);
+    }
+
+    /// <summary>
+    /// The layout boxes of the slot column let the pointer through to the character behind the page (BuildLayout), so a
+    /// drag that starts on the model where it reaches over the column still turns it; tiles and buttons keep their clicks.
+    /// </summary>
+    static void PassThrough(Control root)
+    {
+        // Plain boxes only: a box of the page's own (the humanity badge, with its tooltip) keeps its pointer.
+        var type = root.GetType();
+        bool plain = type == typeof(VBoxContainer) || type == typeof(HBoxContainer) || type == typeof(MarginContainer);
+        if (plain && root.MouseFilter == MouseFilterEnum.Pass) root.MouseFilter = MouseFilterEnum.Ignore;
+        foreach (var child in root.GetChildren())
+            if (child is Control c) PassThrough(c);
     }
 
     void FocusFirstSlot()
