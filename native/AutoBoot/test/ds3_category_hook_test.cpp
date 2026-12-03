@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
             if (ok) { ++hits; at = i; }
         }
         std::printf("exe: %zu bytes, ResolveAnim pattern hits %d at file offset 0x%zx\n", d.size(), hits, at);
-        for (const char* extra : {kCallback, kSelect}) {
+        for (const char* extra : {kCallback, kSelect, kLink, kAssign, kClipCap}) {
             auto q = ParsePattern(extra);
             int n = 0;
             for (size_t i = 0; i + q.size() < d.size(); ++i) {

@@ -355,8 +355,25 @@ bool Hook(uint8_t* at, void* detour, void** original, const char* what) {
     return true;
 }
 
+int g_clipCap = 0;
+
+void PatchClipCap(const ModuleImage& img) {
+    if (g_clipCap <= 0) return;
+    uint8_t* at = FindOne(img, kClipCap);
+    if (!at) { Log("ds3_category_hook: clip_cap: pattern not found (exactly 1 match needed): off"); return; }
+    uint32_t v = static_cast<uint32_t>(g_clipCap);
+    std::string err;
+    if (!PatchCode(at + kClipCapImm, reinterpret_cast<const uint8_t*>(&v), 4, err)) {
+        Log("ds3_category_hook: clip_cap: patch failed (%s): off", err.c_str());
+        return;
+    }
+    Log("ds3_category_hook: clip_cap: player clip-generator list capacity 8192 -> %d at %p", g_clipCap, at + kClipCapImm);
+}
+
 DWORD WINAPI HookThread(LPVOID) {
     auto img = MainModule();
+    PatchClipCap(img);
+    if (g_map.empty() && g_probeIdle <= 0 && g_dumpBundles <= 0 && g_debug <= 0) return 0;
     auto pattern = ParsePattern(kResolveAnim);
     std::vector<uint8_t*> hits;
     for (int tries = 0; tries < 60; ++tries) {
@@ -420,7 +437,10 @@ void Start(GameId game) {
                 g_map.end());
     g_probeIdle = static_cast<int>(GetPrivateProfileIntW(L"ds3_category_hook", L"probe_idle", 0, SiblingPath(L"dscboot.ini").c_str()));
     g_dumpBundles = static_cast<int>(GetPrivateProfileIntW(L"ds3_category_hook", L"dump_bundles", 0, SiblingPath(L"dscboot.ini").c_str()));
-    if (g_map.empty() && g_probeIdle <= 0 && g_dumpBundles <= 0) {
+    int cap = static_cast<int>(GetPrivateProfileIntW(L"ds3_category_hook", L"clip_cap", 0, SiblingPath(L"dscboot.ini").c_str()));
+    g_clipCap = cap > 8192 && cap <= 32767 ? cap : 0;
+    if (cap != 0 && g_clipCap == 0) Log("ds3_category_hook: clip_cap %d ignored (8193-32767)", cap);
+    if (g_map.empty() && g_probeIdle <= 0 && g_dumpBundles <= 0 && g_clipCap <= 0) {
         Log("ds3_category_hook: off (no [ds3_category_hook] map)");
         return;
     }

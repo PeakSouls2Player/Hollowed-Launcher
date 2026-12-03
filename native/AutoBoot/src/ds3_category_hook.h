@@ -54,6 +54,15 @@ constexpr const char* kAssign =
 constexpr const char* kSelect =
     "40 53 48 83 EC 30 8B 81 9C 00 00 00 4C 8B CA 8B 91 98 00 00 00 0F 57 DB 48 8B D9 41 83 C8 FF 49 8B C9 89 44 24 20 E8";
 
+// clip_cap (2026-12-03): DS3 collects a character's hkbClipGenerators into a list whose capacity is set in its constructor
+// (0x140F17A21: mov ecx, 0x2000 / mov eax, 0x800 / test dl, dl / cmovne eax, ecx / mov [rdi+0x4C], eax; the item array
+// [rdi+0x20] is allocated from +0x4C). Only listed generators get an animationInternalId (0x140DAC7C0); the rest keep -1
+// and every selector skips them. Live c0000.behbnd has 8187 clip generators (stock 7026), pkg4 had 8248: the last 56 were
+// cut. [ds3_category_hook] clip_cap = N (8193-32767) replaces the 0x2000 immediate; the 0x800 (other characters) stays.
+constexpr const char* kClipCap =
+    "4C 89 41 40 44 89 41 48 B9 00 20 00 00 B8 00 08 00 00 84 D2 44 89 47 50 0F 45 C1 89 47 4C";
+constexpr int kClipCapImm = 9;   // offset of the 0x2000 immediate in the pattern
+
 void Start(GameId game);
 
 }  // namespace ds3_category_hook
