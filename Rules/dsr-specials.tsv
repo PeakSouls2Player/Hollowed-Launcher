@@ -42,7 +42,7 @@ ds2	5225000	Aged Smelter Sword	3300,3310,4300,4310	hit	100	7110	110		R2 fire bur
 ds2	5230000	Drakewing Ultra Greatsword	4300,4310	hit	101	1130	145		2H R2 dragon breath wave
 ds2	5255000	Ivory King Ultra Greatsword	4000,4001,4002,4030,4500,4900	hit	100	7010	40	sfxId_Bullet=20197	2H swings: frost bursts
 ds2	5255000	Ivory King Ultra Greatsword	4300,4310	hit	1	1120	110		2H R2 frost wave
-ds3	20310000	Dragonhead Shield	3300,3310,4300,4310	hit	101	1130	100		Dragon Breath (art): fire breath on the right-hand heavies (DSR dragon breath wave chain)	clone=48;cat=201;dsr=7184000
+ds3	20310000	Dragonhead Shield	3300,3310,4300,4310	hit	101	1130	100		Dragon Breath (art): fire breath on the right-hand heavies (DSR dragon breath wave chain); 3300 = the ported DS3 Dragon Breath clip (dsr-unique-specs art 38500, queue 12-03)	
 ds3	21310000	Dragonhead Greatshield	3300,3310,4300,4310	hit	1	1090	110		Dragon Roar (art): area burst on the right-hand heavies	clone=47;cat=202;dsr=7186000
 ds3	22040000	Dragonslayer Greatshield	3300,3310,4300,4310	hit	1	1110	120		lightning burst on the right-hand heavies (DS3 a225 slam)	clone=47;cat=202;dsr=7143000
 ds3	13300000	White Hair Talisman	3300,4300	0.4	1	7000	150		Combustion (art, DS3 bullets 100134005/15/25): Combustion on R2 (DSR Combustion chain, 150% of AR)	clone=52;cat=204;dsr=7102000;all=1
