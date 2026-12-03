@@ -64,6 +64,32 @@ public static class Ds3ClipTriggers
                 Console.WriteLine($"{a}\t{parentOf.GetValueOrDefault(off, "(no CMSG)")}");
             return 0;
         }
+        if (pos[2].StartsWith("charnames:"))
+        {
+            // 2026-12-03: index of matching names in hkbCharacterStringData.animationNames and hkbProjectStringData.animationFilenames
+            var (_, chars, proj) = Ds3Behavior.Read(bnd);
+            var re = new System.Text.RegularExpressions.Regex(pos[2][10..]);
+            Console.WriteLine($"animationNames {chars.Count}, animationFilenames {proj.Count}");
+            for (int i = 0; i < chars.Count; i++) if (re.IsMatch(chars[i])) Console.WriteLine($"char\t{i}\t{chars[i]}");
+            for (int i = 0; i < proj.Count; i++) if (re.IsMatch(proj[i])) Console.WriteLine($"proj\t{i}\t{proj[i]}");
+            return 0;
+        }
+        if (pos[2].StartsWith("clipraw:"))
+        {
+            // 2026-12-03 (dscboot ds3_category_hook): raw tail of matching hkbClipGenerators, +0xA0..+0xE0 (animationInternalId
+            // word +0xBC, mode byte +0xBE, runtime binding +0xD0; DS3's isValid needs +0xD0 or +0xBC != -1)
+            var beh = new HkPackEdit(bnd.Files.First(f => f.ID == Ds3Behavior.BehaviorId).Bytes);
+            var re = new System.Text.RegularExpressions.Regex(pos[2][8..]);
+            foreach (var (off, c) in beh.Packfile.Objects.Where(x => x.Class == "hkbClipGenerator"))
+            {
+                if (beh.LocalDst(off + 0x90) is not int an) continue;
+                string anim = beh.CString(an);
+                if (!re.IsMatch(anim)) continue;
+                string nm = beh.LocalDst(off + 0x38) is int nn ? beh.CString(nn) : "?";
+                Console.WriteLine($"{anim}\t{nm}\t@{off:X}\t{Convert.ToHexString(beh.Bytes(off + 0xA0, 0x40))}");
+            }
+            return 0;
+        }
         if (pos[2].StartsWith("cmsg:"))
         {
             var d = new Ds3Behavior(bnd);
