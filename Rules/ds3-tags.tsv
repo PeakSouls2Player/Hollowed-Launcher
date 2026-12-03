@@ -4,9 +4,9 @@
 # line "-" = retired: the item now carries it, only the line in "replaces" is taken out (2026-12-03, install-prep18b: Manus 296 and
 # the Tin trio 297 have their own moves; Skull Lantern and the two greatbows stay: their 2H / bow categories ignore a non-vanilla spAtk).
 # id	name	line	replaces
-56140000	Sanctum Shield	Spell casting not available in DS3: DS3 shields cannot cast	
+56140000	Sanctum Shield	-	Spell casting not available in DS3: DS3 shields cannot cast
 42220000	Shield Crossbow	Guard while loaded not available in DS3: DS3 crossbows cannot guard	
-42490000	Sorcerer's Twinblade	Spell casting not available in DS3: DS3 has no casting twinblade	
+42490000	Sorcerer's Twinblade	-	Spell casting not available in DS3: DS3 has no casting twinblade
 60600000	Manus Catalyst	-	Own melee attacks not available in DS3: no free DS3 moveset category (DS1 Manus Catalyst's own swings)
 60420000	Tin Banishment Catalyst	-	Own thrusts not available in DS3: no free DS3 moveset category (DS1 catalyst's own R2 and running thrusts)
 60460000	Tin Crystallization Catalyst	-	Own thrusts not available in DS3: no free DS3 moveset category (DS1 catalyst's own R2 and running thrusts)
