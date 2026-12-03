@@ -160,7 +160,8 @@ public static class BulletPortsDs2
         for (int k = 0; k < wLines.Count; k++)
         {
             var c = wLines[k];
-            int weapon = int.Parse(c[0]), tpl = int.Parse(c[3]), id = WeaponBase + k * 100, wacId = WacBase + k, wamBase = WamBase + k * 100;
+            bool noBullet = c[3] == "-";   // queue 2026-12-03 (shield bash): a line with template "-" re-points attacks (wam column), no bullet
+            int weapon = int.Parse(c[0]), tpl = noBullet ? 0 : int.Parse(c[3]), id = WeaponBase + k * 100, wacId = WacBase + k, wamBase = WamBase + k * 100;
             int slot = int.Parse(c[12]); var pattern = new System.Text.RegularExpressions.Regex(c[13]);
             string Log(string wams, string res) => $"weapon {weapon}\t{c[1]}\t{id}\t{tpl}\t{wams}\t{res}";
             try
@@ -174,8 +175,8 @@ public static class BulletPortsDs2
                 if (cur == wacId && OriginalCategory(wac, wam, src, pattern, c.Length > 16 && c[16] is not ("" or "-"), id, wacId, wamBase) is int orig0)
                 { cur = orig0; src = wac[cur]!; }
                 if (cur == wacId) throw new InvalidDataException($"weapon {weapon} already on {wacId} and its original category is unknown");
-                var tb = bl[tpl] ?? throw new InvalidDataException($"template bullet {tpl} missing");
-                var td = dmg[tpl] ?? throw new InvalidDataException($"template damage {tpl} missing");
+                var tb = noBullet ? bl.Rows[0] : bl[tpl] ?? throw new InvalidDataException($"template bullet {tpl} missing");
+                var td = noBullet ? dmg.Rows[0] : dmg[tpl] ?? throw new InvalidDataException($"template damage {tpl} missing");
                 bl.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4); dmg.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4 || r.ID >= id + 50 && r.ID < id + 100);
                 wac.Rows.RemoveAll(r => r.ID == wacId); wam.Rows.RemoveAll(r => r.ID >= wamBase && r.ID < wamBase + 100);
                 var b = Clone(bl, tb, id, $"[GearPort bullet] {c[1]}"); var d = Clone(dmg, td, id, $"[GearPort bullet] {c[1]}");
@@ -209,14 +210,16 @@ public static class BulletPortsDs2
                     string key = kv.Split('=')[0].Trim();
                     if (key.StartsWith("dmg.")) Set(d, key[4..], D(kv.Split('=')[1])); else Set(b, key, D(kv.Split('=')[1]));
                 }
-                int wamSrc = Col(16) == "-" ? 0 : int.Parse(Col(16));
+                // wam: one WAM id for every matched attack, or SUFFIX=ID,SUFFIX=ID (each matched field ending in SUFFIX, e.g. Strong1st=10072100)
+                var wamMap = Col(16).Contains('=') ? Col(16).Split(',').Select(x => x.Split('=')).ToDictionary(x => x[0].Trim(), x => int.Parse(x[1])) : null;
+                int wamSrc = Col(16) == "-" || wamMap != null ? 0 : int.Parse(Col(16));
                 bool clearOthers = Col(17) == "clear";
-                bl.Rows.Add(b); dmg.Rows.Add(d); Durability($"weapon {weapon}", id);
+                if (!noBullet) { bl.Rows.Add(b); dmg.Rows.Add(d); Durability($"weapon {weapon}", id); }
                 var nc = Clone(wac, src, wacId, $"[GearPort] {c[1]} (clone of {cur})");
                 var clones = new Dictionary<int, int>(); var meleeClones = new Dictionary<int, int>();
                 foreach (var cell in nc.Cells.Where(x => x.Def.InternalName.StartsWith("atkId") && pattern.IsMatch(x.Def.InternalName)))
                 {
-                    int orig = wamSrc > 0 ? wamSrc : Convert.ToInt32(cell.Value);
+                    int orig = wamMap != null ? wamMap.Where(x => cell.Def.InternalName.EndsWith(x.Key)).Select(x => x.Value).FirstOrDefault() : wamSrc > 0 ? wamSrc : Convert.ToInt32(cell.Value);
                     if (orig <= 1) continue;
                     if (!clones.TryGetValue(orig, out int nid))
                     {
@@ -224,7 +227,7 @@ public static class BulletPortsDs2
                         nid = wamBase + clones.Count;
                         var r = Clone(wam, o, nid, $"[GearPort] {c[1]} {cell.Def.InternalName}");
                         if (clearOthers) foreach (int s2 in new[] { 1, 2 }) { Set(r, $"bulletId0{s2}", 0); Set(r, $"bulletDamageId0{s2}", 0); }
-                        Set(r, $"bulletId0{slot}", id); Set(r, $"bulletDamageId0{slot}", id);
+                        if (!noBullet) { Set(r, $"bulletId0{slot}", id); Set(r, $"bulletDamageId0{slot}", id); }
                         if (meleeRule.TryGetValue($"weapon {weapon}", out int mv))
                             foreach (int s3 in new[] { 1, 2, 3 })
                             {

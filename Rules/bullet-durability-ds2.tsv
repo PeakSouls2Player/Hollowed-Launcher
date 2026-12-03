@@ -42,3 +42,7 @@ weapon 9210000	1	DS3 Pyromancer's Parting Flame art	0	-	-	source 0 -> 1 (fires)
 weapon 9145000	1	DS3 Storyteller's Staff art Poison Spores	0	-	-	source 0 -> 1 (fires)
 weapon 9213000	1	DS3 Preacher's Right Arm art Feasting Branch	0	-	-	source 0 -> 1 (fires)
 weapon 18411000	1	DS1 Crystal Ring Shield 1411000, behaviour 104802800	4	120	42	4*42/120 = 1.4
+weapon 19030000	1	DS3 Pierce Shield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
+weapon 19029000	1	DS3 Spiked Shield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
+weapon 19008000	1	DS3 Ghru Rotshield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
+weapon 19015000	1	DS3 Plank Shield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
