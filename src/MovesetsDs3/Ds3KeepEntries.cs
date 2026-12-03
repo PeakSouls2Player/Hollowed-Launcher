@@ -15,8 +15,36 @@ public static class Ds3KeepEntries
     public static int Run(string[] args)
     {
         var P = Program.Paths;
+        if (P.GetValueOrDefault("list") == "1")
+        {
+            // --list 1: every TAE file in binder order with its entry count and the global index range its entries get
+            var (lb, _) = Ds3MovesetCore.ReadBnd(P["ani"]);
+            int pos = 0;
+            foreach (var f in lb.Files.Where(x => x.Name.EndsWith(".tae", StringComparison.OrdinalIgnoreCase)))
+            {
+                int n = 0;
+                try { n = f.Bytes.Length > 0 ? TAE.Read(f.Bytes).Animations.Count : 0; } catch { n = -1; }
+                Console.WriteLine($"{f.ID - 5_000_000}	{n}	{pos}	{pos + Math.Max(n, 0) - 1}");
+                pos += Math.Max(n, 0);
+            }
+            Console.WriteLine($"total	{pos}");
+            return 0;
+        }
         var keep = P["keep"].Split(',').Select(x => x.Split(':')).ToDictionary(x => int.Parse(x[0]), x => x[1].Split('+').Select(long.Parse).ToHashSet());
         var (ani, comp) = Ds3MovesetCore.ReadBnd(P["ani"]);
+        // --from OTHER.anibnd.dcx: the kept categories' TAE files are taken from there (added, or replacing this binder's)
+        if (P.TryGetValue("from", out var fromPath))
+        {
+            var (other, _) = Ds3MovesetCore.ReadBnd(fromPath);
+            foreach (int cat in keep.Keys)
+            {
+                var src = other.Files.FirstOrDefault(x => x.ID == 5_000_000 + cat) ?? throw new InvalidDataException($"{fromPath} has no a{cat:D3}.tae");
+                ani.Files.RemoveAll(x => x.ID == src.ID);
+                int at = ani.Files.FindIndex(x => x.Name.EndsWith(".tae", StringComparison.OrdinalIgnoreCase) && x.ID > src.ID);
+                ani.Files.Insert(at < 0 ? ani.Files.Count : at, new BinderFile(src.Flags, src.ID, src.Name, src.Bytes));
+                Console.WriteLine($"a{cat:D3}.tae taken from {fromPath}");
+            }
+        }
         foreach (var (cat, ids) in keep)
         {
             var f = ani.Files.FirstOrDefault(x => x.ID == 5_000_000 + cat) ?? throw new InvalidDataException($"no a{cat:D3}.tae");
