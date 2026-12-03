@@ -11,8 +11,8 @@
 anim	what	source	template	sfx	explosionSfx	element	rate	flat	radius	life	speed	why
 29031351	Drake Sword 2H R2 #2	DSR bullet 1000 (atk 2305800, x1.35)	20030700	5412	0	own	1.35	-1	0.4	0.25	30	short wave: Moonlight Greatsword 2H R2 wave bullet (travel 0.25 s at 30 m/s) with the Curved Dragon Greatsword's dragon wind-blade 5412 as its look and no end burst (DS1 sfx 23120 has no DS2 file; the Moonlight look 5400 was a placeholder and showed its green-teal wisp, check el)
 29031352	Drake Sword 2H R2 #1	DSR bullet 1000 (atk 2305800, x1.35)	20030700	5412	0	own	1.35	-1	0.4	0.25	30	as above
-35011323	Golem Axe 1H R2 #1	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5401	-1	own	1.1	-1	0.4	0.65	30	travelling shockwave 20 m: Moonlight wave 5401
-31011322	Golem Axe 1H R2 #2	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5401	-1	own	1.1	-1	0.4	0.65	30	as above
+35011323	Golem Axe 1H R2 #1	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5412	0	own	1.1	-1	0.4	0.65	30	travelling shockwave 20 m: Moonlight wave bullet (0.65 s at 30 m/s) with the Curved Dragon Greatsword's pale wind-blade 5412 as its look and no end burst (DS1: a pale / grey shockwave; Moonlight 5401 / 5402 were green placeholders)
+31011322	Golem Axe 1H R2 #2	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5412	0	own	1.1	-1	0.4	0.65	30	as above
 34031355	Grant 2H R2 #1	DSR bullet 1090 (atk 3500800, x1.55)	20039800	5170	-1	1	1.55	-1	4	-1	-1	area blast r 2.5-4: Iron King Hammer slam bullet with Shockwave's magic impact burst 5170 as its look (DS1: a white / blue magic shockwave; the slam's own 5242 is fire), magic damage (1)
 34031356	Grant 2H R2 #2	DSR bullet 1090 (atk 3500800, x1.55)	20039800	5170	-1	1	1.55	-1	4	-1	-1	as above
 34031385	Dragon King Greataxe 2H R2 #1	DSR bullet 1080 (atk 3201800, x1.45)	20039800	5213	-1	2	1.45	-1	4	-1	-1	lightning slam r 4: Iron King Hammer slam bullet (area, hits the map) with Lightning Spear's impact burst 5213 as its look instead of the slam's fire 5242, lightning damage (2; was 4 = dark by the swapped key) (in-game check bl: DS1's burst is lightning, the port showed orange fire)
