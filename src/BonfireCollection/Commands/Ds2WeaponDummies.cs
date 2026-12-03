@@ -20,6 +20,8 @@ namespace BonfireCollection.Commands;
 /// handedness stay; a skinned model's bones turn with it. Whips are never turned. Rerunnable: the part's vertices are
 /// compared with the source's under no turn, the old half turn, and the target turn. The frames found are written to
 /// ds2-weapon-frames.tsv next to the parts.</para>
+/// <para>Shields (2026-12-03) also lean as DS3's do and keep their DS2 node offsets (see <see cref="Frame"/>); parts built
+/// before take the step from their old turn ("unleaned" in ds2-weapon-frames.tsv).</para>
 /// </summary>
 public static class Ds2WeaponDummies
 {
@@ -117,7 +119,7 @@ public static class Ds2WeaponDummies
                 var target = Matrix4x4.Identity; string frame = whip ? "whip" : "-";
                 if (!whip && source != null)
                 {
-                    (target, frame) = Frame(source, shield);
+                    (target, frame) = Frame(source, shield, typeOf.TryGetValue(ds3, out int st) && st is >= 460 and <= 469);
                     if (!shield && HeadOpposite(t, source, target)) { target *= R180X; frame += "+head"; }
                     // a skinned part's bones turn with it (MapGeometry); one posed more than slightly is turned too, as DS3
                     // never poses DS2's bones (see NearlyUnrotatedBones), but its bind pose no longer matches its bones' frames
@@ -128,13 +130,32 @@ public static class Ds2WeaponDummies
                 // up by it: Butcher's Knife wp_2090, node 0 turned -90 degrees about Y, its header box the turned one), while
                 // the part takes the template's unturned nodes: each mesh's vertices go through their DS2 node's rotation first
                 var nodeTurn = Enumerable.Range(0, fl.Meshes.Count).Select(i => source != null && i < source.Meshes.Count ? NodeRotation(source, source.Meshes[i]) : Matrix4x4.Identity).ToArray();
+                // 2026-12-03 (everyitem ds3-shieldgrip, Michael: "the hand seems to glitch through some of the shields in ds3"):
+                // a DS2 shield whose stored header bounds are its vertices moved by their node (14 of the 84 sd_ models: Manikin
+                // sd_1070 node T(0, -0.085, -0.036), Magic sd_1130 (0, 0, -0.036), Drangleic / Vessel sd_1230 / 1320
+                // (0, -0.105, -0.080), Wicked Eye sd_1750 (0, 0, -0.110) ...) is drawn there by DS2; only the node's rotation
+                // was taken (the template's node replaces DS2's and is reset below), so these plates sat 3.6-11 cm nearer the
+                // grip, into the forearm. Shields take the node's whole transform when the header says so (as GearPort's DS3 ->
+                // DS2 models since 2cd7c67); weapons keep the rotation alone (run 22: DS2 dagger / twinblade nodes 0.9 m off).
+                var before = nodeTurn;
+                if (shield && source != null && HeaderInNodeSpace(source))
+                    nodeTurn = Enumerable.Range(0, fl.Meshes.Count).Select(i => i < source.Meshes.Count ? NodeTransform(source, source.Meshes[i]) : Matrix4x4.Identity).ToArray();
                 // the part as it stands: DS2's own vertices (first run, and the live parts before 2026-11-17), the old staff
-                // rule's half turn, or already the target (a rerun), judged on the vertices
-                var current = Current(fl, source, nodeTurn, target);
+                // rule's half turn, already the target (a rerun), or a shield as built before 2026-12-03 (node rotation and the
+                // quarter turn only: "unleaned"), judged on the vertices
+                var oldShield = shield && source != null ? Frame(source, true, false, lean: false).Map : (Matrix4x4?)null;
+                var current = Current(fl, source, nodeTurn, target, oldShield is { } os ? i => before[i] * os : null);
                 if (current is "none" or "head")
                 {
                     var was = current == "head" ? R180X : Matrix4x4.Identity;
                     MapGeometry(fl, i => Matrix4x4.Transpose(was) * nodeTurn[i] * target, Matrix4x4.Transpose(was) * target);
+                    if (suffix == "") turned++;
+                }
+                else if (current == "unleaned" && oldShield is { } old)
+                {
+                    // back to DS2's own vertices through the old map, then the new one
+                    Matrix4x4 Undo(Matrix4x4 m) => Matrix4x4.Invert(m, out var inv) ? inv : Matrix4x4.Identity;
+                    MapGeometry(fl, i => Undo(before[i] * old) * nodeTurn[i] * target, Undo(old) * target);
                     if (suffix == "") turned++;
                 }
                 else if (current == null && suffix == "" && fl.Meshes.Any(m => m.Vertices.Count > 0))
@@ -328,10 +349,29 @@ public static class Ds2WeaponDummies
     /// DS3 face toward -Z with its long end toward -X (Kite Shield wp_a_2011 -0.46 / +0.35, greatshields 2101-2130), so
     /// unturned DS2 kite shields and greatshields were held sideways in DS3's guard (everyitem v011). Shields turn a
     /// quarter about Z, (x, y, z) -> (y, -x, z): long end to -X, face kept.</para>
+    /// <para>Then the plate leans as DS3's do (2026-12-03, everyitem ds3-shieldgrip: "the hand seems to glitch through
+    /// some of the shields"). DS3 builds its shields with the face turned about the grip's Y so the plate runs away from the
+    /// forearm toward the elbow (-X): the plate normal leans toward +X by a median 17.4 degrees over DS3's 47 shields
+    /// (Kite Shield wp_a_2012, the medium template: 17.7) and 20.0 over its 15 greatshields; DSR's shields, which DS3 ships
+    /// unchanged (Plank Shield), 11 and 19. Every DS2 shield stands flat in DS2's frame (normal within 2 degrees of -Z, all
+    /// 84), so after the quarter turn its plate lay along the forearm 5 cm off the grip, where DS3's c0000 forearm reaches
+    /// 5.5-6 cm toward the face at idle: 44 of the 74 ports DS3 items use cut into it (up to 38 mm; vanilla 2 of 66, DSR
+    /// ports 0 of 17), and on 9 the forearm or hand stood in front of the face (with the node offsets below; after: 4 and 0).
+    /// The lean (about Y through the grip, the origin) is DS3's class median, <see cref="ShieldLean"/> /
+    /// <see cref="GreatshieldLean"/>: the elbow end moves out, the grip stays in the fist. GearPort's DS3 -> DS2 greatshield
+    /// stand-up (3c5ed8f) is the inverse case.</para>
     /// </summary>
-    static (Matrix4x4 Map, string Frame) Frame(FLVER2 source, bool shield)
+    static (Matrix4x4 Map, string Frame) Frame(FLVER2 source, bool shield, bool great = false, bool lean = true)
     {
-        if (shield) return (Rows(new(0, -1, 0), new(1, 0, 0), new(0, 0, 1)), "shield");
+        if (shield)
+        {
+            var quarter = Rows(new(0, -1, 0), new(1, 0, 0), new(0, 0, 1));
+            if (!lean) return (quarter, "shield");
+            float a = (great ? GreatshieldLean : ShieldLean) * MathF.PI / 180f;
+            // about Y: (x, z) -> (x cos a - z sin a, x sin a + z cos a), so the face normal (0, 0, -1) -> (sin a, 0, -cos a)
+            var leaned = Rows(new(MathF.Cos(a), 0, MathF.Sin(a)), new(0, 1, 0), new(-MathF.Sin(a), 0, MathF.Cos(a)));
+            return (quarter * leaned, $"shield+lean{(great ? GreatshieldLean : ShieldLean):0}");
+        }
         var d = source.Dummies.FirstOrDefault(x => x.ReferenceID == 1);
         if (d == null) return (SwordToDs3, "none(sword)");
         Vector3 f = Snap(d.Forward), u = Snap(d.Upward);
@@ -341,6 +381,10 @@ public static class Ds2WeaponDummies
         var toSword = Rows(new(-f.X, u.X, -s.X), new(-f.Y, u.Y, -s.Y), new(-f.Z, u.Z, -s.Z));
         return (toSword * SwordToDs3, $"{Ax(d.Forward)}/{Ax(d.Upward)}");
     }
+
+    /// <summary>DS3's plate lean in degrees (see <see cref="Frame"/>): the median over DS3's own shields (wepmotionCategory 48)
+    /// and greatshields (47), measured as GearPort's shield-frame --plane on the vanilla parts.</summary>
+    const float ShieldLean = 17f, GreatshieldLean = 20f;
 
     /// <summary>DS2's sword frame -> DS3's: (x, y, z) -> (z, y, -x).</summary>
     static readonly Matrix4x4 SwordToDs3 = Rows(new(0, 0, -1), new(0, 1, 0), new(1, 0, 0));
@@ -384,7 +428,7 @@ public static class Ds2WeaponDummies
     /// <summary>How the part's vertices stand against the DS2 source's (every vertex of every mesh, within 1 mm): "none"
     /// (as DS2 stores them), "head" (the old staff rule's half turn about X), "target" (each mesh through its node turn and
     /// <paramref name="target"/>), or null when none fits.</summary>
-    static string? Current(FLVER2 part, FLVER2? source, Matrix4x4[] nodeTurn, Matrix4x4 target)
+    static string? Current(FLVER2 part, FLVER2? source, Matrix4x4[] nodeTurn, Matrix4x4 target, Func<int, Matrix4x4>? unleaned = null)
     {
         if (source == null || part.Meshes.Count != source.Meshes.Count || part.Meshes.All(m => m.Vertices.Count == 0)) return null;
         bool Fits(Func<int, Matrix4x4> map)
@@ -398,7 +442,36 @@ public static class Ds2WeaponDummies
             }
             return true;
         }
-        return Fits(m => nodeTurn[m] * target) ? "target" : Fits(_ => Matrix4x4.Identity) ? "none" : Fits(_ => R180X) ? "head" : null;
+        return Fits(m => nodeTurn[m] * target) ? "target" : Fits(_ => Matrix4x4.Identity) ? "none" : Fits(_ => R180X) ? "head"
+            : unleaned != null && Fits(unleaned) ? "unleaned" : null;
+    }
+
+    /// <summary>True when the DS2 model's stored header bounds are its static vertices moved by their mesh node's whole world
+    /// transform (within 2 mm), and the raw vertices are not: DS2 draws such a model through its nodes (14 of 84 sd_ models;
+    /// the other 65 have identity nodes, Loyce's sd_1290 / 1295 a quarter-turned one).</summary>
+    static bool HeaderInNodeSpace(FLVER2 fl)
+    {
+        float Off(Func<FLVER2.Mesh, Matrix4x4> map)
+        {
+            var lo = new Vector3(float.MaxValue); var hi = new Vector3(float.MinValue);
+            foreach (var m in fl.Meshes.Where(m => m.Dynamic == 0))
+                foreach (var v in m.Vertices) { var q = Vector3.Transform(v.Position, map(m)); lo = Vector3.Min(lo, q); hi = Vector3.Max(hi, q); }
+            return lo.X > hi.X ? float.MaxValue : Vector3.Distance(lo, fl.Header.BoundingBoxMin) + Vector3.Distance(hi, fl.Header.BoundingBoxMax);
+        }
+        return Off(m => NodeTransform(fl, m)) < 0.002f && Off(_ => Matrix4x4.Identity) >= 0.002f;
+    }
+
+    /// <summary>A static mesh's node world transform (its own and its parents', translation included); identity for a
+    /// skinned mesh. Quarter turns are snapped as in <see cref="NodeRotation"/>.</summary>
+    static Matrix4x4 NodeTransform(FLVER2 fl, FLVER2.Mesh mesh)
+    {
+        if (mesh.Dynamic != 0 || mesh.NodeIndex < 0 || mesh.NodeIndex >= fl.Nodes.Count) return Matrix4x4.Identity;
+        var m = Matrix4x4.Identity;
+        for (int i = mesh.NodeIndex, guard = 0; i >= 0 && i < fl.Nodes.Count && guard < 64; i = fl.Nodes[i].ParentIndex, guard++)
+            m *= fl.Nodes[i].ComputeLocalTransform();
+        var r = NodeRotation(fl, mesh);
+        r.Translation = m.Translation;
+        return r;
     }
 
     /// <summary>The rotation of a static mesh's node in the model (its own and its parents', without translation); a
@@ -437,11 +510,15 @@ public static class Ds2WeaponDummies
         for (int mi = 0; mi < fl.Meshes.Count; mi++)
         {
             var mm = meshMap(mi);
-            Vector3 G(Vector3 v) => Vector3.Transform(v, mm);
+            // directions take the rotation alone (a shield's map can carry its DS2 node's offset, see HeaderInNodeSpace), and
+            // are kept unit length: DS2's stored normals run up to ~1.01 long, and a turn that is not a quarter (the shield lean)
+            // mixes them into a component past 1, which the byte encoding wraps to the other sign (Manikin Shield: z -1.006 ->
+            // +1.008, faces lit from behind)
+            Vector3 G(Vector3 v) { var t = Vector3.TransformNormal(v, mm); return t.LengthSquared() > 1e-12f ? Vector3.Normalize(t) : t; }
             Vector4 G4(Vector4 v) => new(G(new Vector3(v.X, v.Y, v.Z)), v.W);
             foreach (var v in fl.Meshes[mi].Vertices)
             {
-                v.Position = G(v.Position);
+                v.Position = Vector3.Transform(v.Position, mm);
                 v.Normal = G(v.Normal);
                 for (int i = 0; i < v.Tangents.Count; i++) v.Tangents[i] = G4(v.Tangents[i]);
                 v.Bitangent = G4(v.Bitangent);
