@@ -94,6 +94,13 @@ public static class DsrMovesetPorter
         public int Ds2Clip = -1; public double S0 = 1, S1 = 1;   // DS2: clip index, play speeds
         public List<(double S, double E)> Hits = [];             // source seconds at speed 1
         public Dictionary<int, double> Jt = [];                   // DS3 JumpTable id â†’ first start (s)
+        /// <summary>Bow shot path: the source's arrow release (s, output time; −1 = not a shot) and the DS3 event windows the
+        /// template's single event of that type takes over (225 / 232: the draw window).</summary>
+        public double Shot = -1;
+        public Dictionary<int, (double S, double E)> Follow = [];
+        /// <summary>A SLOT=LOCAL slot (2026-12-03): on a template without attack events (DSR fists) the fist attack event 307
+        /// takes the source hit windows. Only these slots, so the earlier fist ports stay as built.</summary>
+        public bool FistHits;
         public List<string> Notes = [];
     }
 
@@ -115,7 +122,12 @@ public static class DsrMovesetPorter
     /// <summary>run 12 --unique FILE (default Rules/dsr-unique-specs.tsv; game, srcId, name, keep, tpl, art, host): only the listed own slots get the source clip;
     /// "tpl" slots keep the DSR template's clip and events (an own entry so a special can add a bullet event to it); "art" is
     /// the DS3 art local (or a DS2 WeaponActionCategoryParam field) whose clip is hosted on slot "host" (DSR has no art input).</summary>
-    public sealed record UniqueSpec(int[] Keep, int[] Tpl, string Art, int Host);
+    public sealed record UniqueSpec(int[] Keep, int[] Tpl, string Art, int Host)
+    {
+        /// <summary>"keep" items SLOT=LOCAL (2026-12-03): the DSR slot plays that DS3 local instead of the slot table's (Crow
+        /// Talons: DSR fists have no two-handed entries, so the DS3 two-handed own attacks go on the one-handed slots).</summary>
+        public Dictionary<int, int> From { get; init; } = [];
+    }
     static Dictionary<(string, int), UniqueSpec>? uniques;
     static Dictionary<(string, int), UniqueSpec> Uniques()
     {
@@ -126,7 +138,10 @@ public static class DsrMovesetPorter
         if (p == "none" || !File.Exists(p)) return uniques;
         int[] Ints(string s) => s.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Select(int.Parse).ToArray();
         foreach (var c in File.ReadLines(p).Where(l => !l.StartsWith('#') && !l.StartsWith("game\t")).Select(l => l.Split('\t')).Where(c => c.Length >= 7))
-            uniques[(c[0], int.Parse(c[1]))] = new UniqueSpec(Ints(c[3]), Ints(c[4]), c[5].Trim(), c[6].Trim() == "" ? 0 : int.Parse(c[6]));
+        {
+            var from = c[3].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Where(x => x.Contains('=')).Select(x => x.Split('=')).ToDictionary(x => int.Parse(x[0]), x => int.Parse(x[1]));
+            uniques[(c[0], int.Parse(c[1]))] = new UniqueSpec(Ints(string.Join(",", c[3].Split(',').Select(x => x.Split('=')[0]))), Ints(c[4]), c[5].Trim(), c[6].Trim() == "" ? 0 : int.Parse(c[6])) { From = from };
+        }
         return uniques;
     }
 
@@ -240,6 +255,8 @@ public static class DsrMovesetPorter
         {
             if (alloc.TryGetValue(Unversioned(g.Key), out int c)) { foreach (var m in g) m.Category = c; continue; }
             if (free.Count == 0) { foreach (var m in g) { m.Status = "skipped"; m.Kept.Add("no free spAtkcategory (64 free: 76, 137-199): keeps the template moveset"); } continue; }
+            // 2026-12-03: the --extra-categories ids (above the paramdef's 199) go to listed items (unique specs) only
+            if (free[0] > 200 && !g.Any(m => m.Unique)) { foreach (var m in g) { m.Status = "skipped"; m.Kept.Add("no free spAtkcategory in 76, 137-199; the extra ones above 200 go to listed items only: keeps the template moveset"); } continue; }
             c = free[0]; free.RemoveAt(0); alloc[Unversioned(g.Key)] = c;
             newLines.Add($"{c}\t{g.Key}\t{string.Join(", ", g.Select(m => m.Name))}");
             foreach (var m in g) m.Category = c;
@@ -406,14 +423,29 @@ public static class DsrMovesetPorter
 
     /// <summary>Out of scope: shields (kind), bows / crossbows (arrow or bolt slots) and casting tools (magic flags) of the DSR
     /// template: their attacks are not melee swings this port models (their R1 is a cast / shot / bash). Logged.</summary>
-    static string? OutOfScope(string kind, PARAM.Row? t)
+    /// 2026-12-03 (install-prep15): an item listed in the unique specs (Rules/dsr-unique-specs.tsv) is in scope as a shield
+    /// (its listed own two-handed attacks; guard, parry and the left hand keep the class) or as a bow (the shot path, see
+    /// <see cref="IsBow"/>). Unlisted shields and bows stay out of scope.
+    static string? OutOfScope(string kind, PARAM.Row? t, bool listed = false)
     {
-        if (kind != "weapon") return $"{kind}: out of scope (melee weapons only)";
         if (t == null) return "template row missing";
-        if (I(t, "arrowSlotEquipable") != 0 || I(t, "boltSlotEquipable") != 0) return "bow / crossbow: out of scope (stretch goal, not done)";
-        if (I(t, "enableMagic") != 0 || I(t, "enableSorcery") != 0 || I(t, "enableMiracle") != 0 || I(t, "enableVowMagic") != 0) return "casting tool: out of scope";
+        bool casting = I(t, "enableMagic") != 0 || I(t, "enableSorcery") != 0 || I(t, "enableMiracle") != 0 || I(t, "enableVowMagic") != 0;
+        bool ranged = I(t, "arrowSlotEquipable") != 0 || I(t, "boltSlotEquipable") != 0;
+        if (kind == "shield" && listed && !casting && !ranged) return null;
+        if (kind != "weapon") return $"{kind}: out of scope (melee weapons only)";
+        if (IsBow(t) && listed) return null;
+        if (ranged) return "bow / crossbow: out of scope (stretch goal, not done)";
+        if (casting) return "casting tool: out of scope";
         return null;
     }
+
+    /// <summary>Bow shot path (2026-12-03): a listed bow's source shot clip (DS3 2H R1 34000; DS2 the class shot clip
+    /// aCC_24_0020, which the WeaponAttackMotionParam attackAnim CC23xxxx does not name) replaces the template's shot entries
+    /// 4000 and 4030; the template's arrow event (type 2) moves to the source's release, the draw window (225 / 232) and the
+    /// JumpTables follow DS3's; aiming (5500-5520) stays the template's.</summary>
+    static bool IsBow(PARAM.Row? t) => t != null && I(t, "arrowSlotEquipable") != 0 && I(t, "enableMagic") == 0 && I(t, "enableMiracle") == 0;
+
+    static readonly int[] BowShotSlots = [4000, 4030];
 
     static List<int> Family(PARAM wp, int dsrId) => wp.Rows.Where(r => r.ID >= dsrId && r.ID < dsrId + 1000).Select(r => r.ID).ToList();
 
@@ -428,15 +460,18 @@ public static class DsrMovesetPorter
             var t = wp[m.TemplateId];
             m.Rows = Family(wp, m.DsrId);
             if (t != null) { m.TSp = I(t, "spAtkcategory"); m.TMotion = I(t, "wepmotionCategory"); }
-            if (OutOfScope(c[2], t) is { } why) { m.Status = "out of scope"; m.Kept.Add(why); yield return m; continue; }
+            bool listed = Uniques().ContainsKey(("ds3", m.SrcId)), bow = c[2] == "weapon" && IsBow(t);
+            if (OutOfScope(c[2], t, listed) is { } why) { m.Status = "out of scope"; m.Kept.Add(why); yield return m; continue; }
             var r = ds3["EquipParamWeapon"][m.SrcId];
             if (r == null) { m.Status = "skipped"; m.Kept.Add("DS3 EquipParamWeapon row missing"); yield return m; continue; }
             int sp = I(r, "spAtkCategory"), mo = I(r, "wepmotionCategory");
-            m.Dual = I(r, "isDualBlade") != 0;
+            m.Dual = I(r, "isDualBlade") != 0 || c[2] == "shield";   // DS3 shields: the own two-handed attacks are the 033xxx set (034xxx imports the class bash)
             foreach (var s in Slots.Where(s => s.ShareOf == 0))
             {
                 Ds3AnimSource.Resolved? res = null; int used = 0; var tried = new List<string>();
-                foreach (int l in (m.Dual && s.Ds3Dual.Length > 0 ? s.Ds3Dual : []).Concat(s.Ds3))
+                int[] locals = Uniques().TryGetValue(("ds3", m.SrcId), out var spec) && spec.From.TryGetValue(s.Local, out int fromLocal) ? [fromLocal]
+                    : [.. (m.Dual && s.Ds3Dual.Length > 0 ? s.Ds3Dual : []).Concat(s.Ds3)];
+                foreach (int l in locals)
                 {
                     try { res = src.Resolve(sp, mo, l); }
                     catch (Exception e) { tried.Add($"{l:D6}: {e.Message}"); continue; }
@@ -452,9 +487,18 @@ public static class DsrMovesetPorter
                     int jt = BitConverter.ToInt32(e.GetParameterBytes(false), 0);
                     x.Jt.TryAdd(jt, e.StartTime);
                 }
-                if (evs.Any(e => e.Type == 2)) x.Notes.Add($"DS3 bullet events not ported ({evs.Count(e => e.Type == 2)})");
+                if (locals.Length == 1 && spec != null && spec.From.ContainsKey(s.Local)) x.FistHits = true;
+                if (bow && s.Local == 4000)
+                {
+                    x.Shot = evs.Where(e => e.Type == 2).Select(e => (double)e.StartTime).DefaultIfEmpty(-1).Min();
+                    foreach (int ty in new[] { 225, 232 })
+                        if (evs.Where(e => e.Type == ty).ToList() is [var one]) x.Follow[ty] = (one.StartTime, one.EndTime);
+                    x.Desc += $" shot at {F(x.Shot)} s";
+                }
+                else if (evs.Any(e => e.Type == 2)) x.Notes.Add($"DS3 bullet events not ported ({evs.Count(e => e.Type == 2)})");
                 m.Srcs[s.Local] = x;
             }
+            if (bow) BowShots(m);
             Src? art3 = null;
             if (Uniques().TryGetValue(("ds3", m.SrcId), out var u3) && int.TryParse(u3.Art, out int artLocal))
             {
@@ -487,10 +531,32 @@ public static class DsrMovesetPorter
             var t = wp[m.TemplateId];
             m.Rows = Family(wp, m.DsrId);
             if (t != null) { m.TSp = I(t, "spAtkcategory"); m.TMotion = I(t, "wepmotionCategory"); }
-            if (OutOfScope(c[2], t) is { } why) { m.Status = "out of scope"; m.Kept.Add(why); yield return m; continue; }
+            bool listed = Uniques().ContainsKey(("ds2", m.SrcId)), bow = c[2] == "weapon" && IsBow(t);
+            if (OutOfScope(c[2], t, listed) is { } why) { m.Status = "out of scope"; m.Kept.Add(why); yield return m; continue; }
             var r = w2[m.SrcId];
             var a = r == null ? null : wac[I(r, "weaponActionCategoryId")];
             if (a == null) { m.Status = "skipped"; m.Kept.Add("DS2 WeaponParam / WeaponActionCategoryParam row missing"); yield return m; continue; }
+            if (bow)
+            {
+                // DS2 bows: the WAM attackAnim (CC23xxxx) names no clip of its own; the class's shot clip is aCC_24_0020 (event 2300 = the arrow)
+                int wamId = I(a, "atkIdSingle2HandNormal1st"); var row = wamId > 0 ? wam[wamId] : null;
+                int cc = row == null ? 0 : I(row, "attackAnim") / 1_000_000, anim = cc * 1_000_000 + 240_020;
+                var (clip, how) = cc > 0 ? src.ClipOf(anim) : (-1, $"WAM {wamId} missing");
+                if (clip < 0) m.Kept.Add($"bow shot {anim}: {how} â†’ template kept");
+                else
+                {
+                    var x = new Src { Game = "ds2", Ds2Clip = clip, Key = $"ds2_{clip}_1_1_v{ConverterVersion}", Desc = $"DS2 bow shot {anim} ({how}, speed 1)" };
+                    x.Shot = src.Events(anim).Where(e => e.Type == 2300).Select(e => e.S).DefaultIfEmpty(-1).Min();
+                    x.Desc += $" shot at {F(x.Shot)} s";
+                    m.Srcs[4000] = x;
+                }
+                BowShots(m);
+                ApplyUnique(m, null);
+                m.Kept.Add("bow: aiming (5500-5520) and the 2H L2 special keep the template");
+                Finish(m, "ds2");
+                yield return m;
+                continue;
+            }
             foreach (var s in Slots.Where(s => s.ShareOf == 0))
             {
                 int wamId = I(a, s.Ds2Field);
@@ -533,6 +599,15 @@ public static class DsrMovesetPorter
         foreach (var s in Slots.Where(s => s.ShareOf != 0 && covered.Contains(s.ShareOf))) covered.Add(s.Local);
         foreach (int l in covered.ToList()) covered.Add(l + 40);
         return string.Join(",", sp.Anims.Where(a => !covered.Contains((int)a.Id)).Select(a => $"{a.Id}>{(a.FileType == 1 ? a.ImportFromId : m.TSp * 10000 + (int)a.Id)}"));
+    }
+
+    /// <summary>Bow shot path: only the shot slots stay, each playing the 4000 source (the template's own events per slot).</summary>
+    static void BowShots(Member m)
+    {
+        int other = m.Srcs.Keys.Count(k => k != 4000);
+        if (m.Srcs.TryGetValue(4000, out var shot)) m.Srcs = BowShotSlots.ToDictionary(l => l, _ => shot);
+        else m.Srcs = [];
+        if (other > 0) m.Kept.Add($"bow: {other} melee slots resolved in the source left on the template (shots only)");
     }
 
     static void Finish(Member m, string game)
@@ -716,7 +791,9 @@ public static class DsrMovesetPorter
         double oDur = meta.Duration, d = meta.SrcDuration;
         double Out(double tau) => src.Game == "ds2" ? OutOfSrc(tau, d, src.S0, src.S1) : tau;
         var hitsOut = src.Hits.Select(h => (S: Out(h.S), E: Out(h.E))).Where(h => h.E > h.S).ToList();
-        var tHits = tev.Events.Where(e => e.Type == 1).ToList();
+        // a remapped slot on a DSR fist template: the fist attack event (type 307) stands for the attack event (type 1)
+        int hitType = src.FistHits && !tev.Events.Any(e => e.Type == 1) ? 307 : 1;
+        var tHits = tev.Events.Where(e => e.Type == hitType).ToList();
         var from = new List<double> { 0 }; var to = new List<double> { 0 };
         string note;
         if (tHits.Count > 0 && hitsOut.Count > 0)
@@ -737,21 +814,33 @@ public static class DsrMovesetPorter
         var hitTemplate = tHits.FirstOrDefault();
         foreach (var e in tev.Events)
         {
-            if (e.Type == 1 && hitsOut.Count > 0) continue;
+            if (e.Type == hitType && hitsOut.Count > 0) continue;
             var x = e.Clone(); x.Start = W(e.Start); x.End = Math.Max(x.Start, W(e.End));
             outEv.Add(x);
         }
         if (hitTemplate != null && hitsOut.Count > 0)
             foreach (var h in hitsOut) { var x = hitTemplate.Clone(); x.Start = (float)h.S; x.End = (float)h.E; outEv.Add(x); }
+        // bow shot path: the template's arrow event(s) at the source's release; the draw window as DS3's
+        if (src.Shot >= 0)
+        {
+            float shotOut = (float)Out(src.Shot);
+            var arrows = outEv.Where(e => e.Type == 2).ToList();
+            foreach (var e in arrows) { float len = e.End - e.Start; e.Start = shotOut; e.End = shotOut + len; }
+            note += $"; arrow ({arrows.Count}) at {F(shotOut)} s";
+            foreach (var (ty, w) in src.Follow)
+                if (outEv.Where(e => e.Type == ty).ToList() is [var one]) { one.Start = (float)w.S; one.End = (float)Math.Max(w.S, w.E); note += $"; {ty} {F(w.S)}-{F(w.E)}"; }
+        }
         // DS3: combo / cancel JumpTables open when DS3's do (their blend events, type 300 with the same id, move along)
         if (src.Game == "ds3")
         {
             var moved = new List<string>();
-            foreach (int jt in JtFollow)
+            // bow shots: every JumpTable both sides open after the start (the recovery's cancel points) follows DS3
+            foreach (int jt in src.Shot >= 0 ? src.Jt.Keys.OrderBy(k => k).ToArray() : JtFollow)
             {
                 if (!src.Jt.TryGetValue(jt, out double sj)) continue;
                 var ev = outEv.Where(e => e.Type == 0 && e.Params is { Length: >= 4 } && e.I32(0) == jt).OrderBy(e => e.Start).FirstOrDefault();
                 if (ev == null) continue;
+                if (src.Shot >= 0 && (ev.Start < 0.01f || sj < 0.01)) continue;
                 float delta = (float)sj - ev.Start;
                 ev.Start = (float)sj; if (ev.End < ev.Start) ev.End = ev.Start;
                 foreach (var bl in outEv.Where(e => e.Type == 300 && e.Params is { Length: >= 4 } && (e.I32(0) & 0xFFFF) == jt))

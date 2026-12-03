@@ -86,4 +86,14 @@ public sealed class Ds2ClipSource
     }
 
     public bool HasTae(int anim) => pl.Find(anim) != null;
+
+    /// <summary>Every named clip: class, group, number, clip index.</summary>
+    public IEnumerable<(int Cc, int Hh, int Nn, int Clip)> Named() => byNumber.SelectMany(kv => kv.Value.Select(v => (v.Cc, kv.Key.Hh, kv.Key.Nnnn, v.Clip)));
+
+    /// <summary>Every c000100_pl event of attackAnim <paramref name="anim"/> (type, seconds at speed 1).</summary>
+    public List<(int Type, double S, double E)> Events(int anim)
+    {
+        var a = pl.Find(anim);
+        return a == null ? [] : Ds2TaeFile.Events(a).Select(e => ((int)e.Type, (double)e.Start, (double)e.End)).OrderBy(x => x.Item2).ToList();
+    }
 }

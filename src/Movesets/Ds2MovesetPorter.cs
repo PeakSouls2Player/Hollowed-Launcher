@@ -148,7 +148,16 @@ public static partial class Ds2MovesetPorter
         ["CancelControl_Move"] = (11, "Anim Cancel by Movement Key Input"),
     };
 
-    public static int K(int ds2Item) => ds2Item / 1000 - 9000;
+    /// <summary>k of a DS3 port: weapons 9,000,000+ → 0..~250; shields 19,000,000..19,099,999 (2026-12-03 shield scope) → 300..399,
+    /// below the DS1 front-end's 400+.</summary>
+    public static int K(int ds2Item) => ds2Item / 1000 is >= 19000 and < 19100 ? 300 + ds2Item / 1000 - 19000 : ds2Item / 1000 - 9000;
+
+    /// <summary>Shield scope (install-prep15, 2026-12-03): a DS3 shield given by id (--weapons; "all" still leaves shields out)
+    /// ports only its weapon art's attack, on the two-handed L2 (atkIdOppositeSingle2HandStrong, as the melee arts). Its own
+    /// two-handed R1 / running / rolling set (DS3 033xxx) cannot be hosted: a DS2 greatshield's two-handed attacks (number
+    /// 340010) have no state in the attack state machine (SM 1610), so the porter finds no template state to clone. Guard,
+    /// parry, bash and the left hand keep the DS2 greatshield template.</summary>
+    public static readonly HashSet<int> ShieldSlots = [20];
     public static int WamId(int k, int slot) => WamBase + 1000 * k + 10 * slot;
     public static int WacId(int k) => WacBase + k;
 
@@ -257,6 +266,8 @@ public static partial class Ds2MovesetPorter
             weapons.AddRange(d1);
             Console.WriteLine(scopeLog[^1]);
         }
+        // shield-scope ports last (2026-12-03): the earlier ports' clone nodes and clip indices stay where an earlier build put them
+        weapons = [.. weapons.Where(w => w.OnlySlots != ShieldSlots), .. weapons.Where(w => w.OnlySlots == ShieldSlots)];
         var build = BuildAll(weapons, reg);
         build.Report.InsertRange(0, scopeLog);
         if (build.Pending > 0)
@@ -441,11 +452,13 @@ public static partial class Ds2MovesetPorter
             var r = ds3["EquipParamWeapon"][id] ?? throw new InvalidDataException($"DS3 EquipParamWeapon {id} missing");
             int arts = I(r, "swordArtsParamId");
             var sa = ds3["SwordArtsParam"][arts];
+            bool shield = c[2] == "shield";
             weapons.Add(new Weapon
             {
                 Ds3Id = id, Name = c[1], Ds2Item = int.Parse(c[8]), TemplateItem = int.Parse(c[5]), K = K(int.Parse(c[8])),
                 SpAtk = I(r, "spAtkCategory"), Motion = I(r, "wepmotionCategory"), DualBlade = I(r, "isDualBlade") != 0,
                 ArtsType = sa == null ? -1 : I(sa, "swordArtsType"), ArtName = ds3.RowName("SwordArtsParam", arts),
+                OnlySlots = shield ? ShieldSlots : null,
             });
         }
         return weapons;
@@ -556,7 +569,7 @@ public static partial class Ds2MovesetPorter
             b.Report.Add($"== {w.Ds3Id} {w.Name}: DS2 item {w.Ds2Item} (template {w.TemplateItem}, WAC {w.TemplateWac}); DS3 wepmotionCategory {w.Motion}, spAtkCategory {w.SpAtk}, swordArtsType {w.ArtsType} \"{w.ArtName}\"{(w.DualBlade ? ", dual blade" : "")}; k {w.K}");
             foreach (var s in Slots)
             {
-                if (w.OnlySlots != null && !w.OnlySlots.Contains(s.Slot)) { w.Kept.Add($"{s.Name}: catalyst scope → template kept"); continue; }
+                if (w.OnlySlots != null && !w.OnlySlots.Contains(s.Slot)) { w.Kept.Add($"{s.Name}: {(w.OnlySlots == ShieldSlots ? "shield" : "catalyst")} scope → template kept"); continue; }
                 int tWam = I(tw, s.TemplateField);
                 var tr = tWam > 0 ? wam[tWam] : null;
                 if (tr == null) { w.Kept.Add($"{s.Name}: template {s.TemplateField} = WAM {tWam} missing"); continue; }

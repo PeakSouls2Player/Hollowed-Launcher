@@ -90,8 +90,13 @@ public static class MsgFind
 {
     public static int Run(string[] args)
     {
-        SoulsFormats.IBinder b = SoulsFormats.BND4.IsRead(args[1], out SoulsFormats.BND4 b4) ? b4 : SoulsFormats.BND3.Read(args[1]);
         int from = int.Parse(args[2]), to = int.Parse(args[3]);
+        if (args[1].EndsWith(".fmg", StringComparison.OrdinalIgnoreCase))
+        {   // a loose FMG (DS2 detailedexplanation.fmg): every entry in the range, whole text
+            foreach (var x in SoulsFormats.FMG.Read(args[1]).Entries.Where(x => x.ID >= from && x.ID <= to)) Console.WriteLine($"{x.ID}: {x.Text}");
+            return 0;
+        }
+        SoulsFormats.IBinder b = SoulsFormats.BND4.IsRead(args[1], out SoulsFormats.BND4 b4) ? b4 : SoulsFormats.BND3.Read(args[1]);
         foreach (var f in b.Files)
         {
             var e = SoulsFormats.FMG.Read(f.Bytes).Entries.Where(x => x.ID >= from && x.ID <= to).ToList();

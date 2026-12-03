@@ -1,4 +1,7 @@
 # DSR moveset ports with their own attacks / specials (port-dsr-movesets reads this by default; --unique FILE or none).
+# install-prep15 (2026-12-03): a listed shield is ported (its own two-handed attacks; DS3 shields' own are the 33xxx set), a
+# listed bow gets its source shot clip on 4000 and 4030 (keep 4000,4030); unlisted shields and bows stay on the template.
+# A keep item SLOT=LOCAL plays that DS3 local on the DSR slot (Crow Talons: DSR fists have no two-handed entries).
 # everyitem run 12 (2026-11-10): only the "keep" slots get the source clip; "tpl" slots keep the DSR template clip and
 # events in an own entry (so port-dsr-specials can add a bullet event); "art" (DS3 art local, or a DS2
 # WeaponActionCategoryParam field) is hosted on slot "host" (DSR has no weapon-art input). Unique groups get categories first.
@@ -32,8 +35,10 @@ ds3	10170000	Splitleaf Greatsword			36200	4310
 ds3	10180000	Friede's Great Scythe	4000,4001,4002		36240	4310
 ds3	11020000	Manikin Claws			38300	3310
 ds3	11030000	Demon's Fist			36400	3310
+ds3	11050000	Crow Talons	3030=33500,3500=33900			
 ds3	12070000	Rose of Ariandel	3300,4300			
-ds3	14180000	Millwood Greatbow	4000			
+ds3	14140000	Onislayer Greatbow	4000,4030			
+ds3	14180000	Millwood Greatbow	4000,4030			
 ds3	16000000	Sellsword Twinblades	4000,4001,4002,4030			
 ds3	16020000	Warden Twinblades	4000,4001,4002,4030			
 ds3	16030000	Winged Knight Twinaxes	4000,4001,4002,4030,4500,4900			
@@ -68,6 +73,8 @@ ds2	2850000	Spitfire Spear		3300,3310,4300,4310
 ds2	2855000	Yorgh's Spear	3030,3310,3900			
 ds2	2960000	Smelter Hammer	3030,3300,3310,3900,4030,4310,4500,4900			
 ds2	3530000	Bone Fist	3000,3001,3002,3030,3300,3310,3900,4000,4001,4002,4300,4310,4500			
+ds2	4400000	Alonne Greatbow	4000,4030			
+ds2	4430000	Possessed Armor Greatbow	4000,4030			
 ds2	5040000	Curved Dragon Greatsword		3300,4300		
 ds2	5050000	Curved Nil Greatsword	4001,4300			
 ds2	5220000	Smelter Sword		3300,3310,4300,4310		

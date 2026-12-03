@@ -103,7 +103,7 @@ public static partial class Ds2MovesetPorter
         var dst = GameParams.LoadDs2(reg, Program.Paths["smithbox"]);
         var mine = GameParams.LoadDs2(Path.Combine(Program.Paths["out"], "ds2", "regulation.bnd"), Program.Paths["smithbox"]);
         var kOf = File.ReadLines(Path.Combine(MovesetDir, "ds1-k.tsv")).Skip(1).Select(l => l.Split('\t')).ToDictionary(c => int.Parse(c[0]), c => int.Parse(c[1]));
-        var ids = Program.Paths.TryGetValue("ds1-weapons", out var ow) ? ow.Split('+', ',').Select(int.Parse).ToList()
+        var ids = Program.Paths.TryGetValue("ds1-weapons", out var ow) ? (ow == "none" ? [] : ow.Split('+', ',').Select(int.Parse).ToList())
             : File.ReadLines(Path.Combine(MovesetDir, "weapons-ds1.txt")).Where(l => l.Trim().Length > 0).Select(int.Parse).ToList();
         string gearTsv = Path.Combine(Program.Paths["out"], "ds2", "ds1-to-ds2-gear.tsv");
         var head = File.ReadLines(gearTsv).First().Split('\t');
@@ -113,13 +113,25 @@ public static partial class Ds2MovesetPorter
         static bool Same(SoulsFormats.PARAM.Row a, SoulsFormats.PARAM.Row b) => a.Cells.Zip(b.Cells).All(c => c.First.Value is byte[] x && c.Second.Value is byte[] y ? x.SequenceEqual(y) : Equals(c.First.Value, c.Second.Value));
         int same = 0, written = 0, skipped = 0;
         var log = new List<string>();
+        // --ds3-weapons (install-prep15, 2026-12-03): DS3 ports given by DS3 id (out\ds3-to-ds2-weapons.tsv; k = K(DS2 item)), e.g.
+        // a shield-scope port, merged the same way; they are listed after the DS1 ones (ids above 10,000,000 never clash)
+        var ds3Item = new Dictionary<int, int>();
+        if (Program.Paths.TryGetValue("ds3-weapons", out var d3))
+        {
+            var map = File.ReadLines(Path.Combine(Program.Paths["out"], "ds3-to-ds2-weapons.tsv")).Skip(1).Select(l => l.Split('\t'))
+                .Where(c => c.Length > 9 && int.TryParse(c[8], out _)).ToDictionary(c => int.Parse(c[0]), c => int.Parse(c[8]));
+            foreach (int id in d3.Split('+', ',').Select(int.Parse))
+                if (map.TryGetValue(id, out int it)) { ds3Item[id] = it; kOf[id] = Ds2MovesetPorter.K(it); item[id] = it; ids.Add(id); }
+                else log.Add($"DS3 {id}: not in out\\ds3-to-ds2-weapons.tsv: skipped");
+        }
         foreach (int id in ids)
         {
+            string game = ds3Item.ContainsKey(id) ? "DS3" : "DS1";
             if (!kOf.TryGetValue(id, out int k) || !item.TryGetValue(id, out int ds2Item)) { log.Add($"DS1 {id}: no k / no DS2 item: skipped"); skipped++; continue; }
             int wacId = WacId(k), lo = WamId(k, 0), hi = lo + 1000;
             var myWp = mine["WeaponParam"][ds2Item]; var wp = dst["WeaponParam"][ds2Item];
-            if (myWp == null || wp == null) { log.Add($"DS1 {id}: WeaponParam {ds2Item} missing ({(wp == null ? "pack" : "out")}): skipped"); skipped++; continue; }
-            if (mine["WeaponActionCategoryParam"][wacId] == null || I(myWp, "weaponActionCategoryId") != wacId) { log.Add($"DS1 {id} ({ds2Item}): not ported in out: skipped"); skipped++; continue; }
+            if (myWp == null || wp == null) { log.Add($"{game} {id}: WeaponParam {ds2Item} missing ({(wp == null ? "pack" : "out")}): skipped"); skipped++; continue; }
+            if (mine["WeaponActionCategoryParam"][wacId] == null || I(myWp, "weaponActionCategoryId") != wacId) { log.Add($"{game} {id} ({ds2Item}): not ported in out: skipped"); skipped++; continue; }
             int changed = 0, rows = 0;
             foreach (string pn in new[] { "WeaponActionCategoryParam", "WeaponAttackMotionParam", "PlayerDamageParam" })
             {
@@ -135,10 +147,10 @@ public static partial class Ds2MovesetPorter
             int wac0 = I(wp, "weaponActionCategoryId");
             if (wac0 != wacId) { Set(wp, "weaponActionCategoryId", wacId); changed++; }
             if (changed == 0) same++;
-            else { written++; log.Add($"DS1 {id} {myWp.Name} -> DS2 {ds2Item}: WAC {wacId} + {rows} rows (WAC / WAM / PlayerDamageParam {lo}..{hi - 1}); weaponActionCategoryId {wac0} -> {wacId}"); }
+            else { written++; log.Add($"{game} {id} {myWp.Name} -> DS2 {ds2Item}: WAC {wacId} + {rows} rows (WAC / WAM / PlayerDamageParam {lo}..{hi - 1}); weaponActionCategoryId {wac0} -> {wacId}"); }
         }
         foreach (string l in log) Console.WriteLine(l);
-        Console.WriteLine($"{ids.Count} DS1 weapons: {same} already as out, {written} written, {skipped} skipped");
+        Console.WriteLine($"{ids.Count} weapons (DS1 + --ds3-weapons): {same} already as out, {written} written, {skipped} skipped");
         if (!apply || written == 0) { Console.WriteLine(apply ? "nothing to write" : "report only (--apply 1 writes)"); return 0; }
         foreach (var f in reg.Files)
             if (Path.GetFileNameWithoutExtension(f.Name.Replace('\\', '/')) is var n && n is "WeaponParam" or "WeaponActionCategoryParam" or "WeaponAttackMotionParam" or "PlayerDamageParam")
