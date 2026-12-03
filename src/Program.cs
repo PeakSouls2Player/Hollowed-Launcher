@@ -97,6 +97,7 @@ public static class Program
             "dsr-diff" => DsrDiff.Run(args),   // install-prep15: two DSR binders / GameParams, file / row / cell differences
             "shield-frame" => ShieldFrame.Run(args),   // model frame facts: node transforms, raw mesh bounds, dummies (read-only)
             "ds3-set" => Ds3Set.Run(args),
+            "ds2-set" => Ds2Set.Run(args),   // queue 2026-12-03: test-package cells in a DS2 enc_regulation
             "ds3-regdiff" => Ds3RegDiff.Run(args),
             "ds2-regdiff" => Ds3RegDiff.Run(args),
             "spell-bullet-probe" => SpellBulletProbe.Run(),
