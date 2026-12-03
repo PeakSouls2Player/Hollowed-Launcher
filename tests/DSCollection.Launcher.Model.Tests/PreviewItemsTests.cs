@@ -75,12 +75,14 @@ public class PreviewItemsTests
     [Fact]
     public void Only_ds2s_shields_are_turned_into_ds3s_frame()
     {
-        // The face is the thinnest way through: DS2's shields face Z; Bonfire's Loyce ports face Y and take a quarter round first.
+        // The face is the thinnest way through: DS2's shields face Z; one facing Y takes a quarter round first.
         var facingZ = Plate(new Vector3(0.25f, 0, 0), new Vector3(0, 0.45f, 0), new Vector3(0, 0, 0.02f));
         var facingY = Plate(new Vector3(0.28f, 0, 0), new Vector3(0, 0.08f, 0), new Vector3(0, 0, 0.30f));
-        Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("wp_a_5639", facingZ));
         Assert.Equal(Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("sd_1590_m", facingZ));
-        Assert.Equal(Pose.FacingYToZ * Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("wp_a_5627", facingY));
+        Assert.Equal(Pose.FacingYToZ * Pose.Ds2ShieldToDs3, Pose.Ds2ShieldTurn("sd_1290_m", facingY));
+        // Bonfire's ports are already in DS3's frame (BonfireCollection afc4a22): no turn, whichever way they face.
+        Assert.Null(Pose.Ds2ShieldTurn("wp_a_5639", facingZ));
+        Assert.Null(Pose.Ds2ShieldTurn("wp_a_5627", facingY));
         Assert.Null(Pose.Ds2ShieldTurn("wp_a_2011", facingZ));
         Assert.Null(Pose.Ds2ShieldTurn("wp_a_2201", facingY));
         // Bonfire's DS2 shield ports are read without node placement; DS3's and DS2's own files are placed.

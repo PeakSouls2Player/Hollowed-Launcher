@@ -212,11 +212,15 @@ public sealed class Pose
     /// </summary>
     /// <remarks>
     /// The thinnest way through a shield is its face. Facing Z, as all of them do once read right (<see cref="IsDs2ShieldPort"/>):
-    /// <see cref="Ds2ShieldToDs3"/>. Facing Y (Bonfire's Loyce ports): <see cref="FacingYToZ"/> first.
+    /// <see cref="Ds2ShieldToDs3"/>. Facing Y: <see cref="FacingYToZ"/> first.
+    /// Bonfire's ports (<see cref="IsDs2ShieldPort"/>) take no turn: since BonfireCollection afc4a22 (2026-11-17) its
+    /// ds2-weapon-dummies turns them into DS3's frame itself (and stands Loyce's up by their DS2 node), so the quarter turn here
+    /// drew every one of them a quarter off in the preview (everyitem ds3-shieldgrip: Silver Eagle Kite Shield with its point
+    /// sideways where DS3's Kite Shield points down; in game they were right).
     /// </remarks>
     public static Matrix4x4? Ds2ShieldTurn(string partName, PartModel model)
     {
-        if (!partName.StartsWith("sd_", StringComparison.OrdinalIgnoreCase) && !IsDs2ShieldPort(partName)) return null;
+        if (!partName.StartsWith("sd_", StringComparison.OrdinalIgnoreCase)) return null;
         var face = ThinAxis(model);
         return MathF.Abs(face.Y) > MathF.Abs(face.Z) ? FacingYToZ * Ds2ShieldToDs3 : Ds2ShieldToDs3;
     }
