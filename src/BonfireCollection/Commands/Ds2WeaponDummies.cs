@@ -48,14 +48,29 @@ public static class Ds2WeaponDummies
         var dual = new HashSet<int>();
         // DS3 models whose template is a fist or claw (wepmotionCategory 42: Caestus, Claw ...), see FistFrameName
         var fistClass = new HashSet<int>();
+        // 2026-12-03 (visualpass batch J: Blue Flame played the R2 cast with no spell): a casting hybrid (its behaviour
+        // template, Rules\ds2-weapon-behaviour.tsv, is on a DS3 casting category) casts from the catalyst dummies 180-185
+        // (181 = where the spell leaves), which only the casting template's part carries: its dummies come from that part
+        // (Cleric's Candlestick wp_a_0216, Heysel Pick wp_a_0822, Golden Ritual Spear wp_a_1312), not the class template's
+        var behaviours = File.Exists(Rules("ds2-weapon-behaviour.tsv"))
+            ? File.ReadLines(Rules("ds2-weapon-behaviour.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t'))
+                .Select(c => (From: int.Parse(c[0]), To: int.Parse(c[1]), Template: int.Parse(c[2]))).ToList()
+            : [];
         foreach (var r in ds2.Params["WeaponParam"].Rows.OrderBy(r => r.ID))
         {
             int model = Convert.ToInt32(r["weaponModelId"]!.Value), type = Convert.ToInt32(r["weaponTypeId"]!.Value);
             string kind = type is >= 410 and <= 469 or >= 580 and <= 589 ? "shield" : "weapon";
-            if (!models.TryGetValue((kind, model), out int ds3) || templateOf.ContainsKey(ds3)) continue;
+            if (!models.TryGetValue((kind, model), out int ds3)) continue;
+            var bt = behaviours.FirstOrDefault(x => type >= x.From && type <= x.To);
+            var castRow = kind == "weapon" && bt.Template != 0 && ew.Rows.FirstOrDefault(x => x.ID == bt.Template) is { } cr
+                && Ds2WeaponParams.Ds3CastCategories.Contains(Convert.ToInt32(cr["spAtkCategory"]!.Value)) ? cr : null;
+            // the first DS2 weapon using a model decides, except that a casting hybrid's own row wins over an earlier row of
+            // another type on the same model (Blue Flame's model 1280 is first used by a type-140 row)
+            if (templateOf.ContainsKey(ds3) && castRow == null) continue;
             typeOf[ds3] = type;
+            dual.Remove(ds3); fistClass.Remove(ds3);
             var t = types.FirstOrDefault(x => type >= x.From && type <= x.To);
-            var row = t.Template == 0 ? null : ew.Rows.FirstOrDefault(x => x.ID == t.Template);
+            var row = castRow ?? (t.Template == 0 ? null : ew.Rows.FirstOrDefault(x => x.ID == t.Template));
             if (row != null)
             {
                 templateOf[ds3] = Convert.ToInt32(row["equipModelId"]!.Value);

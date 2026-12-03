@@ -112,6 +112,8 @@ public static class Program
                 return Ds2WeaponParams.Run(args);
             case "ds2-weapon-casting":   // 2026-12-02: DS2 hybrids' cast flags on the rows already in the build (--apply)
                 return Ds2WeaponParams.RunCasting(args);
+            case "ds2-weapon-durability":   // 2026-12-03: durailityMax = durability on the DS2 rows already in the build (--apply)
+                return Ds2WeaponParams.RunDurability(args);
             case "ds2-equip-gloss":   // 2026-11-16: DS2 gloss/reflectance into built weapon/shield/armour parts (normal B)
                 return Ds2EquipGloss.Run(args);
             case "ds2-weapons":

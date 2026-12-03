@@ -68,6 +68,8 @@ public static class Ds2WeaponParams
             row["weight"]!.Value = Convert.ToSingle(r2["weight"]!.Value);
             short dura = (short)Math.Clamp(Convert.ToSingle(r2["durability"]!.Value), 1, short.MaxValue);
             row["durability"]!.Value = dura;
+            // 2026-12-03 (Sorcerer's Twinblade showed 100/55): the maximum is DS2's too; it stayed the class template's
+            row["durailityMax"]!.Value = dura;
             row["properStrength"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredStrength"]!.Value));
             row["properAgility"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredDexterity"]!.Value));
             row["properMagic"]!.Value = (byte)Math.Min(255, Convert.ToInt32(r2["requiredIntelligence"]!.Value));
@@ -205,6 +207,36 @@ public static class Ds2WeaponParams
         return 0;
     }
 
+    /// <summary>
+    /// ds2-weapon-durability [--apply] (2026-12-03): durailityMax = durability on every DS2 row already in the build
+    /// (40,000,000-59,999,999, weapons, shields and infusions). Ds2WeaponParams set durability to DS2's own value but left
+    /// the maximum at the class template's, so the menu showed e.g. Sorcerer's Twinblade 100/55 (current above maximum);
+    /// every vanilla row has the two equal. BC_BUILD_DIR overrides the build folder; idempotent; without --apply it lists.
+    /// </summary>
+    public static int RunDurability(string[] args)
+    {
+        bool apply = args.Contains("--apply");
+        string regPath = Path.Combine(Program.BuildDir, "Data0.bdt");
+        var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regPath);
+        var file = reg.Files.First(f => f.Name.Contains("EquipParamWeapon"));
+        var def = PARAMDEF.XmlDeserialize(@"C:\Modding\BonfireCollection\tools\smithbox\Assets\PARAM\DS3\Defs\EquipParamWeapon.xml");
+        var p = PARAM.Read(file.Bytes); p.ApplyParamdef(def);
+        int rows = 0;
+        foreach (var r in p.Rows.Where(r => r.ID >= 40000000 && r.ID < 60000000))
+        {
+            var cur = r["durability"]!.Value; var max = r["durailityMax"]!.Value;
+            if (Equals(cur, max)) continue;
+            Console.WriteLine($"{r.ID}\tdurailityMax {max}->{cur}");
+            r["durailityMax"]!.Value = cur; rows++;
+        }
+        Console.WriteLine($"{rows} rows {(apply ? "changed" : "would change")} in {regPath}");
+        if (apply && rows > 0)
+        {
+            file.Bytes = p.Write();
+            SoulsFormats.Cryptography.RegulationDecryptor.EncryptDS3Regulation(regPath, reg);
+        }
+        return 0;
+    }
     /// <summary>DS3 EquipParamWeapon fields a behaviour template gives (2026-12-01 rule): what the weapon does, no numbers.</summary>
     static readonly string[] BehaviourFields =
         ["wepmotionCategory", "guardmotionCategory", "spAtkCategory", "swordArtsParamId", "behaviorVariationId",
