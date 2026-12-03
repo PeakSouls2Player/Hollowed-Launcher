@@ -3,23 +3,25 @@
 # template's 2300 events are warped with the hits), so only the weapon's WeaponAttackMotionParam row needs bulletId01 /
 # bulletDamageId01: a clone of a DS2 weapon-special bullet (BulletParam + PlayerDamageParam, same id; children cloned too).
 # Columns: anim (ported c000100_pl animation), what, source bullet, DS2 template bullet, sfx (bulletSfxId, -1 keep),
-# explosionSfx (-1 keep), element (PlayerDamageParam damageType01: 0 physical, 1 magic, 2 dark, 3 fire, 4 lightning,
-# 5 weapon's own; -1 keep), rate (damageRate = the source attack's correction / 100; -1 keep), flat (damage01, -1 keep),
+# explosionSfx (-1 keep), element (PlayerDamageParam damageType01: 0 physical, 1 magic, 2 lightning, 3 fire, 4 dark,
+# own = the weapon's own elements (damageType01/02/03 = 0/0/0 as every vanilla weapon attack row); 5 is DAMAGE_ATTRIBUTE "special", not
+# the weapon's own (earlier lines used 5 for it); -1 keep; 2026-12-03: 2 / 4 were swapped here before, the spells show it:
+# Lightning Spear 32140000 is 2, Dark Orb 34010000 is 4, Soul Arrow 1, Fireball 3), rate (damageRate = the source attack's correction / 100; -1 keep), flat (damage01, -1 keep),
 # radius (PlayerDamageParam radius, -1 keep), life (bulletLife s, -1 keep), speed (initialVelocity and maxSpeed, -1 keep), why.
 anim	what	source	template	sfx	explosionSfx	element	rate	flat	radius	life	speed	why
-29031351	Drake Sword 2H R2 #2	DSR bullet 1000 (atk 2305800, x1.35)	20030700	-1	-1	4	1.35	-1	0.4	0.25	30	short wave: Moonlight Greatsword 2H R2 wave (DS1 sfx 23120 has no DS2 file; closest DS2 wave 5400)
-29031352	Drake Sword 2H R2 #1	DSR bullet 1000 (atk 2305800, x1.35)	20030700	-1	-1	4	1.35	-1	0.4	0.25	30	as above
-35011323	Golem Axe 1H R2 #1	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5401	-1	5	1.1	-1	0.4	0.65	30	travelling shockwave 20 m: Moonlight wave 5401
-31011322	Golem Axe 1H R2 #2	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5401	-1	5	1.1	-1	0.4	0.65	30	as above
-34031355	Grant 2H R2 #1	DSR bullet 1090 (atk 3500800, x1.55)	20039800	-1	-1	1	1.55	-1	4	-1	-1	area blast r 2.5-4: Iron King Hammer slam (explosion 5242)
-34031356	Grant 2H R2 #2	DSR bullet 1090 (atk 3500800, x1.55)	20039800	-1	-1	1	1.55	-1	4	-1	-1	as above
-34031385	Dragon King Greataxe 2H R2 #1	DSR bullet 1080 (atk 3201800, x1.45)	20039800	5213	-1	4	1.45	-1	4	-1	-1	lightning slam r 4: Iron King Hammer slam bullet (area, hits the map) with Lightning Spear's impact burst 5213 as its look instead of the slam's fire 5242 (in-game check bl: DS1's burst is lightning, the port showed orange fire); lightning damage
-36031386	Dragon King Greataxe 2H R2 #2	DSR bullet 1080 (atk 3201800, x1.45)	20039800	5213	-1	4	1.45	-1	4	-1	-1	as above
-31031415	Obsidian Greatsword 2H R2 #2	DSR bullet 1170 (atk 2509800, x1.45)	20039800	-1	-1	5	1.45	-1	4	-1	-1	slam shockwave r 4: Iron King Hammer slam
-31031416	Obsidian Greatsword 2H R2 #1	DSR bullet 1170 (atk 2509800, x1.45)	20039800	-1	-1	5	1.45	-1	4	-1	-1	as above
-25011294	Dragonslayer Spear 1H R2 #1	DSR bullet 1110 (atk 16000: 270 lightning)	20030700	5401	-1	4	1	270	0.3	1	30	lightning bolt 30 m: Moonlight wave carrying a flat 270 lightning
-25011295	Dragonslayer Spear 1H R2 #2	DSR bullet 1110 (atk 16000: 270 lightning)	20030700	5401	-1	4	1	270	0.3	1	30	as above
-20031179	Claw weapon art	DS3 bullet 100110000 (atk 4202747, x0.7)	20088810	-1	-1	5	0.7	-1	0.3	0.2	10	invisible reach hit: Bone Fist's attack bullet (sfx 5430)
+29031351	Drake Sword 2H R2 #2	DSR bullet 1000 (atk 2305800, x1.35)	20030700	5412	0	own	1.35	-1	0.4	0.25	30	short wave: Moonlight Greatsword 2H R2 wave bullet (travel 0.25 s at 30 m/s) with the Curved Dragon Greatsword's dragon wind-blade 5412 as its look and no end burst (DS1 sfx 23120 has no DS2 file; the Moonlight look 5400 was a placeholder and showed its green-teal wisp, check el)
+29031352	Drake Sword 2H R2 #1	DSR bullet 1000 (atk 2305800, x1.35)	20030700	5412	0	own	1.35	-1	0.4	0.25	30	as above
+35011323	Golem Axe 1H R2 #1	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5412	0	own	1.1	-1	0.4	0.65	30	travelling shockwave 20 m: Moonlight wave bullet (0.65 s at 30 m/s) with the Curved Dragon Greatsword's pale wind-blade 5412 as its look and no end burst (DS1: a pale / grey shockwave; Moonlight 5401 / 5402 were green placeholders)
+31011322	Golem Axe 1H R2 #2	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5412	0	own	1.1	-1	0.4	0.65	30	as above
+34031355	Grant 2H R2 #1	DSR bullet 1090 (atk 3500800, x1.55)	20039800	5170	-1	1	1.55	-1	4	-1	-1	area blast r 2.5-4: Iron King Hammer slam bullet with Shockwave's magic impact burst 5170 as its look (DS1: a white / blue magic shockwave; the slam's own 5242 is fire), magic damage (1)
+34031356	Grant 2H R2 #2	DSR bullet 1090 (atk 3500800, x1.55)	20039800	5170	-1	1	1.55	-1	4	-1	-1	as above
+34031385	Dragon King Greataxe 2H R2 #1	DSR bullet 1080 (atk 3201800, x1.45)	20039800	5213	-1	2	1.45	-1	4	-1	-1	lightning slam r 4: Iron King Hammer slam bullet (area, hits the map) with Lightning Spear's impact burst 5213 as its look instead of the slam's fire 5242, lightning damage (2; was 4 = dark by the swapped key) (in-game check bl: DS1's burst is lightning, the port showed orange fire)
+36031386	Dragon King Greataxe 2H R2 #2	DSR bullet 1080 (atk 3201800, x1.45)	20039800	5213	-1	2	1.45	-1	4	-1	-1	as above
+31031415	Obsidian Greatsword 2H R2 #2	DSR bullet 1170 (atk 2509800, x1.45)	20039800	5280	-1	own	1.45	-1	4	-1	-1	slam shockwave r 4: Iron King Hammer slam bullet with Dark Orb's impact burst 5280 as its look (DS1: a dark blast; the slam's own 5242 is fire), damage the weapon's own (own = 0/0/0; was 5 = "special")
+31031416	Obsidian Greatsword 2H R2 #1	DSR bullet 1170 (atk 2509800, x1.45)	20039800	5280	-1	own	1.45	-1	4	-1	-1	as above
+25011294	Dragonslayer Spear 1H R2 #1	DSR bullet 1110 (atk 16000: 270 lightning)	20081100	-1	-1	2	1	270	-1	-1	-1	lightning bolt: DS2's own Dragonslayer Spear R2 bolt 20081100 (look 5061, lightning impact 5213, its own flight) carrying DS1's flat 270 lightning (was the Moonlight wave 5401, which looked like the Drake Sword's, check el)
+25011295	Dragonslayer Spear 1H R2 #2	DSR bullet 1110 (atk 16000: 270 lightning)	20081100	-1	-1	2	1	270	-1	-1	-1	as above
+20031179	Claw weapon art	DS3 bullet 100110000 (atk 4202747, x0.7)	20088810	-1	-1	own	0.7	-1	0.3	0.2	10	invisible reach hit: Bone Fist's attack bullet (sfx 5430)
 32031235	Ringed Knight Paired Greatswords weapon art	DS3 bullet 100161601 (fire ember, trail 100161602)	20034000	-1	-1	3	1	-1	0.4	0.75	16	fire ember 12 m: Spitfire Spear fire bullet (DS3 sfx 441307 has no DS2 file); the trail bullet is not carried
 28031229	Follower Torch 2H R2 #1 (Breathe Fire)	DS3 art 1104, variation 4901	20034050	-1	-1	3	1	-1	-1	-1	-1	fire breath at the hit: DS2's Spitfire Spear power-stance breath (DS3 art on L2; DS2 has no arts, so on 2H R2 as run 9)
 31031230	Follower Torch 2H R2 #2 (Breathe Fire)	DS3 art 1104, variation 4901	20034050	-1	-1	3	1	-1	-1	-1	-1	as above
