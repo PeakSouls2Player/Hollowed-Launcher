@@ -56,7 +56,9 @@ public static class BulletPortsDs2
                 if (wamColumn) continue;
                 int mine = Convert.ToInt32(cc.Value), theirs = Convert.ToInt32(kc.Value);
                 if (mine < wamBase || mine >= wamBase + 100 || wam[mine] is not { } mr || wam[theirs] is not { } tr) { ok = false; continue; }
-                ok = mr.Cells.Zip(tr.Cells).All(p => BulletField(p.First.Def.InternalName) || SameCell(p.First.Value, p.Second.Value));
+                // install-prep16h: a clone's melee hit may point at our own copy of the template's damage row (melee column)
+                ok = mr.Cells.Zip(tr.Cells).All(p => BulletField(p.First.Def.InternalName) || SameCell(p.First.Value, p.Second.Value)
+                    || p.First.Def.InternalName.StartsWith("damageId0") && Convert.ToInt32(p.First.Value) is int dv && dv >= WeaponBase && dv < WeaponBase + 50_000);
             }
             if (ok) return cand.ID;
         }
@@ -83,6 +85,13 @@ public static class BulletPortsDs2
         // the source's cost, not template + source (check el: weapons "at risk" after 2-4 uses).
         var durRule = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "bullet-durability-ds2.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#'))
             .Select(l => l.Split('\t')).Where(c => c[0] != "line").ToDictionary(c => c[0], c => int.Parse(c[1]));
+        // install-prep16h (2026-12-03, check el3: Dragonslayer Greatshield "at risk" on the 2nd RT, broken on the 3rd): the
+        // optional melee column = durabilityDamage for the melee hits of a weapon line's matched attacks. Those WAM clones
+        // still named the template's vanilla bash rows (10072100 / 10072200 / 10073600 / 10073700: 13-18 per hit, the floor
+        // counts), so one use cost template melee + bullet, not the source's cost. With a value, each such row (cost above it)
+        // is cloned to id + 50 + n with that cost and the clone points there; the vanilla rows are not touched.
+        var meleeRule = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "bullet-durability-ds2.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#'))
+            .Select(l => l.Split('\t')).Where(c => c[0] != "line" && c.Length > 7 && c[7].Trim() is not ("" or "-")).ToDictionary(c => c[0], c => int.Parse(c[7]));
         void Durability(string key, int id)
         {
             if (!durRule.TryGetValue(key, out int v)) return;
@@ -167,7 +176,7 @@ public static class BulletPortsDs2
                 if (cur == wacId) throw new InvalidDataException($"weapon {weapon} already on {wacId} and its original category is unknown");
                 var tb = bl[tpl] ?? throw new InvalidDataException($"template bullet {tpl} missing");
                 var td = dmg[tpl] ?? throw new InvalidDataException($"template damage {tpl} missing");
-                bl.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4); dmg.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4);
+                bl.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4); dmg.Rows.RemoveAll(r => r.ID >= id && r.ID < id + 4 || r.ID >= id + 50 && r.ID < id + 100);
                 wac.Rows.RemoveAll(r => r.ID == wacId); wam.Rows.RemoveAll(r => r.ID >= wamBase && r.ID < wamBase + 100);
                 var b = Clone(bl, tb, id, $"[GearPort bullet] {c[1]}"); var d = Clone(dmg, td, id, $"[GearPort bullet] {c[1]}");
                 foreach (var (sl, n) in new[] { ("", 1), ("02", 2), ("03", 3) })
@@ -204,7 +213,7 @@ public static class BulletPortsDs2
                 bool clearOthers = Col(17) == "clear";
                 bl.Rows.Add(b); dmg.Rows.Add(d); Durability($"weapon {weapon}", id);
                 var nc = Clone(wac, src, wacId, $"[GearPort] {c[1]} (clone of {cur})");
-                var clones = new Dictionary<int, int>();
+                var clones = new Dictionary<int, int>(); var meleeClones = new Dictionary<int, int>();
                 foreach (var cell in nc.Cells.Where(x => x.Def.InternalName.StartsWith("atkId") && pattern.IsMatch(x.Def.InternalName)))
                 {
                     int orig = wamSrc > 0 ? wamSrc : Convert.ToInt32(cell.Value);
@@ -216,6 +225,19 @@ public static class BulletPortsDs2
                         var r = Clone(wam, o, nid, $"[GearPort] {c[1]} {cell.Def.InternalName}");
                         if (clearOthers) foreach (int s2 in new[] { 1, 2 }) { Set(r, $"bulletId0{s2}", 0); Set(r, $"bulletDamageId0{s2}", 0); }
                         Set(r, $"bulletId0{slot}", id); Set(r, $"bulletDamageId0{slot}", id);
+                        if (meleeRule.TryGetValue($"weapon {weapon}", out int mv))
+                            foreach (int s3 in new[] { 1, 2, 3 })
+                            {
+                                int di = I(r, $"damageId0{s3}");
+                                if (di <= 0 || dmg[di] is not { } dr || Get(dr, "durabilityDamage") <= mv) continue;
+                                if (!meleeClones.TryGetValue(di, out int mid))
+                                {
+                                    mid = id + 50 + meleeClones.Count;
+                                    var mc = Clone(dmg, dr, mid, $"[GearPort] {c[1]} melee hit (clone of {di})");
+                                    Set(mc, "durabilityDamage", mv); dmg.Rows.Add(mc); meleeClones[di] = mid;
+                                }
+                                Set(r, $"damageId0{s3}", mid);
+                            }
                         wam.Rows.Add(r); clones[orig] = nid;
                     }
                     Set(nc, cell.Def.InternalName, nid);

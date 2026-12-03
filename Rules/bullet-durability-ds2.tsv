@@ -13,7 +13,11 @@
 # move ported here) -> 1, the smallest value that fires.
 # DS1 source = DSR BehaviorParam_PC "mp" of the special's behaviour (DS1's durability cost; DS3 kept the same rows as
 # consumeDurability, e.g. 102305800 Drake Sword 30 in both).
-line	value	source	sourceCost	sourceDurability	ds2Durability	why
+# melee (optional, weapon lines; install-prep16h 2026-12-03): durabilityDamage for the melee hits of the line's matched attacks.
+# Their WAM clones otherwise keep the template's vanilla bash rows (10072100 / 10072200 / 10073600 / 10073700: 15 / 13 / 16 / 18
+# per hit, the floor counts), so a use cost template melee + bullet (check el3: Dragonslayer Greatshield at risk on the 2nd RT).
+# Each such row costing more is cloned (bullet id + 50 + n) with this cost; the vanilla rows stay. - = keep the template's.
+line	value	source	sourceCost	sourceDurability	ds2Durability	why	melee
 anim 29031351	9	DS1 Drake Sword 211000, behaviour 102305800	30	360	108	30*108/360 = 9
 anim 29031352	9	DS1 Drake Sword 211000, behaviour 102305800	30	360	108	30*108/360 = 9
 anim 35011323	7	DS1 Golem Axe 704000, behaviour 103002800	30	600	144	30*144/600 = 7.2
@@ -32,7 +36,7 @@ anim 28031229	1	DS3 Follower Torch art 1104 (variation 4901)	0	-	-	source 0 -> 1
 anim 31031230	1	DS3 Follower Torch art 1104 (variation 4901)	0	-	-	source 0 -> 1 (fires)
 weapon 19060000	1	DS3 Dragonhead Shield art (variation 4806)	0	-	-	source 0 -> 1 (fires)
 weapon 19062000	1	DS3 Dragonhead Greatshield art (variation 4707)	0	-	-	source 0 -> 1 (fires)
-weapon 19048000	1	DS3 Dragonslayer Greatshield (variation 4704)	0	-	-	source 0 -> 1 (fires)
+weapon 19048000	1	DS3 Dragonslayer Greatshield (variation 4704)	0	-	-	source 0 -> 1 (fires); bash melee hits 1 (source 0: the whole L2 move is the art)	1
 weapon 9165000	1	DS3 White Hair Talisman art Combustion	0	-	-	source 0 -> 1 (fires)
 weapon 9210000	1	DS3 Pyromancer's Parting Flame art	0	-	-	source 0 -> 1 (fires)
 weapon 9145000	1	DS3 Storyteller's Staff art Poison Spores	0	-	-	source 0 -> 1 (fires)
