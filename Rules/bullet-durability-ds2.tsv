@@ -34,8 +34,8 @@ anim 20031179	1	DS3 claw weapon art (bullet 100110000)	0	-	-	source 0 -> 1 (fire
 anim 32031235	1	DS3 Ringed Knight Paired Greatswords weapon art	0	-	-	source 0 -> 1 (fires)
 anim 28031229	1	DS3 Follower Torch art 1104 (variation 4901)	0	-	-	source 0 -> 1 (fires)
 anim 31031230	1	DS3 Follower Torch art 1104 (variation 4901)	0	-	-	source 0 -> 1 (fires)
-weapon 19060000	1	DS3 Dragonhead Shield art (variation 4806)	0	-	-	source 0 -> 1 (fires)
-weapon 19062000	1	DS3 Dragonhead Greatshield art (variation 4707)	0	-	-	source 0 -> 1 (fires)
+weapon 19060000	1	DS3 Dragonhead Shield art (variation 4806)	0	-	-	source 0 -> 1 (fires); its parry melee rows 10069600 / 10071100 already cost 0, so no melee value	-
+weapon 19062000	1	DS3 Dragonhead Greatshield art (variation 4707)	0	-	-	source 0 -> 1 (fires); bash melee hits 1 (source 0: the whole L2 move is the art; install-prep16i)	1
 weapon 19048000	1	DS3 Dragonslayer Greatshield (variation 4704)	0	-	-	source 0 -> 1 (fires); bash melee hits 1 (source 0: the whole L2 move is the art)	1
 weapon 9165000	1	DS3 White Hair Talisman art Combustion	0	-	-	source 0 -> 1 (fires)
 weapon 9210000	1	DS3 Pyromancer's Parting Flame art	0	-	-	source 0 -> 1 (fires)
