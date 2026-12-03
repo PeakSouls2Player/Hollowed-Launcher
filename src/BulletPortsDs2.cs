@@ -22,6 +22,36 @@ public static class BulletPortsDs2
     /// <summary>Per-weapon lines (run 20): bullet ids WeaponBase + k*100, WeaponActionCategoryParam WacBase + k, WAM clones WamBase + k*100 + j.</summary>
     public const int WeaponBase = 29_950_000, WacBase = 29_970, WamBase = 29_960_000;
 
+    static bool SameCell(object a, object b) => a is byte[] x && b is byte[] y ? x.SequenceEqual(y) : Equals(a, b);
+
+    /// <summary>
+    /// The category a weapon line's WAC clone was made from, when the clone's row name ("(clone of N)") is gone (DS2
+    /// regulations are written nameless since GearPort 7d9d5a4): the lowest WAC outside our ids that equals the clone on every
+    /// field the line does not touch and, for each touched attack, plays a WAM equal to the clone's WAM but for the bullet
+    /// fields (with a wam column the touched attacks come from that row, so the original's are irrelevant). Null if none.
+    /// </summary>
+    static int? OriginalCategory(SoulsFormats.PARAM wac, SoulsFormats.PARAM wam, SoulsFormats.PARAM.Row clone,
+        System.Text.RegularExpressions.Regex pattern, bool wamColumn, int bulletId, int wacId, int wamBase)
+    {
+        static bool BulletField(string n) => n.StartsWith("bulletId0") || n.StartsWith("bulletDamageId0");
+        foreach (var cand in wac.Rows.Where(r => r.ID != wacId && (r.ID < WacBase || r.ID >= WacBase + 100)).OrderBy(r => r.ID))
+        {
+            bool ok = true;
+            for (int i = 0; ok && i < clone.Cells.Count; i++)
+            {
+                var cc = clone.Cells[i]; var kc = cand.Cells[i];
+                string n = cc.Def.InternalName;
+                if (!(n.StartsWith("atkId") && pattern.IsMatch(n)) || Convert.ToInt32(cc.Value) <= 1) { ok = SameCell(cc.Value, kc.Value); continue; }
+                if (wamColumn) continue;
+                int mine = Convert.ToInt32(cc.Value), theirs = Convert.ToInt32(kc.Value);
+                if (mine < wamBase || mine >= wamBase + 100 || wam[mine] is not { } mr || wam[theirs] is not { } tr) { ok = false; continue; }
+                ok = mr.Cells.Zip(tr.Cells).All(p => BulletField(p.First.Def.InternalName) || SameCell(p.First.Value, p.Second.Value));
+            }
+            if (ok) return cand.ID;
+        }
+        return null;
+    }
+
     public static int Run()
     {
         if (!Program.Paths.TryGetValue("pack", out var pack) || !Program.Paths.TryGetValue("out", out var outDir))
@@ -106,6 +136,8 @@ public static class BulletPortsDs2
                 var src = wac[cur] ?? throw new InvalidDataException($"WeaponActionCategoryParam {cur} missing");
                 if (cur == wacId && System.Text.RegularExpressions.Regex.Match(src.Name ?? "", @"\(clone of (\d+)\)") is { Success: true } m0)
                 { cur = int.Parse(m0.Groups[1].Value); src = wac[cur] ?? throw new InvalidDataException($"WeaponActionCategoryParam {cur} missing"); }
+                if (cur == wacId && OriginalCategory(wac, wam, src, pattern, c.Length > 16 && c[16] is not ("" or "-"), id, wacId, wamBase) is int orig0)
+                { cur = orig0; src = wac[cur]!; }
                 if (cur == wacId) throw new InvalidDataException($"weapon {weapon} already on {wacId} and its original category is unknown");
                 var tb = bl[tpl] ?? throw new InvalidDataException($"template bullet {tpl} missing");
                 var td = dmg[tpl] ?? throw new InvalidDataException($"template damage {tpl} missing");
@@ -138,7 +170,10 @@ public static class BulletPortsDs2
                 // others = keep | clear the clone's other bullet slots (Bow of Want's slot 2 is its dark charge sfx).
                 string Col(int i) => c.Length > i && c[i] != "" ? c[i] : "-";
                 foreach (var kv in Col(15) == "-" ? [] : Col(15).Split(';'))
-                    Set(b, kv.Split('=')[0].Trim(), D(kv.Split('=')[1]));
+                {   // "dmg.field=value" sets the bullet's PlayerDamageParam row instead (e.g. dmg.durabilityDamage)
+                    string key = kv.Split('=')[0].Trim();
+                    if (key.StartsWith("dmg.")) Set(d, key[4..], D(kv.Split('=')[1])); else Set(b, key, D(kv.Split('=')[1]));
+                }
                 int wamSrc = Col(16) == "-" ? 0 : int.Parse(Col(16));
                 bool clearOthers = Col(17) == "clear";
                 bl.Rows.Add(b); dmg.Rows.Add(d);
