@@ -1038,17 +1038,6 @@ public static partial class Ds2MovesetPorter
                     Set(nw, slot, fu.NewWam);
                     notes.Add($"{slot} {before}→{fu.NewWam} ({fu.Slot.Name})");
                 }
-            // queue 2026-12-03 (probe pr4, left hand EMPTY): the right weapon's R1 / R2 / running / rolling then read the
-            // atkIdDual2Hand* fields, which every vanilla WAC fills with exactly its atkIdSingle1Hand* rows (Longsword 1220:
-            // 10031800 ... in both). Ports re-pointed only Single1Hand*, so with an empty left hand they played the template's
-            // one-handed moves. Mirror each re-pointed Single1Hand field into Dual2Hand where the template mirrors them too.
-            foreach (string s in new[] { "Normal1st", "Normal2nd", "Strong1st", "Strong2nd", "Dash", "Rolling", "Step", "Down", "Fall", "Jump" })
-            {
-                string one = "atkIdSingle1Hand" + s, dual = "atkIdDual2Hand" + s;
-                if (I(trow, dual) != I(trow, one) || I(nw, one) == I(trow, one) || I(nw, dual) == I(nw, one)) continue;
-                notes.Add($"{dual} {I(nw, dual)} -> {I(nw, one)} (= {one}, empty left hand)");
-                Set(nw, dual, I(nw, one));
-            }
             wac.Rows.Add(nw);
             int wac0 = I(item!, "weaponActionCategoryId");
             Set(item!, "weaponActionCategoryId", w.NewWac);
