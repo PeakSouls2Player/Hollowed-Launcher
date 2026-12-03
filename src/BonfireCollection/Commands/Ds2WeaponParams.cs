@@ -25,11 +25,7 @@ public static class Ds2WeaponParams
             .ToDictionary(c => (c[0], int.Parse(c[1])), c => (Kind: c[0], Ds3: int.Parse(c[2])));   // weapons and shields number their models separately
         var types = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-types.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t'))
             .Select(c => (From: int.Parse(c[0]), To: int.Parse(c[1]), Template: int.Parse(c[2]))).ToList();
-        string behaviourPath = Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-behaviour.tsv");
-        var behaviours = File.Exists(behaviourPath)
-            ? File.ReadLines(behaviourPath).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t'))
-                .Select(c => (From: int.Parse(c[0]), To: int.Parse(c[1]), Template: int.Parse(c[2]))).ToList()
-            : new List<(int From, int To, int Template)>();
+        var behaviours = LoadBehaviours();
 
         string regPath = Path.Combine(Program.BuildDir, "Data0.bdt");
         var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regPath);
@@ -63,8 +59,11 @@ public static class Ds2WeaponParams
             if (bt.Template != 0 && p.Rows.FirstOrDefault(x => x.ID == bt.Template) is { } bRow)
                 foreach (var f in BehaviourFields) row[f]!.Value = bRow[f]!.Value;
             // 2026-12-02 (anim survey step 4): a DS2 melee weapon whose type casts (Blue Flame, Mace of the Insolent,
-            // Sorcerer's Twinblade, Pilgrim's Spontoon) casts the same school(s) in DS3 (left hand, L1: DS3's hybrids)
-            if (kind == "weapon" && !Catalyst(type)) SetCastFlags(row, ds2.Params["WeaponTypeParam"][type]);
+            // Pilgrim's Spontoon) casts the same school(s) in DS3. 2026-12-03 (visualpass batch I): only on a DS3 casting
+            // category (Ds3CastCategories: the behaviour template above gives it), where R2 / L2 cast; a class without
+            // one (Sorcerer's Twinblade) keeps its template's flags and gets a can't-carry line (GearPort ds3-tags.tsv)
+            if (kind == "weapon" && !Catalyst(type) && Ds3CastCategories.Contains(Convert.ToInt32(row["spAtkCategory"]!.Value)))
+                SetCastFlags(row, ds2.Params["WeaponTypeParam"][type]);
             row["equipModelId"]!.Value = (short)m.Ds3;
             row["weight"]!.Value = Convert.ToSingle(r2["weight"]!.Value);
             short dura = (short)Math.Clamp(Convert.ToSingle(r2["durability"]!.Value), 1, short.MaxValue);
@@ -124,17 +123,43 @@ public static class Ds2WeaponParams
     }
 
     /// <summary>
-    /// ds2-weapon-casting [--apply] (2026-12-02, anim survey step 4): the cast flags of Ds2WeaponParams on the DS2 weapon
-    /// rows ALREADY in the build's Data0.bdt (BC_BUILD_DIR overrides the build folder), every row of each family (the base
-    /// row and its infusions, id .. id+9999), without rebuilding them: for installs over a build whose later steps (icons,
-    /// infusions, movesets) must stay. Rows from Rules\ds2-weapon-rows.tsv; DS2 types from the vanilla game. Idempotent.
-    /// Without --apply it only lists the cells it would change.
+    /// DS3's casting categories: the spAtkCategory values c0000.hks lists for melee weapons whose R2 (right hand) / L2
+    /// (left hand) is a spell cast (a000_040000 -> 040300 / a000_042000 -> 042300, FP used) instead of the heavy attack.
+    /// Read from the hks constant pool (2026-12-03; the list appears 5 times in action\script\c0000.hks): Golden Ritual
+    /// Spear 178, Cleric's Candlestick 207, Immolation Tinder 217, Heysel Pick 220, (DS3 miracle hybrid 12070000) 234,
+    /// Demon's Scar 257. The cast flags (enableMagic / enableMiracle / enablePyromancy) only pick the school; without one
+    /// of these categories the weapon never casts (visualpass batch I: Pilgrim's Spontoon, a Golden Ritual Spear clone
+    /// with enableMagic but spAtkCategory 0, swung its R2). Categories are hard-coded in the hks: no new one can cast.
+    /// </summary>
+    public static readonly HashSet<int> Ds3CastCategories = [178, 207, 217, 220, 234, 257];
+
+    /// <summary>Rules\ds2-weapon-behaviour.tsv: DS2 type range -> DS3 behaviour template row (first match wins).</summary>
+    static List<(int From, int To, int Template)> LoadBehaviours()
+    {
+        string behaviourPath = Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-weapon-behaviour.tsv");
+        return File.Exists(behaviourPath)
+            ? File.ReadLines(behaviourPath).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t'))
+                .Select(c => (From: int.Parse(c[0]), To: int.Parse(c[1]), Template: int.Parse(c[2]))).ToList()
+            : new List<(int From, int To, int Template)>();
+    }
+
+    /// <summary>
+    /// ds2-weapon-casting [--apply] (2026-12-02, anim survey step 4; 2026-12-03 visualpass batch I): the casting of
+    /// Ds2WeaponParams on the DS2 weapon rows ALREADY in the build's Data0.bdt (BC_BUILD_DIR overrides the build folder),
+    /// every row of each family (the base row and its infusions, id .. id+9999), without rebuilding them: for installs over
+    /// a build whose later steps (icons, infusions, movesets) must stay. Per DS2 melee weapon whose type allows a school:
+    /// when its behaviour template (Rules\ds2-weapon-behaviour.tsv) is a DS3 casting category (<see cref="Ds3CastCategories"/>),
+    /// the template's BehaviourFields (the vanilla hybrid's casting set: moveset, art, behaviour variation) and the DS2
+    /// type's cast flags (the school); otherwise nothing (listed: no DS3 casting class, a can't-carry line instead).
+    /// Rows from Rules\ds2-weapon-rows.tsv; DS2 types from the vanilla game. Idempotent. Without --apply it only lists the
+    /// cells it would change; every changed cell is printed ("row field old->new").
     /// </summary>
     public static int RunCasting(string[] args)
     {
         bool apply = args.Contains("--apply");
         var ds2 = ParamStore.LoadDs2(ExtractDs2.DefaultGame, Ds2Collision.DefaultData);
         var wp2 = ds2.Params["WeaponParam"]; var wt2 = ds2.Params["WeaponTypeParam"];
+        var behaviours = LoadBehaviours();
         string regPath = Path.Combine(Program.BuildDir, "Data0.bdt");
         var reg = SoulsFormats.Cryptography.RegulationDecryptor.DecryptDS3Regulation(regPath);
         var file = reg.Files.First(f => f.Name.Contains("EquipParamWeapon"));
@@ -147,11 +172,29 @@ public static class Ds2WeaponParams
             if (wp2[ds2Id] is not { } w2) continue;
             int type = Convert.ToInt32(w2["weaponTypeId"]!.Value);
             if (Catalyst(type) || wt2[type] is not { } t) continue;
+            var schools = CastFlags.Where(f => Convert.ToInt32(t[f.Ds2]!.Value) != 0).Select(f => f.Ds3).ToList();
+            if (schools.Count == 0) continue;
             var fam = p.Rows.Where(r => r.ID >= ds3Id && r.ID < ds3Id + 10000).ToList();
-            var notes = fam.SelectMany(r => SetCastFlags(r, t).Select(n => $"{r.ID} {n}")).ToList();
+            var bt = behaviours.FirstOrDefault(x => type >= x.From && type <= x.To);
+            var bRow = bt.Template != 0 ? p.Rows.FirstOrDefault(x => x.ID == bt.Template) : null;
+            int bSp = bRow != null ? Convert.ToInt32(bRow["spAtkCategory"]!.Value) : -1;
+            if (bRow == null || !Ds3CastCategories.Contains(bSp))
+            {
+                Console.WriteLine($"{c[3]}\tDS2 {ds2Id} type {type} ({string.Join("+", schools)})\tDS3 {ds3Id} ({fam.Count} rows, spAtk {Convert.ToInt32(fam.FirstOrDefault()?["spAtkCategory"]!.Value ?? -1)})\t"
+                    + "no DS3 casting class: unchanged (can't-carry line: GearPort Rules\\ds3-tags.tsv)");
+                continue;
+            }
+            var notes = new List<string>();
+            foreach (var r in fam)
+            {
+                foreach (var f in BehaviourFields)
+                    if (!Equals(r[f]!.Value, bRow[f]!.Value)) { notes.Add($"{r.ID} {f} {r[f]!.Value}->{bRow[f]!.Value}"); r[f]!.Value = bRow[f]!.Value; }
+                notes.AddRange(SetCastFlags(r, t).Select(n => $"{r.ID} {n}"));
+            }
+            Console.WriteLine($"{c[3]}\tDS2 {ds2Id} type {type} ({string.Join("+", schools)})\tDS3 {ds3Id} ({fam.Count} rows)\tcasting set of {bt.Template} (spAtk {bSp})\t{notes.Count} cells");
+            foreach (var n in notes) Console.WriteLine("  " + n);
             if (notes.Count == 0) continue;
             families++; cells += notes.Count;
-            Console.WriteLine($"{c[3]}\tDS2 {ds2Id} type {type}\tDS3 {ds3Id} ({fam.Count} rows)\t{string.Join("; ", notes.Take(3))}{(notes.Count > 3 ? " ..." : "")}");
         }
         Console.WriteLine($"{families} families, {cells} cells {(apply ? "changed" : "would change")} in {regPath}");
         if (apply && cells > 0)
