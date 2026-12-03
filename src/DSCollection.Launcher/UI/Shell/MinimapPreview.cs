@@ -13,7 +13,6 @@ public partial class MinimapPreview : Control
 {
     MinimapSettings _settings = new();
     static Texture2D? _map;
-    static bool _looked;
 
     // The close-up is this fraction of the size the game draws at 1080p.
     const float CloseUp = 0.32f;
@@ -31,35 +30,40 @@ public partial class MinimapPreview : Control
         CustomMinimumSize = new Vector2(0, 160);
         SizeFlagsHorizontal = SizeFlags.ExpandFill;
         MouseFilter = MouseFilterEnum.Ignore;
-        _map ??= SampleMap();
+        if (_map != null) return;
+        // Found and decoded on a worker (a walk of the maps folder and a multi-MB PNG held the launcher's start up
+        // ~0.1-0.2 s); the preview draws its map once it is in, long before Settings is first opened.
+        _sample ??= SampleImage(new Color(LauncherTheme.TextDim, 0.55f));
+        _sample.ContinueWith(t => Callable.From(() =>
+        {
+            if (t.Status == TaskStatus.RanToCompletion) _map ??= ImageTexture.CreateFromImage(t.Result);
+            if (IsInstanceValid(this)) QueueRedraw();
+        }).CallDeferred());
     }
 
-    /// <summary>The largest exported map image, or a drawn stand-in.</summary>
-    static Texture2D SampleMap()
+    static Task<Image>? _sample;
+
+    /// <summary>The largest exported map image, or a drawn stand-in, decoded on a worker.</summary>
+    static Task<Image> SampleImage(Color floor) => Task.Run(() =>
     {
-        if (!_looked)
+        try
         {
-            _looked = true;
-            try
+            if (Directory.Exists(AppDataPaths.Maps))
             {
-                if (Directory.Exists(AppDataPaths.Maps))
-                {
-                    var png = new DirectoryInfo(AppDataPaths.Maps).EnumerateFiles("*.png", SearchOption.AllDirectories)
-                        .Where(f => f.Length < 16 << 20).OrderByDescending(f => f.Length).FirstOrDefault();
-                    if (png != null && Image.LoadFromFile(png.FullName) is { } img && !img.IsEmpty())
-                        return ImageTexture.CreateFromImage(img);
-                }
+                var png = new DirectoryInfo(AppDataPaths.Maps).EnumerateFiles("*.png", SearchOption.AllDirectories)
+                    .Where(f => f.Length < 16 << 20).OrderByDescending(f => f.Length).FirstOrDefault();
+                if (png != null && Image.LoadFromFile(png.FullName) is { } img && !img.IsEmpty())
+                    return img;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Minimap preview: {ex.Message}"); }
         }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Minimap preview: {ex.Message}"); }
         // A few rooms and corridors in the map's bone colours.
         var stand = Image.CreateEmpty(256, 256, false, Image.Format.Rgba8);
         stand.Fill(new Color(0, 0, 0, 0));
-        var floor = new Color(LauncherTheme.TextDim, 0.55f);
         foreach (var r in new Rect2I[] { new(30, 40, 70, 50), new(140, 30, 80, 90), new(60, 150, 120, 70), new(95, 85, 14, 70), new(100, 60, 45, 12), new(180, 115, 12, 40) })
             stand.FillRect(r, floor);
-        return ImageTexture.CreateFromImage(stand);
-    }
+        return stand;
+    });
 
     public override void _Draw()
     {

@@ -543,15 +543,6 @@ public partial class InventoryScreen : Control
         ShowPickNote(ok ? message : $"{message}  Still playing the character shown.");
     }
 
-    /// <summary>At start-up, once the shared characters are known: show the one in play (switches reload through CharacterSwitched).</summary>
-    public void SharedCharacterChanged()
-    {
-        if (_mode == PlayMode.Classic || _name == null) return;
-        // Already showing it (the usual start-up case): the save is not read again.
-        if (_current != null && ActiveSharedSlot() is { } inPlay && inPlay.Slot == _current.Character.Slot && SameSave(inPlay.SavePath, _current.SavePath)) return;
-        LoadCharacters();
-    }
-
     static bool SameSave(string? a, string b)
     {
         if (string.IsNullOrEmpty(a)) return true;
