@@ -24,6 +24,17 @@ public static class BulletPortsDs2
 
     static bool SameCell(object a, object b) => a is byte[] x && b is byte[] y ? x.SequenceEqual(y) : Equals(a, b);
 
+    /// <summary>A rule line's element on a PlayerDamageParam row (DS2 DAMAGE_ATTRIBUTE, Smithbox enum: 0 physical, 1 magic,
+    /// 2 lightning, 3 fire, 4 dark, 5 "special", 6 poison ...). "own" = the weapon's own elements: damageType01/02/03 all 0, as
+    /// every vanilla weapon attack row (2,261 of 10M-20M) has; a number e = damageType01 e with 02/03 left as the template's
+    /// (vanilla elemental specials: e / 5 / 5). -1 = keep. 5 is not "weapon's own" (2026-12-03 check; the rules used it so).</summary>
+    static void Element(SoulsFormats.PARAM.Row r, string e)
+    {
+        if (e == "-1") return;
+        if (e == "own") { Set(r, "damageType01", 0); Set(r, "damageType02", 0); Set(r, "damageType03", 0); return; }
+        Set(r, "damageType01", int.Parse(e));
+    }
+
     /// <summary>
     /// The category a weapon line's WAC clone was made from, when the clone's row name ("(clone of N)") is gone (DS2
     /// regulations are written nameless since GearPort 7d9d5a4): the lowest WAC outside our ids that equals the clone on every
@@ -98,7 +109,7 @@ public static class BulletPortsDs2
                     if (cd > 0 && dmg[cd] is { } cdr)
                     {
                         var cdc = Clone(dmg, cdr, id + n, $"[GearPort bullet] {c[1]} child {n}");
-                        if (c[6] != "-1") Set(cdc, "damageType01", int.Parse(c[6]));
+                        Element(cdc, c[6]);
                         if (c[7] != "-1") Set(cdc, "damageRate", D(c[7]));
                         dmg.Rows.Add(cdc); Set(b, $"childeDamageId{slot}", id + n);
                     }
@@ -107,7 +118,7 @@ public static class BulletPortsDs2
                 if (c[5] != "-1") Set(b, "explosionSfxId", int.Parse(c[5]));
                 if (c[10] != "-1") Set(b, "bulletLife", D(c[10]));
                 if (c[11] != "-1") { Set(b, "initialVelocity", D(c[11])); Set(b, "maxSpeed", Math.Max(D(c[11]), Get(b, "maxSpeed"))); }
-                if (c[6] != "-1") Set(d, "damageType01", int.Parse(c[6]));
+                Element(d, c[6]);
                 if (c[7] != "-1") Set(d, "damageRate", D(c[7]));
                 if (c[8] != "-1") Set(d, "damage01", D(c[8]));
                 if (c[9] != "-1") Set(d, "radius", D(c[9]));
@@ -162,7 +173,7 @@ public static class BulletPortsDs2
                     if (cd > 0 && dmg[cd] is { } cdr)
                     {
                         var cdc = Clone(dmg, cdr, id + n, $"[GearPort bullet] {c[1]} child {n}");
-                        if (c[6] != "-1") Set(cdc, "damageType01", int.Parse(c[6]));
+                        Element(cdc, c[6]);
                         if (c[7] != "-1") Set(cdc, "damageRate", D(c[7]));
                         dmg.Rows.Add(cdc); Set(b, $"childeDamageId{sl}", id + n);
                     }
@@ -171,7 +182,7 @@ public static class BulletPortsDs2
                 if (c[5] != "-1") Set(b, "explosionSfxId", int.Parse(c[5]));
                 if (c[10] != "-1") Set(b, "bulletLife", D(c[10]));
                 if (c[11] != "-1") { Set(b, "initialVelocity", D(c[11])); Set(b, "maxSpeed", Math.Max(D(c[11]), Get(b, "maxSpeed"))); }
-                if (c[6] != "-1") Set(d, "damageType01", int.Parse(c[6]));
+                Element(d, c[6]);
                 if (c[7] != "-1") Set(d, "damageRate", D(c[7]));
                 if (c[8] != "-1") Set(d, "damage01", D(c[8]));
                 if (c[9] != "-1") Set(d, "radius", D(c[9]));
