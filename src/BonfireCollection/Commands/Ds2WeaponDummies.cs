@@ -96,6 +96,7 @@ public static class Ds2WeaponDummies
         // ds2-weapon-frames.tsv (written next to the parts): each part's DS2 frame, its turn into DS3's and what it was
         var report = new List<string> { "# ds2-weapon-dummies: DS2 frame -> DS3 per part (see Frame)", "part\tkind\tds2Model\tds2Type\ttemplateModel\tds2Frame\ttarget\tds2NodeTurn\tbefore" };
         var unsure = new List<string>();
+        var leanOf = new Dictionary<int, (Matrix4x4 Map, string Frame)>();
         foreach (var (ds3, tm) in templateOf)
         {
             var (t, tLeft) = Template(tm);
@@ -140,6 +141,15 @@ public static class Ds2WeaponDummies
                 var before = nodeTurn;
                 if (shield && source != null && HeaderInNodeSpace(source))
                     nodeTurn = Enumerable.Range(0, fl.Meshes.Count).Select(i => i < source.Meshes.Count ? NodeTransform(source, source.Meshes[i]) : Matrix4x4.Identity).ToArray();
+                // the lean, per model: the class lean unless less of it keeps more of the plate out of DS3's forearm
+                // (see ChooseLean; Pate's Shield's wrist bracket)
+                if (shield && !whip && source != null)
+                {
+                    if (!leanOf.TryGetValue(ds3, out var chosen)) leanOf[ds3] = chosen = ChooseLean(source, nodeTurn, typeOf.TryGetValue(ds3, out int gt) && gt is >= 460 and <= 469);
+                    (target, frame) = chosen;
+                    // no lean qualifies: the part stays as it was built (node rotation only, flat), so nothing gets deeper
+                    if (frame.StartsWith("shield (kept")) nodeTurn = before;
+                }
                 // the part as it stands: DS2's own vertices (first run, and the live parts before 2026-11-17), the old staff
                 // rule's half turn, already the target (a rerun), or a shield as built before 2026-12-03 (node rotation and the
                 // quarter turn only: "unleaned"), judged on the vertices
@@ -361,16 +371,17 @@ public static class Ds2WeaponDummies
     /// <see cref="GreatshieldLean"/>: the elbow end moves out, the grip stays in the fist. GearPort's DS3 -> DS2 greatshield
     /// stand-up (3c5ed8f) is the inverse case.</para>
     /// </summary>
-    static (Matrix4x4 Map, string Frame) Frame(FLVER2 source, bool shield, bool great = false, bool lean = true)
+    static (Matrix4x4 Map, string Frame) Frame(FLVER2 source, bool shield, bool great = false, bool lean = true, float? degrees = null)
     {
         if (shield)
         {
             var quarter = Rows(new(0, -1, 0), new(1, 0, 0), new(0, 0, 1));
             if (!lean) return (quarter, "shield");
-            float a = (great ? GreatshieldLean : ShieldLean) * MathF.PI / 180f;
+            float deg = degrees ?? (great ? GreatshieldLean : ShieldLean);
+            float a = deg * MathF.PI / 180f;
             // about Y: (x, z) -> (x cos a - z sin a, x sin a + z cos a), so the face normal (0, 0, -1) -> (sin a, 0, -cos a)
             var leaned = Rows(new(MathF.Cos(a), 0, MathF.Sin(a)), new(0, 1, 0), new(-MathF.Sin(a), 0, MathF.Cos(a)));
-            return (quarter * leaned, $"shield+lean{(great ? GreatshieldLean : ShieldLean):0}");
+            return (quarter * leaned, $"shield+lean{deg:0.##}");
         }
         var d = source.Dummies.FirstOrDefault(x => x.ReferenceID == 1);
         if (d == null) return (SwordToDs3, "none(sword)");
@@ -385,6 +396,90 @@ public static class Ds2WeaponDummies
     /// <summary>DS3's plate lean in degrees (see <see cref="Frame"/>): the median over DS3's own shields (wepmotionCategory 48)
     /// and greatshields (47), measured as GearPort's shield-frame --plane on the vanilla parts.</summary>
     const float ShieldLean = 17f, GreatshieldLean = 20f;
+
+    /// <summary>
+    /// A DS2 shield's lean (2026-12-03, ds3-shieldgrip follow-up: the class lean put Pate's Shield's wrist bracket 23 mm into
+    /// DS3's forearm, where the flat part had been clear): the class lean (<see cref="ShieldLean"/> / <see cref="GreatshieldLean"/>)
+    /// and 3/4, 1/2, 1/4 and none of it are each tried on the model as it will be drawn (DS2 node map, quarter turn, lean); the
+    /// largest that reaches the least forearm intrusion (within 0.5 mm) is taken. Intrusion: the deepest point of the model's
+    /// triangles (sampled every 6 mm) behind DS3's c0000 bare forearm skin at idle, Rules\ds3-forearm-skin.tsv (1156 forearm /
+    /// hand / finger points with normals in the left weapon frame, from queue\ds3-shieldgrip's check: fc_m_0000 #09#/#10#/#11#
+    /// skinned to a000_000000).
+    /// </summary>
+    static (Matrix4x4 Map, string Frame) ChooseLean(FLVER2 source, Matrix4x4[] nodeMap, bool great)
+    {
+        float full = great ? GreatshieldLean : ShieldLean;
+        int poses = ForearmSkins.Value.Count;
+        float[] Depths(Matrix4x4[] nodes, Matrix4x4 map) => ForearmSkins.Value.Select(s => ForearmIntrusion(source, nodes, map, s)).ToArray();
+        // the part as built before 2026-12-03 (node rotation only, quarter turn, flat): no pose may come out deeper than that
+        var oldNodes = source.Meshes.Select(m => NodeRotation(source, m)).ToArray();
+        var old = Depths(oldNodes, Frame(source, true, great, lean: false).Map);
+        var tried = new[] { 1f, 0.875f, 0.75f, 0.625f, 0.5f, 0.375f, 0.25f, 0.125f, 0f }.Select(f =>
+        {
+            var (map, frame) = Frame(source, true, great, degrees: full * f);
+            var d = Depths(nodeMap, map);
+            return (map, frame, d, worst: d.Max(), ok: Enumerable.Range(0, poses).All(i => d[i] <= Math.Max(old[i], 0.0005f) + 0.0005f));
+        }).ToList();
+        string Mm(float[] d) => string.Join("/", d.Select(x => $"{x * 1000:0}"));
+        var fine = tried.Where(x => x.ok).ToList();
+        if (fine.Count == 0)
+            // every lean (with the node offset) is deeper than the old part somewhere: keep the old part's own placement
+            return (Frame(source, true, great, lean: false).Map, $"shield (kept as before: every lean deeper somewhere; old {Mm(old)} mm)");
+        float least = fine.Min(x => x.worst);
+        var pick = fine.First(x => x.worst <= least + 0.0005f);
+        return (pick.map, pick.frame + (pick.worst > 0 ? $" (forearm {Mm(pick.d)} mm, before {Mm(old)})" : ""));
+    }
+
+    /// <summary>The skin of Rules\ds3-forearm-skin.tsv, one list per pose (idle, and the wrist bent -20 / -10 / +20 degrees).</summary>
+    static readonly Lazy<List<List<(Vector3 P, Vector3 N, bool Forearm)>>> ForearmSkins = new(() =>
+        File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds3-forearm-skin.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#'))
+            .Select(l => l.Split('\t'))
+            .GroupBy(c => c.Length > 7 ? c[7] : "idle")
+            .Select(g => g.Select(c => { var f = c.Take(6).Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); return (new Vector3(f[0], f[1], f[2]), new Vector3(f[3], f[4], f[5]), c.Length < 7 || c[6] == "forearm"); }).ToList())
+            .ToList());
+
+    /// <summary>The worst over the skin's poses of <see cref="ForearmIntrusion(FLVER2, Matrix4x4[], Matrix4x4, List{ValueTuple{Vector3, Vector3, bool}})"/>.</summary>
+    static float ForearmIntrusion(FLVER2 source, Matrix4x4[] nodeMap, Matrix4x4 map) =>
+        ForearmSkins.Value.Max(skin => ForearmIntrusion(source, nodeMap, map, skin));
+
+    /// <summary>The deepest point (m) of the source's static triangles, each mesh through nodeMap[i] * map, behind the nearest
+    /// skin point (within 4 cm) when that point is the forearm's (the hand closes round the grip in every shield, DS3's own
+    /// too); 0 when clear.</summary>
+    static float ForearmIntrusion(FLVER2 source, Matrix4x4[] nodeMap, Matrix4x4 map, List<(Vector3 P, Vector3 N, bool Forearm)> skin)
+    {
+        var lo = skin.Aggregate(new Vector3(float.MaxValue), (a, s) => Vector3.Min(a, s.P)) - new Vector3(0.04f);
+        var hi = skin.Aggregate(new Vector3(float.MinValue), (a, s) => Vector3.Max(a, s.P)) + new Vector3(0.04f);
+        float deepest = 0;
+        for (int mi = 0; mi < source.Meshes.Count; mi++)
+        {
+            var mesh = source.Meshes[mi];
+            if (mesh.Dynamic != 0 || mesh.FaceSets.Count == 0) continue;
+            var m = (mi < nodeMap.Length ? nodeMap[mi] : Matrix4x4.Identity) * map;
+            var pos = mesh.Vertices.Select(v => Vector3.Transform(v.Position, m)).ToArray();
+            var fs = mesh.FaceSets.FirstOrDefault(f => f.Flags == FLVER2.FaceSet.FSFlags.None) ?? mesh.FaceSets[0];
+            var idx = fs.Triangulate(allowPrimitiveRestarts: true, includeDegenerateFaces: false);
+            for (int t = 0; t + 2 < idx.Count; t += 3)
+            {
+                Vector3 a = pos[idx[t]], b = pos[idx[t + 1]], c = pos[idx[t + 2]];
+                var tmin = Vector3.Min(a, Vector3.Min(b, c)); var tmax = Vector3.Max(a, Vector3.Max(b, c));
+                if (tmax.X < lo.X || tmax.Y < lo.Y || tmax.Z < lo.Z || tmin.X > hi.X || tmin.Y > hi.Y || tmin.Z > hi.Z) continue;
+                float len = MathF.Max(Vector3.Distance(a, b), MathF.Max(Vector3.Distance(b, c), Vector3.Distance(a, c)));
+                int n = Math.Clamp((int)MathF.Ceiling(len / 0.006f), 1, 200);
+                for (int i = 0; i <= n; i++)
+                    for (int j = 0; j <= n - i; j++)
+                    {
+                        var p = a + (float)i / n * (b - a) + (float)j / n * (c - a);
+                        if (p.X < lo.X || p.Y < lo.Y || p.Z < lo.Z || p.X > hi.X || p.Y > hi.Y || p.Z > hi.Z) continue;
+                        float best = 0.04f * 0.04f; int k = -1;
+                        for (int s = 0; s < skin.Count; s++) { float d = Vector3.DistanceSquared(p, skin[s].P); if (d < best) { best = d; k = s; } }
+                        if (k < 0 || !skin[k].Forearm) continue;
+                        float depth = -Vector3.Dot(p - skin[k].P, skin[k].N);
+                        if (depth > deepest) deepest = depth;
+                    }
+            }
+        }
+        return deepest;
+    }
 
     /// <summary>DS2's sword frame -> DS3's: (x, y, z) -> (z, y, -x).</summary>
     static readonly Matrix4x4 SwordToDs3 = Rows(new(0, 0, -1), new(0, 1, 0), new(1, 0, 0));
