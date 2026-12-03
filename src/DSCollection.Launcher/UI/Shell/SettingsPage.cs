@@ -408,6 +408,7 @@ public partial class SettingsPage : Control
 
         string key = game.ToString();
         List<string> files = [];
+        int fills = 0;
         void Fill()
         {
             files = ThemeAssets.Wallpapers(game).ToList();
@@ -418,7 +419,9 @@ public partial class SettingsPage : Control
             pick.AddItem("Your own picture…");
             int at = chosen is { } c ? files.FindIndex(f => string.Equals(f, c, StringComparison.OrdinalIgnoreCase)) : -1;
             pick.Selected = at + 1;
-            picture.Texture = ThemeAssets.KeyArt(game);
+            // Decoded on a worker: three 4K key arts held the launcher's start up ~0.4 s for these thumbnails.
+            int version = ++fills;
+            ThemeAssets.KeyArtLater(game, texture => { if (version == fills && IsInstanceValid(picture)) picture.Texture = texture; });
         }
         void Choose(string? file)
         {

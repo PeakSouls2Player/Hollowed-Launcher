@@ -32,7 +32,9 @@ public partial class SettingsPage
         _charactersStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _charactersStatus.Visible = false;
         box.AddChild(_charactersStatus);
-        RefreshCharacters();
+        // The list is read each time the page comes into view; a page built hidden (every start) need not read it now
+        // too (each saved character's file, ~0.1 s of the launcher's start).
+        if (IsVisibleInTree()) RefreshCharacters();
         VisibilityChanged += () => { if (IsVisibleInTree()) RefreshCharacters(); };
     }
 

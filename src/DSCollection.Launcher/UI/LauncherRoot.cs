@@ -292,6 +292,8 @@ public partial class LauncherRoot : Control
             _liveCharacter = c == null ? null : new LiveCharacter(g, c.Character);
             _roster.SetLive(g, c);
         };
+        // The shared characters (Settings > Characters, the picker's switch) before the page's first read of the save.
+        WireInventoryCharacters();
 
         AddPage(_inventory);
 
