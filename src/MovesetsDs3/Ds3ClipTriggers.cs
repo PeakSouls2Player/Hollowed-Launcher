@@ -64,6 +64,20 @@ public static class Ds3ClipTriggers
                 Console.WriteLine($"{a}\t{parentOf.GetValueOrDefault(off, "(no CMSG)")}");
             return 0;
         }
+        if (pos[2] == "charstring")
+        {
+            // 2026-12-03: every array field (local fixup + count) of hkbCharacterStringData in Characters\c0000.hkx
+            var ch = new HkPackEdit(bnd.Files.First(f => f.ID == Ds3Behavior.CharacterId).Bytes);
+            foreach (var (off, c) in ch.Packfile.Objects.Where(x => x.Class == "hkbCharacterStringData"))
+                for (int k = 0; k < 0x180; k += 8)
+                    if (ch.LocalDst(off + k) is int d)
+                    {
+                        int n = ch.ReadI32(off + k + 8);
+                        string first = ch.LocalDst(d) is int s0 ? ch.CString(s0) : "";
+                        Console.WriteLine($"+0x{k:X}\tcount {n}\tfirst {first}");
+                    }
+            return 0;
+        }
         if (pos[2].StartsWith("charnames:"))
         {
             // 2026-12-03: index of matching names in hkbCharacterStringData.animationNames and hkbProjectStringData.animationFilenames
