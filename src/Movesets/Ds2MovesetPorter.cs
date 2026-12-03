@@ -1023,7 +1023,12 @@ public static partial class Ds2MovesetPorter
                     dn.Add($"{f} {td}→{nd}");
                 }
                 wam.Rows.Add(r);
-                foreach (string slot in u.Slot.Ds2Slots)
+                // shield arts (queue 2026-12-03, boots sa1 / sl1-sl3): atkIdOppositeSingle2HandStrong is L2 while the RIGHT weapon
+                // is two-handed; a LEFT weapon two-handed (DS2's normal shield case) attacks from the atkIdOppositeDual2Hand*
+                // fields (group-05 anims: Havel's 10074900 = 46050030, a sword's 29050010/20/30), its LT = ...Strong. The DS3
+                // shield art is a left-hand clip, so it is wired there too.
+                var slots = w.OnlySlots == ShieldSlots && u.Slot.Art ? [.. u.Slot.Ds2Slots, "atkIdOppositeDual2HandStrong"] : u.Slot.Ds2Slots;
+                foreach (string slot in slots)
                 {
                     int before = I(nw, slot);
                     Set(nw, slot, u.NewWam);
