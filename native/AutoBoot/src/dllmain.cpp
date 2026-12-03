@@ -712,6 +712,16 @@ static DWORD WINAPI Run(LPVOID) {
     // The launcher shows its own loading screen meanwhile; the logos, title and menus stay hidden
     // (cloak::Begin above).
     Stage(1, "boot");
+    // [test] pad_present (default: 1 in DSR when [test] after_world is set, else 0): the fake pad 0 is connected from
+    // the load on and never leaves, as a plugged-in pad is. DSR 2026-12-02: the world acted on fake presses only in runs
+    // with a real Xbox pad connected.
+    {
+        std::wstring ini = SiblingPath(L"dscboot.ini");
+        wchar_t aw[256] = {};
+        GetPrivateProfileStringW(L"test", L"after_world", L"", aw, 256, ini.c_str());
+        int pin = GetPrivateProfileIntW(L"test", L"pad_present", (game == GameId::Dsr && aw[0]) ? 1 : 0, ini.c_str());
+        if (pin && c.input != "keyboard") xinput::PinPresent();
+    }
     if (c.input != "keyboard") xinput::HookOnLoad();
     if (c.autoload && c.input != "keyboard") xinput::SetPresent(true);
     // The boot presses reach the game whatever has the real foreground (embed.h).

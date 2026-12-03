@@ -53,6 +53,11 @@ static void NoteReal(WORD buttons, WORD fake) {
 }
 static std::atomic<bool> g_block{false};
 static std::atomic<bool> g_present{false};
+// PinPresent (test only): pad 0 reads as connected from dscboot's load to the end of the process, whatever SetPresent and
+// RemoveHooks say. DSR 2026-12-02: every run whose world took the fake pad had a real Xbox pad plugged in; with none, the
+// pad left after the boot and came back only for each tap, and the world never acted on it.
+static std::atomic<bool> g_pinned{false};
+static bool Present() { return g_present.load() || g_pinned.load(); }
 static std::mutex g_padMutex;
 static Pad g_lastPad;
 
@@ -206,7 +211,7 @@ static DWORD Filter(GetStateFn original, DWORD index, State* state) {
         BlockState(result, state);
         return ERROR_SUCCESS;
     }
-    if (fake == 0 && g_fakeSeq.load() == 0 && !g_present.load()) return result;
+    if (fake == 0 && g_fakeSeq.load() == 0 && !Present()) return result;
     if (result != ERROR_SUCCESS) {
         // No real pad: present a neutral one so the faked buttons reach the game.
         memset(state, 0, sizeof(*state));
@@ -249,7 +254,7 @@ static HookedCaps g_caps[] = {{L"xinput1_4.dll"}, {L"xinput1_3.dll"}, {L"xinput9
 
 static DWORD FilterCaps(GetCapsFn original, DWORD index, DWORD flags, Capabilities* caps) {
     DWORD result = original(index, flags, caps);
-    if (index != 0 || !caps || result == ERROR_SUCCESS || !g_present.load()) return result;
+    if (index != 0 || !caps || result == ERROR_SUCCESS || !Present()) return result;
     memset(caps, 0, sizeof(*caps));
     caps->Type = 1;     // XINPUT_DEVTYPE_GAMEPAD
     caps->SubType = 1;  // XINPUT_DEVSUBTYPE_GAMEPAD
@@ -742,6 +747,10 @@ void RemoveHooks() {
     std::lock_guard<std::mutex> lock(g_mutex);
     g_fake = 0;
     g_present = false;
+    if (g_pinned.load()) {
+        Log("xinput: pad pinned: hooks kept (RemoveHooks skipped)");
+        return;
+    }
     for (auto& h : g_hooks) {
         if (h.target) SiteDisable(h.site);
     }
@@ -804,6 +813,32 @@ bool RealButtonsSeen() { return g_realSeen.load(); }
 WORD RealButtonsBits() { return g_realBits.load(); }
 
 void SetPresent(bool present) { g_present = present; }
+
+// Every 10 s while pinned: what the game's reads of each pad index found since the last line (and in all).
+static DWORD WINAPI PinnedStatsThread(void*) {
+    IndexCounts zero, last;
+    IndexStats(last);
+    for (int n = 1;; n++) {
+        Sleep(10000);
+        IndexCounts now;
+        IndexStats(now);
+        unsigned long iat = 0, fn = 0;
+        ReadPaths(iat, fn);
+        std::string since = IndexStatsSince(last);
+        std::string total = IndexStatsSince(zero);
+        Log("xinput: pad stats %ds (pinned present, fake %04x, packet %lu, reads via import slot %lu / function %lu): last 10 s: %s | in all: %s",
+            n * 10, g_fake.load(), g_lastPacket0.load(), iat, fn, since.c_str(), total.c_str());
+        last = now;
+    }
+    return 0;
+}
+
+void PinPresent() {
+    if (g_pinned.exchange(true)) return;
+    Log("xinput: pad 0 pinned present (connected, neutral state and capabilities) for the whole run");
+    HANDLE t = CreateThread(nullptr, 0, PinnedStatsThread, nullptr, 0, nullptr);
+    if (t) CloseHandle(t);
+}
 
 static std::atomic<WORD> g_testReal{0};
 

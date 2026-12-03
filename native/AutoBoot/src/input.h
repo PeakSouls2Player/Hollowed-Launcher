@@ -41,6 +41,9 @@ void RawInputCalls(unsigned long& listCalls, unsigned long& infoCalls);
 // While true, pad 0 reads as a connected, idle gamepad (state and capabilities) even with no
 // real pad plugged in, so the game takes the faked presses. The boot sets it until its result.
 void SetPresent(bool present);
+// Test only ([test] pad_present): pad 0 reads as connected from now to the end of the process; SetPresent(false) and
+// RemoveHooks no longer take it away. Logs the per-pad read counts every 10 s ("xinput: pad stats").
+void PinPresent();
 // True once a real pad reported a button the launcher did not fake: the player took over.
 bool RealButtonsSeen();
 // The real buttons that counted as the takeover (A, START and GUIDE never do).
