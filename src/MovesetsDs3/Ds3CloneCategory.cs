@@ -126,3 +126,18 @@ public static class Ds3CloneCategory
         return 0;
     }
 }
+
+/// <summary><c>ds3-cmsg-top BEHBND [N]</c> (queue 2026-12-03, DS3 headroom): the N fullest attack selectors (CMSGs) of a
+/// c0000.behbnd with their child counts (limit <see cref="Ds3Behavior.MaxCmsgChildren"/>). Read-only.</summary>
+public static class Ds3CmsgTop
+{
+    public static int Run(string[] args)
+    {
+        var a = Program.WithoutOptions(args);
+        var (beh, _) = Ds3MovesetCore.ReadBnd(a[1]);
+        int n = a.Length > 2 ? int.Parse(a[2]) : 10;
+        foreach (var m in new Ds3Behavior(beh).Cmsgs.OrderByDescending(m => m.Children.Count).Take(n))
+            Console.WriteLine($"{m.Children.Count,4} / {Ds3Behavior.MaxCmsgChildren}  {m.Name}");
+        return 0;
+    }
+}
