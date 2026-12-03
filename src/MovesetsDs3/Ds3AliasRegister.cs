@@ -20,6 +20,7 @@ public static class Ds3AliasRegister
         var P = Program.Paths;
         var cats = P["cats"].Split(',').Select(int.Parse).ToHashSet();
         int cap = int.Parse(P.GetValueOrDefault("cap", "6642")!);
+        bool aliasOn = P.GetValueOrDefault("alias", "1") != "0";   // --alias 0: every entry its own name (plain registration)
         var (beh, comp) = Ds3MovesetCore.ReadBnd(P["beh"]);
         var (_, charNames, _) = Ds3Behavior.Read(beh);
         var known = charNames.ToHashSet();
@@ -33,13 +34,14 @@ public static class Ds3AliasRegister
                 if (!cats.Contains(cat)) continue;
                 var tpl = c[4].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(int.Parse).ToList();
                 string? alias = null;
-                if (c[2] is "hkx" or "import")
+                if (aliasOn && c[2] is "hkx" or "import")
                 {
                     int src = int.Parse(c[3]);
                     alias = Ds3Behavior.AnimName(src / 1_000_000, src % 1_000_000);
                 }
-                else if (c[2] != "clip") throw new InvalidDataException($"{f}: unknown kind {c[2]} ({cat} {local})");
+                else if (c[2] is not ("clip" or "hkx" or "import")) throw new InvalidDataException($"{f}: unknown kind {c[2]} ({cat} {local})");
                 else own.Add(Ds3Behavior.AnimName(cat, local));
+                // (with --alias 0 hkx / import entries land here too and keep their own name)
                 regs.Add(new(cat, local, tpl, alias));
             }
         // every alias must name a registered animation: an existing one, or a clip this run adds

@@ -115,6 +115,7 @@ public static class Program
             "ds3-category-trim" => MovesetsDs3.Ds3CategoryTrim.Run(args),
             "ds3-clone-category" => MovesetsDs3.Ds3CloneCategory.Run(args),   // a vanilla category under a new number (hks casting pass)
             "ds3-register-aliased" => MovesetsDs3.Ds3AliasRegister.Run(args),   // register categories with import clips aliased (binding cap)
+            "ds3-keep-entries" => MovesetsDs3.Ds3KeepEntries.Run(args),   // keep only listed TAE entries of a category (entry budget)
             "ds3-effective-diff" => MovesetsDs3.Ds3EffectiveDiff.Run(args),
             "gfx-abc" => GfxAbc.Run(args),
             "gfx-sprites" => GfxAbc.Sprites(args),
