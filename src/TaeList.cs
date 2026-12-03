@@ -10,9 +10,21 @@ public static class TaeList
     public static int Run(string[] args)
     {
         var pos = Program.WithoutOptions(args);
-        var bnd = BND4.Read(pos[1]);
         string filter = pos.Length > 2 ? pos[2] : "";
         long want = filter.StartsWith("id:") ? long.Parse(filter[3..]) : -1;
+        // a loose DS2 TAE (c000100_pl.tae, 2026-12-03): every event of animation id:N (type, start-end s, params hex)
+        if (pos[1].EndsWith(".tae", StringComparison.OrdinalIgnoreCase))
+        {
+            var t2 = Lordran.Tools.Formats.Ds2TaeFile.Read(File.ReadAllBytes(pos[1]));
+            foreach (var a in t2.Anims.Where(a => want < 0 || a.Id == want))
+            {
+                var ev = Lordran.Tools.Formats.Ds2TaeFile.Events(a);
+                Console.WriteLine($"{a.Id}\t{ev.Count} events");
+                if (want >= 0) foreach (var e in ev) Console.WriteLine($"  {e.Type}\t{e.Start:0.###}-{e.End:0.###}\t{Convert.ToHexString(e.Params)}");
+            }
+            return 0;
+        }
+        var bnd = BND4.Read(pos[1]);
         foreach (var f in bnd.Files.Where(f => f.Name.EndsWith(".tae", StringComparison.OrdinalIgnoreCase)))
         {
             TAE tae;
