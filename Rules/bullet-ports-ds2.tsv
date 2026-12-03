@@ -13,8 +13,8 @@ anim	what	source	template	sfx	explosionSfx	element	rate	flat	radius	life	speed	w
 31011322	Golem Axe 1H R2 #2	DSR bullet 1070 (atk 3002800, x1.1)	20030700	5401	-1	5	1.1	-1	0.4	0.65	30	as above
 34031355	Grant 2H R2 #1	DSR bullet 1090 (atk 3500800, x1.55)	20039800	-1	-1	1	1.55	-1	4	-1	-1	area blast r 2.5-4: Iron King Hammer slam (explosion 5242)
 34031356	Grant 2H R2 #2	DSR bullet 1090 (atk 3500800, x1.55)	20039800	-1	-1	1	1.55	-1	4	-1	-1	as above
-34031385	Dragon King Greataxe 2H R2 #1	DSR bullet 1080 (atk 3201800, x1.45)	20039800	-1	-1	4	1.45	-1	4	-1	-1	slam shockwave r 4: Iron King Hammer slam
-36031386	Dragon King Greataxe 2H R2 #2	DSR bullet 1080 (atk 3201800, x1.45)	20039800	-1	-1	4	1.45	-1	4	-1	-1	as above
+34031385	Dragon King Greataxe 2H R2 #1	DSR bullet 1080 (atk 3201800, x1.45)	20039800	5213	-1	4	1.45	-1	4	-1	-1	lightning slam r 4: Iron King Hammer slam bullet (area, hits the map) with Lightning Spear's impact burst 5213 as its look instead of the slam's fire 5242 (in-game check bl: DS1's burst is lightning, the port showed orange fire); lightning damage
+36031386	Dragon King Greataxe 2H R2 #2	DSR bullet 1080 (atk 3201800, x1.45)	20039800	5213	-1	4	1.45	-1	4	-1	-1	as above
 31031415	Obsidian Greatsword 2H R2 #2	DSR bullet 1170 (atk 2509800, x1.45)	20039800	-1	-1	5	1.45	-1	4	-1	-1	slam shockwave r 4: Iron King Hammer slam
 31031416	Obsidian Greatsword 2H R2 #1	DSR bullet 1170 (atk 2509800, x1.45)	20039800	-1	-1	5	1.45	-1	4	-1	-1	as above
 25011294	Dragonslayer Spear 1H R2 #1	DSR bullet 1110 (atk 16000: 270 lightning)	20030700	5401	-1	4	1	270	0.3	1	30	lightning bolt 30 m: Moonlight wave carrying a flat 270 lightning
