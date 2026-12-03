@@ -146,6 +146,14 @@ public static class Ds2WeaponModel
         // templates (Caestus wp_3500, Manikin Claws wp_3430) are modelled in DS2's fist frame (attach dummy 1 forward -Y, up
         // -X; FistFrame), not its sword frame, so the sword turn left DS3 fists a quarter turn off on the hand (knuckles and
         // claws out of the back of the hand). On such a template DS3 geometry takes (x, y, z) -> (-y, -z, x).
+        // install-prep15d (2026-12-03, everyitem gsb2: Sacred Chime of Filianore held bell-mouth up like a goblet): the
+        // mirror case. DS2's chimes (Cleric's Sacred Chime wp_4010, Witchtree Bellvine wp_4020) have their cast point 200 in
+        // the bottom half (-0.228 of -0.262), every DS3 chime / talisman its head 181 in the top half (Filianore +0.161 at the
+        // bell). Kept as is the bell sat at the wrong end of the DS2 hand, opposite the template's cast point; the 10 such
+        // ports (all on chime templates) take the same 180-degree turn about X, so DS3's 181 end lands on DS2's 200 end.
+        bool headDown = !shield && !headUp && tMin.Y < -0.05f && dst.Dummies.Any(d => d.ReferenceID == 200 && d.Position.Y < 0.5f * tMin.Y)
+                        && src.Dummies.Any(d => d.ReferenceID == 181 && d.Position.Y > 0.05f);
+        headUp |= headDown;
         bool fist = !shield && !headUp && FistFrame.IsDs2Fist(dst);
         // 2026-12-03 (everyitem gd1: the Giant Door Shield floated a body-width off the arm): DS2 builds every shield face toward
         // -Z with its long end toward -Y, DS3 face toward -Z with its long end toward -X (Bonfire Ds2WeaponDummies.Frame, the

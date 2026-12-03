@@ -107,7 +107,8 @@ public static class ShieldFrame
     /// red. For checking a port's placement and long axis against a vanilla model of the same class.</summary>
     static int Render(string png, List<string> files)
     {
-        const int P = 300; const float Scale = 120f;   // panel pixels, pixels per metre (panel = 2.5 m)
+        const int P = 300;   // panel pixels; --scale N pixels per metre (default 120: panel = 2.5 m; 800 for hand-sized catalysts)
+        float Scale = float.Parse(Program.Paths.GetValueOrDefault("scale", "120"), System.Globalization.CultureInfo.InvariantCulture);
         var img = new Lordran.Tools.Textures.Image(P * 3, P * files.Count);
         for (int i = 0; i < img.Pixels.Length; i++) img.Pixels[i] = new Lordran.Tools.Textures.Rgba(24, 24, 28, 255);
         for (int row = 0; row < files.Count; row++)
