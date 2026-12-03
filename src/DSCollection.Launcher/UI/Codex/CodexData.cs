@@ -58,7 +58,9 @@ public sealed class CodexData
             catch (Exception ex) { data.Problems.Add($"{what}: {ex.Message}"); }
         }
         Read("DARK SOULS REMASTERED", DsrText(settings), GameTextReader.ReadDsr);
-        Read("DARK SOULS II", Ds2Text(settings), GameTextReader.ReadDs2);
+        // An unpacked copy when there is one, else the player's own packed install (a Steam install is packed).
+        if (Ds2Text(settings) is { } ds2Dir) Read("DARK SOULS II", ds2Dir, GameTextReader.ReadDs2);
+        else Read("DARK SOULS II", Ds2Archive(settings), GameTextReader.ReadDs2Install);
         Read("DARK SOULS III", Ds3Text(settings), GameTextReader.ReadDs3);
         data.GameText = text;
         data.Npcs = NpcQuests.Load();
@@ -86,6 +88,10 @@ public sealed class CodexData
         ];
         return dirs.FirstOrDefault(d => File.Exists(Path.Combine(d, "itemname.fmg")));
     }
+
+    /// <summary>DS2's Game folder when it holds the packed GameDataEbl.</summary>
+    static string? Ds2Archive(LauncherSettings s) =>
+        Path.Combine(s.InstallDirOf(Game.Ds2), "Game") is var game && File.Exists(Path.Combine(game, "GameDataEbl.bhd")) ? game : null;
 
     /// <summary>DS3: the unpacked data the inventory already uses (msg\engus\item_dlc2.msgbnd.dcx).</summary>
     static string? Ds3Text(LauncherSettings s) =>
