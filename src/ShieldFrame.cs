@@ -14,6 +14,18 @@ public static class ShieldFrame
         if (Program.Paths.TryGetValue("scan", out var tsv)) return Scan(tsv);
         if (Program.Paths.TryGetValue("compare", out var dirs)) return Compare(dirs.Split('|')[0], dirs.Split('|')[1]);
         if (Program.Paths.TryGetValue("render", out var png)) return Render(png, Program.WithoutOptions(args).Skip(1).ToList());
+        // --plane 1 (install-prep15c): each model's plate frame (ShieldLean): long / normal axes, side lean, front tilt
+        if (Program.Paths.GetValueOrDefault("plane") == "1")
+        {
+            foreach (var path in Program.WithoutOptions(args).Skip(1))
+            {
+                var bnd = BND4.Read(path);
+                var fl = FLVER2.Read((bnd.Files.FirstOrDefault(x => x.ID == 200) ?? bnd.Files.First(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase) || x.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase))).Bytes);
+                var f = ShieldLean.Of(fl);
+                Console.WriteLine(FormattableString.Invariant($"{Path.GetFileName(path)}\tside lean {f.SideLean:0.0}\tfront tilt {f.FrontTilt:0.0}\tlong {V(f.Long)}\tnormal {V(f.Normal)}\tspread {f.Spread0:0.000}/{f.Spread1:0.000}/{f.Spread2:0.000}\tbounds {V(fl.Header.BoundingBoxMin)}..{V(fl.Header.BoundingBoxMax)}"));
+            }
+            return 0;
+        }
         foreach (var path in Program.WithoutOptions(args).Skip(1))
         {
             var bnd = BND4.Read(path);

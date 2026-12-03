@@ -151,7 +151,17 @@ public static class Ds2WeaponModel
         // -Z with its long end toward -Y, DS3 face toward -Z with its long end toward -X (Bonfire Ds2WeaponDummies.Frame, the
         // DS2 -> DS3 turn (y, -x, z) checked in game in everyitem v011). DS3 shields here turn the inverse quarter about Z,
         // (x, y, z) -> (-y, x, z): long end to -Y, face kept (Giant Door wp_a_1612: long X 1.63 m -> Y, as Havel's sd_1590).
-        Vector3 Turn(Vector3 p) => shield ? new Vector3(-p.Y, p.X, p.Z) : headUp ? new Vector3(-p.Z, -p.Y, -p.X) : fist ? FistFrame.ToDs2(p) : new Vector3(-p.Z, p.Y, p.X);
+        // install-prep15c (2026-12-03, everyitem gsa: the Giant Door Shield lay ~45 degrees across the back at idle and in guard,
+        // and on the back (two-handing the other hand) the camera sat inside it): after the quarter turn a DS3 shield's plate
+        // still leans 10-27 degrees about X (plate normal (0, 0.36, -0.93) on the Giant Door; shield-frame --plane 1), every
+        // vanilla DS2 shield stands straight (normal (0, 0, -1) within 2 degrees, all 87 sd_ models). On a greatshield
+        // template - DS2's greatshield grip frame, dummy 1 forward (0, -0.174, 0.985) / up (-1, 0, 0), 17 vanilla models,
+        // where the other shields have (0, 0.174, 0.985) / (1, 0, 0) - the turned plate is stood up: rotated about X through the
+        // grip (dummy 1, the origin) until its normal has no Y, so the grip-to-plate distance stays DS3's own. A plate too thick
+        // to read a normal from (smallest spread over 35% of the middle one) takes 20 degrees, the median of the measured ports.
+        Vector3 Quarter(Vector3 p) => new(-p.Y, p.X, p.Z);
+        var stand = Matrix4x4.Identity;   // set below, once VertexWorld can place the source vertices
+        Vector3 Turn(Vector3 p) => shield ? Vector3.Transform(Quarter(p), stand) : headUp ? new Vector3(-p.Z, -p.Y, -p.X) : fist ? FistFrame.ToDs2(p) : new Vector3(-p.Z, p.Y, p.X);
         Vector4 Turn4(Vector4 p) => new Vector4(Turn(new Vector3(p.X, p.Y, p.Z)), p.W);
         var meshes = new List<FLVER2.Mesh>();
         // DS3 keeps a static mesh in the local space of the node its vertices name (v20014: bone index = node index, or
@@ -208,6 +218,16 @@ public static class Ds2WeaponModel
                     ? x.m.BoneIndices[Math.Min(x.v.BoneIndices[k], x.m.BoneIndices.Count - 1)] : -1)
                 .Where(n => n >= 0).GroupBy(n => n).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault(tMesh.BoneIndices[0]);
             rigidSlot = Math.Max(0, tMesh.BoneIndices.IndexOf(dominant));
+        }
+        // install-prep15c: the greatshield stand-up (see Quarter above). Vector3.Transform(v, CreateRotationX(a)) gives
+        // y' = y cos a - z sin a, so a = atan(ny / nz) takes the normal's Y to 0 (Giant Door: a = -21.3 degrees).
+        if (shield && dst.Dummies.FirstOrDefault(d => d.ReferenceID == 1) is { } grip && grip.Forward.Y < -0.05f && grip.Upward.X < -0.5f)
+        {
+            var plate = ShieldLean.Of(src.Meshes.Where(m => m.FaceSets.Count > 0).Select(m => (
+                (IReadOnlyList<Vector3>)m.Vertices.Select(v => Quarter(Vector3.Transform(v.Position, VertexWorld(m, v)))).ToList(),
+                (IReadOnlyList<int>)(m.FaceSets.FirstOrDefault(f => f.Flags == FLVER2.FaceSet.FSFlags.None) ?? m.FaceSets[0]).Triangulate(allowPrimitiveRestarts: true, includeDegenerateFaces: false))));
+            float a = plate.Spread2 > 0.35f * plate.Spread1 ? -20f * MathF.PI / 180f : MathF.Atan(plate.Normal.Y / plate.Normal.Z);
+            stand = Matrix4x4.CreateRotationX(a);
         }
         foreach (var sMesh in src.Meshes)
         {
