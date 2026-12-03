@@ -1,0 +1,5 @@
+# DS2 shields that cast in DS3 (2026-12-03, anim-survey queue group 5): the c0000.hks gate (GearPort tools\hks hkspatch --gate
+# CAT:SPEFFECT) lets their shield category cast while their resident marker SpEffect is on; Bonfire ds2-shield-cast-dummies gives
+# their parts the catalyst dummies 180 / 181 (181 on the listed dummy = DS2's cast point 200).
+# ds3Model	castPointDummy	name
+5615	100	Sanctum Shield (DS2 11150000 -> DS3 56140000)
