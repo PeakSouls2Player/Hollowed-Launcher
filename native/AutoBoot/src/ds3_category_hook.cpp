@@ -70,6 +70,8 @@ std::vector<Mapping> g_map;
 std::atomic<int> g_logged{0};
 std::atomic<int> g_debugLines{0};
 std::atomic<void*> g_armedChr{nullptr};   // debug: the character last seen holding a mapped weapon
+int g_probeIdle = 0;                      // [ds3_category_hook] probe_idle = N: up to N selector picks that hold a3xx children
+std::atomic<int> g_idleLines{0};
 int g_debug = 0;                          // [ds3_category_hook] debug = N: up to 3N debug lines in all
 constexpr int kOverrideLines = 60;
 
@@ -147,8 +149,11 @@ int CallbackDetour(void* self, int type, int animId) {
 // runtime fields: animationInternalId (int16 +0xBC), mode (+0xBE) and the animation binding (+0xD0). DS3's
 // hkbClipGenerator::isValid (vtable +0x68, 0x141076EB0) fails when +0xD0 == 0 and +0xBC == -1, and the CMSG then skips the
 // child (0x140F172AC): the "first child" fallback.
+void IdleProbe(void* cmsg, uint8_t idx);
+
 uint8_t SelectDetour(void* cmsg, void* ctx) {
     uint8_t idx = g_selectOriginal(cmsg, ctx);
+    if (g_probeIdle > 0 && cmsg) IdleProbe(cmsg, idx);
     if (!g_armedChr.load() || !cmsg) return idx;
     int32_t type = 0, anim = 0, n = 0;
     uintptr_t c = reinterpret_cast<uintptr_t>(cmsg), nameP = 0, gens = 0, gen = 0, genName = 0;
@@ -182,6 +187,42 @@ uint8_t SelectDetour(void* cmsg, void* ctx) {
         ++shown;
     }
     return idx;
+}
+
+// probe_idle (2026-12-03, vanilla-regression check): any selector pick (any offsetType, any character) whose children include
+// vanilla a300 / a302 / a303 / a310 / a312-a316 clips: the pick and, for each a3xx child, its runtime internalId and binding.
+// internalId -1 with binding 0 = DS3 never bound that vanilla clip (past the per-character TAE-entry limit).
+void IdleProbe(void* cmsg, uint8_t idx) {
+    uintptr_t c = reinterpret_cast<uintptr_t>(cmsg), gens = 0, nameP = 0;
+    int32_t type = 0, anim = 0, n = 0;
+    if (!ReadI32(c + 0x90, n) || n <= 0 || n > 255 || !ReadPtr(c + 0x88, gens) || !gens) return;
+    int hits[16], k = 0;
+    for (int i = 0; i < n && k < 16; ++i) {
+        uintptr_t g = 0, gn = 0;
+        char cn[8] = {};
+        if (!ReadPtr(gens + 8 * i, g) || !g || !ReadPtr(g + 0x38, gn) || !gn) continue;
+        SafeRead(reinterpret_cast<void*>(gn & ~uintptr_t(1)), cn, 4);
+        if (cn[0] == 'a' && cn[1] == '3' && (cn[2] == '0' || cn[2] == '1')) hits[k++] = i;
+    }
+    if (k == 0 || g_idleLines.fetch_add(1) >= g_probeIdle) return;
+    ReadI32(c + 0x98, type);
+    ReadI32(c + 0x9C, anim);
+    char name[48] = {}, chosen[48] = {};
+    if (ReadPtr(c + 0x38, nameP) && nameP) SafeRead(reinterpret_cast<void*>(nameP & ~uintptr_t(1)), name, sizeof name - 1);
+    uintptr_t g = 0, gn = 0;
+    if (idx != 0xFF && ReadPtr(gens + 8 * static_cast<intptr_t>(static_cast<int8_t>(idx)), g) && g && ReadPtr(g + 0x38, gn) && gn)
+        SafeRead(reinterpret_cast<void*>(gn & ~uintptr_t(1)), chosen, sizeof chosen - 1);
+    Log("ds3_category_hook: idle CMSG %s offsetType %d animId %d -> child %d of %d: %s", name, type, anim, idx, n, chosen);
+    for (int j = 0; j < k; ++j) {
+        uintptr_t ch = 0, chn = 0, bind = 0;
+        char cn[48] = {};
+        int16_t internalId = 0;
+        if (!ReadPtr(gens + 8 * hits[j], ch) || !ch || !ReadPtr(ch + 0x38, chn)) continue;
+        SafeRead(reinterpret_cast<void*>(chn & ~uintptr_t(1)), cn, sizeof cn - 1);
+        SafeRead(reinterpret_cast<void*>(ch + 0xBC), &internalId, 2);
+        ReadPtr(ch + 0xD0, bind);
+        Log("ds3_category_hook: idle   child %d %s internalId %d binding %p", hits[j], cn, internalId, reinterpret_cast<void*>(bind));
+    }
 }
 
 uint8_t* FindOne(const ModuleImage& img, const char* pat) {
@@ -228,11 +269,12 @@ DWORD WINAPI HookThread(LPVOID) {
         Log("ds3_category_hook: MH_Initialize failed (%d): off", st);
         return 0;
     }
-    if (!Hook(fn, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original), "ResolveAnim")) return 0;
+    if (!g_map.empty() &&
+        !Hook(fn, reinterpret_cast<void*>(&Detour), reinterpret_cast<void**>(&g_original), "ResolveAnim")) return 0;
     for (const auto& m : g_map)
         Log("ds3_category_hook: on: ResolveAnim at %p; weapon family %d -> category %d (%zu ids)", fn, m.family, m.category,
             LocalsOf(m.category).size());
-    if (g_debug > 0) {
+    if (g_debug > 0 || g_probeIdle > 0) {
         uint8_t* cb = FindOne(img, kCallback);
         uint8_t* sel = FindOne(img, kSelect);
         bool a = cb && Hook(cb, reinterpret_cast<void*>(&CallbackDetour), reinterpret_cast<void**>(&g_callbackOriginal), "callback");
@@ -255,7 +297,8 @@ void Start(GameId game) {
     g_debug = static_cast<int>(GetPrivateProfileIntW(L"ds3_category_hook", L"debug", 0, SiblingPath(L"dscboot.ini").c_str()));
     g_map.erase(std::remove_if(g_map.begin(), g_map.end(), [](const Mapping& m) { return LocalsOf(m.category).empty(); }),
                 g_map.end());
-    if (g_map.empty()) {
+    g_probeIdle = static_cast<int>(GetPrivateProfileIntW(L"ds3_category_hook", L"probe_idle", 0, SiblingPath(L"dscboot.ini").c_str()));
+    if (g_map.empty() && g_probeIdle <= 0) {
         Log("ds3_category_hook: off (no [ds3_category_hook] map)");
         return;
     }
