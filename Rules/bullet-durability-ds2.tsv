@@ -1,7 +1,8 @@
 # durabilityDamage for the damage rows of port-ds2-bullets' bullets (2026-12-03, in-game checks m2c / m2e).
 # Key = the line's first column as "anim N" (Rules/bullet-ports-ds2.tsv) or "weapon N" (Rules/bullet-ports-ds2-weapons.tsv).
-# Applied to every PlayerDamageParam row of that line's bullet (id .. id+3: main + children) whose damageRate > 0 and
-# durabilityDamage is 0. Rows that already cost something (template values, or the set column's dmg.durabilityDamage) stay.
+# Applied per use: the first PlayerDamageParam row of the line's bullet (id .. id+3) with damageRate > 0 (the main hit) gets value,
+# every other such row (children) 1, overriding the template's own costs; so one use costs ~value (+1 per extra child hit), as the
+# source's per-use cost (check el 2026-12-03: template children 8-16 + source mains put weapons at risk after 2-4 uses).
 # Why: in DS2 a weapon-scaled bullet whose damage row has durabilityDamage 0 did not fire (check m2e: the bow specials fired
 # with 10 in m2c and not with 0, nothing else changed), and every vanilla damage row a WAM names (bulletDamageId) with
 # damageRate > 0 has durabilityDamage > 0 (3..16). Some vanilla CHILD rows have 0 (20030520, 20080920 ...: explosion children

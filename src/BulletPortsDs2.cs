@@ -75,16 +75,20 @@ public static class BulletPortsDs2
         var reg = BND4.Read(Ds2RegulationCipher.Decrypt(encrypted));
         var ds2 = GameParams.LoadDs2(reg, Program.Paths["smithbox"]);
         var bl = ds2["BulletParam"]; var dmg = ds2["PlayerDamageParam"]; var wam = ds2["WeaponAttackMotionParam"];
-        // Rules/bullet-durability-ds2.tsv (2026-12-03, checks m2c / m2e): per line, the durabilityDamage every damage row of its
-        // bullet (main + children) gets when it scales with the weapon (damageRate > 0) and is 0: a weapon-scaled bullet whose
-        // damage row has durabilityDamage 0 did not fire in DS2 (m2e); no vanilla main bullet damage row has 0. Value = the source move's own
-        // per-use cost mapped to DS2 by the weapon's durability ratio, else 1.
+        // Rules/bullet-durability-ds2.tsv (2026-12-03, checks m2c / m2e / el): the line's per-use durability cost. A bullet's
+        // damage rows that scale with the weapon (damageRate > 0) are its hits; DS2 spends durabilityDamage per hit, and the
+        // slams / waves hit the map every use. So the first such row (the main hit) gets the value (the source move's own per-use
+        // cost mapped to DS2 by the weapon's durability ratio, else 1) and every other one (children) 1 - the smallest value
+        // that still fires (0 did not, m2e) - overriding the template's own costs (8 / 10 / 13 / 16), so one use costs about
+        // the source's cost, not template + source (check el: weapons "at risk" after 2-4 uses).
         var durRule = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "bullet-durability-ds2.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#'))
             .Select(l => l.Split('\t')).Where(c => c[0] != "line").ToDictionary(c => c[0], c => int.Parse(c[1]));
         void Durability(string key, int id)
         {
             if (!durRule.TryGetValue(key, out int v)) return;
-            foreach (var r in dmg.Rows.Where(r => r.ID >= id && r.ID < id + 4 && Get(r, "damageRate") > 0 && I(r, "durabilityDamage") == 0)) Set(r, "durabilityDamage", v);
+            bool first = true;
+            foreach (var r in dmg.Rows.Where(r => r.ID >= id && r.ID < id + 4 && Get(r, "damageRate") > 0).OrderBy(r => r.ID))
+            { Set(r, "durabilityDamage", first ? v : 1); first = false; }
         }
         var log = new List<string> { "anim\twhat\tbullet\ttemplate\twamRows\tresult" };
         int failed = 0;
