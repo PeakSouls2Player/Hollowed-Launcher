@@ -18,6 +18,18 @@ public static class Ds2Set
         var touched = new HashSet<string>();
         for (int i = 3; i < args.Length; i += 4)
         {
+            if (args[i + 2] == "+from")   // PARAM NEWID +from SRCID: a nameless copy of row SRCID (later quads set its cells)
+            {
+                var pp = ds2[args[i]];
+                int nid = int.Parse(args[i + 1]), from = int.Parse(args[i + 3]);
+                if (pp[nid] != null) throw new ArgumentException($"{args[i]} already has row {nid}");
+                var src = pp[from] ?? throw new ArgumentException($"{args[i]} has no row {from}");
+                pp.Rows.Add(Cells.Clone(pp, src, nid, ""));
+                pp.Rows.Sort((x, y) => x.ID.CompareTo(y.ID));
+                touched.Add(args[i]);
+                Console.WriteLine($"{args[i]} {nid}: added as a copy of {from}");
+                continue;
+            }
             var p = ds2[args[i]];
             var row = p[int.Parse(args[i + 1])] ?? throw new ArgumentException($"{args[i]} has no row {args[i + 1]}");
             var cell = row.Cells.FirstOrDefault(c => c.Def.InternalName == args[i + 2]) ?? throw new ArgumentException($"{args[i]} has no field {args[i + 2]}");
