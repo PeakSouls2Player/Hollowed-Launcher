@@ -1,4 +1,4 @@
-using System.Buffers.Binary;
+﻿using System.Buffers.Binary;
 using SoulsFormats;
 
 namespace GearPort.MovesetsDs3;
@@ -107,7 +107,11 @@ public sealed class Ds3Behavior
         return res;
     }
 
-    public sealed record Registration(int Category, int Local, IReadOnlyList<int> TemplateCats);
+    /// <summary>ClipName (2026-12-03, binding cap): the clone's animationName when it is not its own name: an entry whose TAE
+    /// plays another, already registered clip (an hkx import or a TAE import) points its clip generator at that clip's name, so
+    /// it adds no animation name (DS3 binds only the first ~6643 names of hkbCharacterStringData, scratch\everyitem\hks\SURVEY.md).
+    /// The selector name (+0x38) stays aCCC_LLLLLL so the CMSG still finds the category, and the TAE events stay aCCC's.</summary>
+    public sealed record Registration(int Category, int Local, IReadOnlyList<int> TemplateCats, string? ClipName = null);
 
     /// <summary>Adds the registrations; returns per registration the number of CMSGs it was added to (0 = the behaviour has
     /// no weapon CMSG for that animation: the engine cannot play it, the caller drops the entry).</summary>
@@ -124,12 +128,12 @@ public sealed class Ds3Behavior
             counts[(r.Category, r.Local)] = hosts.Count;
             if (hosts.Count == 0) continue;
             string an = AnimName(r.Category, r.Local);
-            names.Add(an);
+            if (r.ClipName == null) names.Add(an);
             foreach (var (m, child) in hosts)
             {
                 if (!clones.TryGetValue((child, r.Category), out int nc))
                 {
-                    nc = CloneClip(child, an);
+                    nc = CloneClip(child, an, r.ClipName ?? an);
                     clones[(child, r.Category)] = nc;
                 }
                 if (!adds.TryGetValue(m.Offset, out var l)) adds[m.Offset] = l = [];
@@ -169,7 +173,7 @@ public sealed class Ds3Behavior
         return removed;
     }
 
-    int CloneClip(int child, string animName)
+    int CloneClip(int child, string animName, string clipName)
     {
         var bytes = beh.Bytes(child, ClipGenSize);
         int at = beh.Append(bytes, 16);
@@ -180,7 +184,7 @@ public sealed class Ds3Behavior
         {
             int rel = s - child;
             if (rel == 0x38) beh.AddLocal(at + rel, beh.AppendString(animName + "_hkx_AutoSet_00"));
-            else if (rel == 0x90) beh.AddLocal(at + rel, beh.AppendString(animName));
+            else if (rel == 0x90) beh.AddLocal(at + rel, beh.AppendString(clipName));
             else beh.AddLocal(at + rel, d);
         }
         return at;
