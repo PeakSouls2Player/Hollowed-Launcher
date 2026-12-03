@@ -138,12 +138,15 @@ int CallbackDetour(void* self, int type, int animId) {
     int r = g_callbackOriginal(self, type, animId);
     void* armed = g_armedChr.load();
     uintptr_t chr = 0;
-    if (armed && self && ReadPtr(reinterpret_cast<uintptr_t>(self) + 8, chr) && reinterpret_cast<void*>(chr) == armed && Debug())
+    if (armed && self && ReadPtr(reinterpret_cast<uintptr_t>(self) + 8, chr) && reinterpret_cast<void*>(chr) == armed && type != 11 && Debug())
         Log("ds3_category_hook: dbg category step offsetType %d animId %d -> category offset %d", type, animId, r);
     return r;
 }
 
-// Debug probe: which child a weapon CMSG picked while the armed character exists.
+// Debug probe: which child a weapon CMSG picked, and for every child named a29x / a31x (the ported 290-319 categories) its
+// runtime fields: animationInternalId (int16 +0xBC), mode (+0xBE) and the animation binding (+0xD0). DS3's
+// hkbClipGenerator::isValid (vtable +0x68, 0x141076EB0) fails when +0xD0 == 0 and +0xBC == -1, and the CMSG then skips the
+// child (0x140F172AC): the "first child" fallback.
 uint8_t SelectDetour(void* cmsg, void* ctx) {
     uint8_t idx = g_selectOriginal(cmsg, ctx);
     if (!g_armedChr.load() || !cmsg) return idx;
@@ -154,12 +157,30 @@ uint8_t SelectDetour(void* cmsg, void* ctx) {
     ReadI32(c + 0x90, n);
     char name[48] = {}, child[48] = {};
     if (ReadPtr(c + 0x38, nameP) && nameP) SafeRead(reinterpret_cast<void*>(nameP & ~uintptr_t(1)), name, sizeof name - 1);
-    if (idx != 0xFF && ReadPtr(c + 0x88, gens) && gens &&
-        ReadPtr(gens + 8 * static_cast<intptr_t>(static_cast<int8_t>(idx)), gen) && gen && ReadPtr(gen + 0x38, genName) && genName)
+    bool haveGens = ReadPtr(c + 0x88, gens) && gens;
+    if (idx != 0xFF && haveGens && ReadPtr(gens + 8 * static_cast<intptr_t>(static_cast<int8_t>(idx)), gen) && gen &&
+        ReadPtr(gen + 0x38, genName) && genName)
         SafeRead(reinterpret_cast<void*>(genName & ~uintptr_t(1)), child, sizeof child - 1);
     name[sizeof name - 1] = child[sizeof child - 1] = 0;
-    if (Debug())
-        Log("ds3_category_hook: dbg CMSG %s offsetType %d animId %d -> child %d of %d: %s", name, type, anim, idx, n, child);
+    if (!Debug()) return idx;
+    Log("ds3_category_hook: dbg CMSG %s offsetType %d animId %d -> child %d of %d: %s", name, type, anim, idx, n, child);
+    if (!haveGens || n <= 0 || n > 255) return idx;
+    int shown = 0;
+    for (int i = 0; i < n && shown < 8; ++i) {
+        uintptr_t g = 0, gn = 0, bind = 0;
+        char cn[48] = {};
+        if (!ReadPtr(gens + 8 * i, g) || !g || !ReadPtr(g + 0x38, gn) || !gn) continue;
+        SafeRead(reinterpret_cast<void*>(gn & ~uintptr_t(1)), cn, sizeof cn - 1);
+        if (!(cn[0] == 'a' && cn[1] == '2' && cn[2] == '9') && !(cn[0] == 'a' && cn[1] == '3' && cn[2] == '1')) continue;
+        int16_t internalId = 0;
+        uint8_t mode = 0;
+        SafeRead(reinterpret_cast<void*>(g + 0xBC), &internalId, 2);
+        SafeRead(reinterpret_cast<void*>(g + 0xBE), &mode, 1);
+        ReadPtr(g + 0xD0, bind);
+        Log("ds3_category_hook: dbg   child %d %s @%p internalId %d mode %d binding %p", i, cn, reinterpret_cast<void*>(g),
+            internalId, mode, reinterpret_cast<void*>(bind));
+        ++shown;
+    }
     return idx;
 }
 
