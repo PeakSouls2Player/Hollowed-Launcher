@@ -85,7 +85,10 @@ public static class ArmorMasks
             string? m = Part(cat, "m", model);
             if (m == null) { Interlocked.Increment(ref noPart); log.Add($"{r.ID}\t{r.Name}\tno part {Prefix[cat]}_m_{model:D4}: unchanged"); return; }
             int newGender = gender == 3 && Part(cat, "f", model) == null ? 4 : gender;
-            var mesh = new RayMesh(FLVER2.Read(BND4.Read(m).Files.First(f => f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)).Bytes));
+            var flver = FLVER2.Read(BND4.Read(m).Files.First(f => f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)).Bytes);
+            var mesh = new RayMesh(flver);
+            // legs: the piece's cloth (its own skin left out), for cover from inside DS3's trouser legs (see Within)
+            var cloth = cat == 3 ? new RayMesh(flver, skin: false) : null;
             var hide = new List<int>();
             bool closed = false;
             if (cat == 0)
@@ -102,12 +105,17 @@ public static class ArmorMasks
             {
                 if (g is <= 4 or >= 81) continue;
                 double cov = Covered(mesh, pts);
+                if (cloth != null && g is >= 12 and <= 15) cov = Math.Max(cov, Within(mesh, cloth, pts));
                 bool hair = cat == 0 && g is >= 60 and <= 69;
                 // hair: half covered; any other section (the naked body #5-19, the other slots' parts): covered 90%, or, where the
                 // template already hid it, covered at least 75% as well as DS3's own pieces that hide it (keeps FromSoftware's
                 // intent where the port covers the area, drops it where the port leaves it bare)
                 double like = 0.75 * median.GetValueOrDefault((cat, g), 0.8);
-                if (hair ? cov >= 0.5 : cov >= 0.9 || (I(r, $"Mask{g:D2}") != 0 && cov >= like)) hide.Add(g);
+                // a leg piece over the trouser legs #12-15: covered as well as DS3's own leggings cover them, from outside or just
+                // inside, hides them whatever the row said before (every DS3 legging hides them; an earlier fit dropped #13 from the
+                // Peasant Trousers, whose cloth lies inside, and a rerun could not bring it back)
+                bool trouserLegs = cloth != null && g is >= 12 and <= 15 && cov >= like;
+                if (hair ? cov >= 0.5 : cov >= 0.9 || trouserLegs || (I(r, $"Mask{g:D2}") != 0 && cov >= like)) hide.Add(g);
             }
             plans[r.ID] = (hide.Order().ToArray(), newGender);
         });
@@ -171,6 +179,15 @@ public static class ArmorMasks
     static double Covered(RayMesh m, List<(Vector3 P, Vector3 N)> pts) =>
         pts.Count == 0 ? 0 : pts.Count(p => m.Hit(p.P + p.N * 0.003f, p.N, 0.25f)) / (double)pts.Count;
 
+    /// <summary>
+    /// Covered, counting also a leg piece's cloth lying just inside the point (an inward ray hits it within 4 cm). DS3's naked
+    /// body wears baggy pale trouser legs (#12-15) and a tight DS2 trouser sits inside them: the Peasant Trousers lie up to
+    /// 3 cm inside, so the outward rays missed, #13 stayed drawn and showed through the port as pale patches (launcher sweep,
+    /// 2026-12-04). The piece's own skin (DS2's BD_body_M) is not cloth: a bare leg inside does not hide the trousers.
+    /// </summary>
+    static double Within(RayMesh m, RayMesh cloth, List<(Vector3 P, Vector3 N)> pts) =>
+        pts.Count == 0 ? 0 : pts.Count(p => m.Hit(p.P + p.N * 0.003f, p.N, 0.25f) || cloth.Hit(p.P - p.N * 0.003f, -p.N, 0.04f)) / (double)pts.Count;
+
     /// <summary>Central front points of DS3's default face (fg_a_0100; it spans z -0.104..0.001 in front of the head, so the face
     /// looks along -Z).</summary>
     static List<Vector3> FacePoints(string dir)
@@ -217,10 +234,11 @@ public static class ArmorMasks
         const float Cell = 0.06f;
         readonly List<(Vector3 A, Vector3 B, Vector3 C)> tris = new();
         readonly Dictionary<(int, int, int), List<int>> grid = new();
-        public RayMesh(FLVER2 fl)
+        public RayMesh(FLVER2 fl, bool skin = true)
         {
             foreach (var me in fl.Meshes)
             {
+                if (!skin && fl.Materials[me.MaterialIndex].Name.StartsWith("BD_body", StringComparison.OrdinalIgnoreCase)) continue;
                 var fs = me.FaceSets.FirstOrDefault();
                 if (fs == null) continue;
                 var idx = fs.Triangulate(me.Vertices.Count < ushort.MaxValue);
