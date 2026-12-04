@@ -73,6 +73,8 @@ public sealed class Rig
     {
         string n = Norm(bone);
         bool has = by1.TryGetValue(n, out int b);
+        // DS1 Spine1 (1.22 m, parent of Neck and the clavicles) is DS3 Spine2 (1.24 m); DS3 Spine1 is mid-back (1.15 m)
+        if (has && n == "spine1" && by3.TryGetValue("spine2", out int s2)) return (b, s2);
         if (by3.TryGetValue(n, out int direct)) return (has ? b : -1, direct);
         if (has)
             for (int x = src.Nodes[b].ParentIndex; x >= 0; x = src.Nodes[x].ParentIndex)
