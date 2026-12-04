@@ -234,7 +234,20 @@ public static class CharacterAssets
                 {
                     var ds2Natives = new[] { "Head", "Chest", "Hands", "Legs", "RightWeapon", "LeftWeapon" }
                         .Where(r => !gaps.Contains(r) && mine.Parts.Any(p => p.Role == r && p.Meshes.Count > 0 && !PartFillIsBare(p))).ToHashSet();
-                    return ds2Natives.Count == 0 ? fittedWhole : PartFill.Replace(fittedWhole, mine, ds2Natives, fittedWhole.Notes, look);
+                    if (ds2Natives.Count == 0) return fittedWhole;
+                    // A DS2 model with a body of its own inside (the Xanthous Overcoat's BD_body_M, DS2's chest, arms and belly in
+                    // DS2's skin) put a second body over DS3's, cut and hidden for DS3's port of the piece: pale patches on the
+                    // arms, a stepped line across the belly, a cuff at the elbow. DS3's body is kept bare in that slot instead
+                    // (as an empty slot shows it), the piece's own skin goes, and DS3's skin goes only where the piece covers it.
+                    var skinned = ds2Natives.Where(r => mine.Parts.Any(p => p.Role == r && CarriesSkin(p))).ToHashSet();
+                    if (skinned.Count == 0) return PartFill.Replace(fittedWhole, mine, ds2Natives, fittedWhole.Notes, look);
+                    int? Unless(string role, int? id) => skinned.Contains(role) ? null : id;
+                    var bareIds = (Head: Unless("Head", ids.Head), Chest: Unless("Chest", ids.Chest), Hands: Unless("Hands", ids.Hands), Legs: Unless("Legs", ids.Legs), ids.Right, ids.Left);
+                    var under = await WholeDs3(body, assembler, bareIds, bodyPose, look).ConfigureAwait(false) ?? fittedWhole;
+                    var pieces = mine with { Parts = [.. mine.Parts.Select(p => skinned.Contains(p.Role) ? WithoutSkin(p) : p).OfType<PlacedPart>()] };
+                    var mixed = PartFill.Replace(under, pieces, ds2Natives, fittedWhole.Notes, look);
+                    var cover = mixed.Parts.Where(p => skinned.Contains(p.Role)).ToList();
+                    return mixed with { Parts = [.. mixed.Parts.Select(p => GearRoles.Contains(p.Role) ? p : SkinUnder(p, cover, skinned)).OfType<PlacedPart>()] };
                 }
                 if (gaps.Count == 0) return mine with { Look = look };
                 var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look, head, ds3Draft: draft.Game == Game.Ds3).ConfigureAwait(false);
@@ -278,6 +291,52 @@ public static class CharacterAssets
         if (body == Game.Ds3 && draft.Game == Game.Dsr && await DsrOnDs3(draft, assembler, ids, pose, look).ConfigureAwait(false) is { } dsrOnDs3)
             return dsrOnDs3;
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
+    }
+
+    static readonly HashSet<string> GearRoles = ["Head", "Chest", "Hands", "Legs", "RightWeapon", "LeftWeapon"];
+
+    static bool IsSkinMesh(PlacedPart p, PartMesh m) =>
+        m.Material < p.Model.Materials.Count && p.Model.Materials[m.Material].Albedo is string a && BakedSkin.IsAlbedo(a, onDs3Body: true);
+
+    /// <summary>Whether a piece has bare-skin meshes of its own (its game's body textures).</summary>
+    static bool CarriesSkin(PlacedPart p) => p.Meshes.Any(m => IsSkinMesh(p, m));
+
+    /// <summary>The piece less its own bare-skin meshes; null when nothing else is left.</summary>
+    static PlacedPart? WithoutSkin(PlacedPart p)
+    {
+        var keep = Enumerable.Range(0, p.Meshes.Count).Where(k => !IsSkinMesh(p, p.Meshes[k])).ToList();
+        return keep.Count == 0 ? null : keep.Count == p.Meshes.Count ? p
+            : p with { Meshes = [.. keep.Select(k => p.Meshes[k])], VisibleMeshes = [.. keep.Select(k => p.VisibleMeshes[k])] };
+    }
+
+    /// <summary>
+    /// A body or face part with its skin hidden where <paramref name="cover"/> covers it (<see cref="BakedSkin.HideUnder"/>)
+    /// and DS3's undergarment for each of <paramref name="roles"/> gone (the trousers under DS2's leggings showed through
+    /// them in white patches); its other meshes stay as they are. Null when nothing is left.
+    /// </summary>
+    static PlacedPart? SkinUnder(PlacedPart p, IReadOnlyCollection<PlacedPart> cover, IReadOnlySet<string> roles)
+    {
+        if (cover.Count == 0) return p;
+        string Mtd(PartMesh m) => m.Material < p.Model.Materials.Count ? p.Model.Materials[m.Material].Mtd ?? "" : "";
+        bool Skin(PartMesh m) => Mtd(m).Contains("Skin", StringComparison.OrdinalIgnoreCase);
+        // DS3's undergarments: the top (P_BD) goes under a chest and the trouser legs (group 13) under legs. The briefs (P_LG
+        // groups 18 and 19) stay where the piece leaves them showing, as the skin does.
+        bool Lg(PartMesh m) => roles.Contains("Legs") && Mtd(m).StartsWith("P_LG", StringComparison.OrdinalIgnoreCase);
+        bool Under(PartMesh m) => roles.Contains("Chest") && Mtd(m).StartsWith("P_BD", StringComparison.OrdinalIgnoreCase) || Lg(m) && m.MaskGroup == 13;
+        bool Hide(PartMesh m) => Skin(m) || Lg(m) && !Under(m);
+        if (!p.Meshes.Any(m => Hide(m) || Under(m))) return p;
+        var meshes = new List<PartMesh>(); var visible = new List<int>();
+        for (int k = 0; k < p.Meshes.Count; k++)
+            if (!Hide(p.Meshes[k]) && !Under(p.Meshes[k])) { meshes.Add(p.Meshes[k]); visible.Add(p.VisibleMeshes[k]); }
+        // Skin and briefs apart: HideUnder keeps only the skin of a part that has some.
+        foreach (Func<PartMesh, bool> set in new Func<PartMesh, bool>[] { Skin, m => Hide(m) && !Skin(m) })
+        {
+            var ks = Enumerable.Range(0, p.Meshes.Count).Where(k => set(p.Meshes[k])).ToList();
+            if (ks.Count > 0 && BakedSkin.HideUnder(p with { Meshes = [.. ks.Select(k => p.Meshes[k])], VisibleMeshes = [.. ks.Select(k => p.VisibleMeshes[k])] },
+                    cover, reach: 0.02f, inside: 0.025f, near: 0.01f) is { } kept)
+            { meshes.AddRange(kept.Meshes); visible.AddRange(kept.VisibleMeshes); }
+        }
+        return meshes.Count == 0 ? null : p with { Meshes = meshes, VisibleMeshes = visible };
     }
 
     /// <summary>
