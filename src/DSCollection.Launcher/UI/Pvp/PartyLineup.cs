@@ -151,6 +151,7 @@ public partial class PartyLineup : VBoxContainer
         _lights[seat.Id] = light;
         plate.AddChild(light);
         var name = Ui.Label(seat.Name, "Caption");
+        name.SetMeta("keep_caps", true);   // a character's name is shown as it was written
         name.AddThemeFontOverride("font", LauncherTheme.Display);
         name.AddThemeFontSizeOverride("font_size", 14);
         name.AddThemeColorOverride("font_color", seat.Local ? new Color("f4e2b8") : LauncherTheme.Bone);
