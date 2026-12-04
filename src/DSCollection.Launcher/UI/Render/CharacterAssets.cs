@@ -227,11 +227,20 @@ public static class CharacterAssets
                                        // A DS3 character's own DS3 piece: no DS2 model, the DS3 route draws it.
                                        || draft.Game == Game.Ds3 && !mine.Parts.Any(p => p.Role == role && p.Meshes.Count > 0 && !PartFillIsBare(p)))) gaps.Add(role);
                 if (gaps.Count == 0) return mine with { Look = look };
+                // A DS3 character: DS3's whole figure fitted (its body under its own pieces), DS2's own models only where DS2 has one.
+                if (draft.Game == Game.Ds3 && await WholeDs3(body, assembler, ids, bodyPose, look).ConfigureAwait(false) is { } fittedWhole)
+                {
+                    var ds2Natives = new[] { "Head", "Chest", "Hands", "Legs", "RightWeapon", "LeftWeapon" }
+                        .Where(r => !gaps.Contains(r) && mine.Parts.Any(p => p.Role == r && p.Meshes.Count > 0 && !PartFillIsBare(p))).ToHashSet();
+                    return ds2Natives.Count == 0 ? fittedWhole : PartFill.Replace(fittedWhole, mine, ds2Natives, fittedWhole.Notes, look);
+                }
                 var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look, head, ds3Draft: draft.Game == Game.Ds3).ConfigureAwait(false);
                 if (routed != null)
                     return PartFill.Replace(mine, routed, gaps, mine.Notes.Concat(routed.Notes.Where(n => gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))), look);
                 return mine with { Look = look };
             }
+            if (draft.Game == Game.Ds3 && await WholeDs3(body, assembler, ids, bodyPose, look).ConfigureAwait(false) is { } wholeDs3)
+                return wholeDs3;
             if (await AssembleOtherBody(body, assembler, ids, bodyPose, look, head, bareUnder: draft.Game == Game.Ds3, ds3Draft: draft.Game == Game.Ds3).ConfigureAwait(false) is { } other)
             {
                 // A DSR character on DS2's body: a piece DS2 has no version of is DSR's own part fitted to DS2's skeleton (the
@@ -266,6 +275,23 @@ public static class CharacterAssets
         if (body == Game.Ds3 && draft.Game == Game.Dsr && await DsrOnDs3(draft, assembler, ids, pose, look).ConfigureAwait(false) is { } dsrOnDs3)
             return dsrOnDs3;
         return await Task.Run(() => assembler.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, pose, look)).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// A DS3 character on DS2's or DSR's body, whole: DS3's armour, weapons and DS3's own body under them (FC_M_0000, hidden
+    /// where DS3 hides it under each piece), all fitted bone by bone to that game's skeleton, with the save's own DS3 head (the same face and skin as on DS3's tab:
+    /// another game's stock head met DS3's neck at a seam, in another skin tone). Mixing
+    /// DS3's fitted pieces with the other body's bare skin underneath drew that skin through the chest and skirts, a gap at
+    /// the collar and bare arms and legs, since the two bodies' shapes differ; DS3's pieces only fit DS3's body. An empty
+    /// slot shows DS3's undergarments, as in DS3. Null when that game's skeleton or DS3's data is missing.
+    /// </summary>
+    static async Task<AssembledCharacter?> WholeDs3(Game body, Ds3CharacterAssembler assembler,
+        (int? Head, int? Chest, int? Hands, int? Legs, int? Right, int? Left) ids, Pose bodyPose, Appearance look)
+    {
+        if (Fitted(body, assembler) is not { } fitted) return null;
+        var whole = await Task.Run(() => fitted.Assemble(ids.Head, ids.Chest, ids.Hands, ids.Legs, ids.Right, ids.Left, bodyPose, look,
+            ownHead: true)).ConfigureAwait(false);
+        return whole.Parts.Count > 0 ? whole : null;
     }
 
     /// <summary>

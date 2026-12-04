@@ -175,8 +175,10 @@ public sealed class FittedCharacterAssembler
     }
 
     /// <param name="pose">A pose for this body (one sampled on DS3, carried over with <see cref="Pose.Retarget"/>).</param>
+    /// <param name="ownHead">Keep DS3's own head (the save's face, hair and skin) instead of that game's stock head: the whole
+    /// character is DS3's, fitted, with no seam at the neck and one skin tone (a DS3 character drawn in another world).</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose pose,
-        Appearance? look = null)
+        Appearance? look = null, bool ownHead = false)
     {
         // DS3's own pose, for the bones this body has no counterpart for (BodyFit's fromDeltas: the skirts).
         var source = pose.Source;
@@ -188,6 +190,7 @@ public sealed class FittedCharacterAssembler
         var fit = BodyFit.Deltas(ds3, _skeleton, deltas,
             fromDeltas: source != null ? _home.Solve(source, _home.Holds(rightWeapon), _home.Holds(leftWeapon)) : null);
         var built = _home.Assemble(head, chest, hands, legs, rightWeapon, leftWeapon, pose, look, fit);
+        if (ownHead) return built;
 
         var parts = new List<PlacedPart>();
         foreach (var p in built.Parts)

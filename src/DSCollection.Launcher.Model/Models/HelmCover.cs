@@ -8,14 +8,15 @@ namespace DSCollection.Launcher.Model.Models;
 /// </summary>
 internal sealed class HelmCover
 {
-    readonly List<(Vector3 A, Vector3 B, Vector3 C)> _tris = [];
+    readonly List<(Vector3 A, Vector3 B, Vector3 C, Vector3 N)> _tris = [];
 
     /// <param name="drawn">The meshes that are really drawn (null: all of them).</param>
     public HelmCover(PartModel helm, Func<PartMesh, bool>? drawn = null)
     {
         foreach (var m in helm.Meshes.Where(m => drawn == null || drawn(m)))
             for (int i = 0; i + 2 < m.Indices.Length; i += 3)
-                _tris.Add((At(m, m.Indices[i]), At(m, m.Indices[i + 1]), At(m, m.Indices[i + 2])));
+                _tris.Add((At(m, m.Indices[i]), At(m, m.Indices[i + 1]), At(m, m.Indices[i + 2]),
+                    Normal(m, m.Indices[i]) + Normal(m, m.Indices[i + 1]) + Normal(m, m.Indices[i + 2])));
     }
 
     public bool IsEmpty => _tris.Count == 0;
@@ -31,10 +32,33 @@ internal sealed class HelmCover
         }
     }
 
-    public bool Covers(IReadOnlyCollection<(Vector3 P, Vector3 N)> points) =>
-        points.Count > 0 && points.Count(p => _tris.Any(t => Hit(p.P + p.N * 0.002f, p.N, t.A, t.B, t.C, 0.12f))) >= points.Count * 0.6f;
+    /// <remarks>With <paramref name="inside"/>, a point with the helmet just behind it (within <see cref="Inside"/>) counts too: the
+    /// skin stands out through a helmet cut tighter than the head, which the game hides by its masks. Looking only outwards,
+    /// DS3's Black Knight, Silver Knight and Ruin helms (closed shells narrower than the bare head) left the face and scalp
+    /// shown, drawn over the shell, with only the horns, crest and neck guard standing out of the skin.</remarks>
+    /// <param name="share">The share of the points that must be covered.</param>
+    /// <param name="inside">Whether a helmet just behind the skin counts (for a game's own mask rules only: a head fitted
+    /// from another game sits inside the helmet, and would lose its face).</param>
+    public bool Covers(IReadOnlyCollection<(Vector3 P, Vector3 N)> points, float share = 0.6f, bool inside = false) =>
+        points.Count > 0 && CountCovered(points, inside) >= points.Count * share;
+
+    /// <summary>How many of <paramref name="points"/> the helmet covers (see <see cref="Covers"/>).</summary>
+    public int CountCovered(IEnumerable<(Vector3 P, Vector3 N)> points, bool inside) =>
+        points.Count(p => _tris.Any(t => Hit(p.P + p.N * 0.002f, p.N, t.A, t.B, t.C, 0.12f))
+                          || inside && _tris.Any(t => Vector3.Dot(t.N, p.N) > Facing * t.N.Length()
+                                                      && Hit(p.P - p.N * 0.002f, -p.N, t.A, t.B, t.C, Inside)));
+
+    /// <summary>How far inside the skin a helmet's surface still counts as covering it.</summary>
+    const float Inside = 0.06f;
+
+    /// <summary>How nearly a helmet's surface just behind the skin must face the same way: a shell the skin stands out
+    /// through runs alongside it. The far side of an open helm does not (Cale's Helm, whose cheek guards are a few
+    /// centimetres behind the brow, took the upper face away and left a black hole).</summary>
+    const float Facing = 0.5f;
 
     static Vector3 At(PartMesh m, int v) => new(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]);
+
+    static Vector3 Normal(PartMesh m, int v) => m.Normals.Length >= (v + 1) * 3 ? new(m.Normals[v * 3], m.Normals[v * 3 + 1], m.Normals[v * 3 + 2]) : Vector3.Zero;
 
     static bool Hit(Vector3 origin, Vector3 dir, Vector3 a, Vector3 b, Vector3 c, float maxDistance)
     {

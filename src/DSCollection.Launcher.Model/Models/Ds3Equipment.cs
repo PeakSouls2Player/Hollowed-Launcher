@@ -221,6 +221,8 @@ public sealed class Ds3CharacterAssembler
         pose = Holding(pose ?? RestPose, rightWeapon, leftWeapon);
         var skeleton = _skeleton.Value;
         // An empty hand keeps the clip's own hand; one holding a weapon turns to its grip (PoseHands).
+        // Deltas from the caller: DS3's figure fitted to another game's skeleton (FittedCharacterAssembler).
+        bool fitted = deltas != null && _table is Ds3ModelTable;
         if (deltas == null && skeleton != null) deltas = Solve(pose, Holds(rightWeapon), Holds(leftWeapon));
         deltas ??= new Dictionary<string, Matrix4x4>();
         var notes = new List<string>();
@@ -240,6 +242,15 @@ public sealed class Ds3CharacterAssembler
         if (_table is Ds3ModelTable && armor.FirstOrDefault(a => a.Slot == SlotKind.Chest && a.ModelId != 0) is { } chestRow
             && Gendered("BD", chestRow.ModelId, female) is { } chestPart)
             Uncover(hidden, armor, SlotKind.Chest, chestPart, bodyParts.Where(b => b.StartsWith("FC", StringComparison.OrdinalIgnoreCase)).ToList());
+        // A piece made for another game's body (Bonfire Collection's DS2 ports: DS2's *_d diffuse maps) has a row whose masks
+        // were not written for DS3's body: Raime's Leggings hide the calves but not the trousers' thighs, which drew through the
+        // leggings in patches (and on DS2's and DSR's tabs too, where DS3's whole figure is fitted). Each body group such a piece
+        // covers is hidden, as DS3's own rows hide what their piece covers. DS3's own rows are left as the game has them, and
+        // helmets too: a face group runs from brow to chin, and a cap over half of it took the whole face away.
+        if (_table is Ds3ModelTable)
+            foreach (var a in armor.Where(a => a.ModelId != 0 && a.Slot != SlotKind.Head))
+                if (Gendered(PrefixOf(a.Slot), a.ModelId, female) is { } piece && MadeForOtherBody(piece))
+                    HideCovered(hidden, piece, bodyParts);
 
         var parts = new List<PlacedPart>();
         var shape = FaceShape(look);
@@ -250,13 +261,19 @@ public sealed class Ds3CharacterAssembler
                 .Where(i => (model.Meshes[i].MaskGroup < 0 || !hidden.Contains(model.Meshes[i].MaskGroup)) && !IsBodyHair(model, model.Meshes[i])
                     && GameDraws(model, model.Meshes[i]))
                 .ToList();
+            // A piece made for DS2's skeleton (Bonfire Collection's ports) has its chest on Spine1, DS2's chest and DS3's
+            // mid-spine. On DS3's own body the game skins it so; fitted to another body, DS3's mid-spine rides its lower
+            // spine, squeezed to the shorter trunk, and the Xanthous Overcoat's collar sank below DS3's neck on DSR's tab:
+            // there it goes with the chest, as DS3's own pieces do (all of them chest-weighted on Spine2).
+            var names = fitted && MadeForOtherBody(model)
+                ? model.NodeNames.Select(n => n == "Spine1" ? "Spine2" : n).ToList() : model.NodeNames;
             var meshes = visible.Select(i =>
             {
                 var m = model.Meshes[i];
                 // The face sculpt first, in bind pose, as the game does before skinning.
                 if (morph != null && shape is { } fs) m = morph.Apply(i, m, fs.Sym, fs.Asym);
                 if (!skin || deltas.Count == 0) return m;
-                var (p, n, t) = Pose.Skin(m, model.NodeNames, deltas, model.NodeParents);
+                var (p, n, t) = Pose.Skin(m, names, deltas, model.NodeParents);
                 return m with { Positions = p, Normals = n, Tangents = t };
             }).ToList();
             parts.Add(new PlacedPart(role, model, transform, visible, meshes));
@@ -391,20 +408,63 @@ public sealed class Ds3CharacterAssembler
             .Except(armor.Where(a => a.Slot != slot).SelectMany(a => a.HiddenGroups)).ToHashSet();
         var cover = new HelmCover(piece, m => GameDraws(piece, m));
         if (byHead.Count == 0 || cover.IsEmpty) return;
-        var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
+        // A group goes by its skin, which counts as covered where it stands out through the helmet too (see HelmCover.Covers).
+        // Eyes, brows and lashes go with it: they sit inside the head, where the far side of an open helm lies just behind
+        // them (Cale's Helm's cheek guards took its upper face away, leaving a black hole).
+        var samples = new Dictionary<int, (List<(Vector3 P, Vector3 N)> Skin, List<(Vector3 P, Vector3 N)> Other)>();
         foreach (var name in bodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
         {
             if (LoadPart(name) is not { } part) continue;
             foreach (var m in part.Meshes)
             {
                 if (!byHead.Contains(m.MaskGroup) || IsBodyHair(part, m)) continue;
+                var lists = samples.TryGetValue(m.MaskGroup, out var l) ? l : samples[m.MaskGroup] = ([], []);
+                bool skin = m.Material < part.Materials.Count && part.Materials[m.Material].Mtd.Contains("ChrCustom_Skin", StringComparison.OrdinalIgnoreCase);
+                (skin ? lists.Skin : lists.Other).AddRange(HelmCover.Sample(m));
+            }
+        }
+        foreach (var (group, (skin, other)) in samples)
+            if (skin.Count > 0 ? !cover.Covers(skin, inside: true) : other.Count > 0 && !cover.Covers(other))
+                hidden.Remove(group);
+    }
+
+    static string PrefixOf(SlotKind slot) => slot switch { SlotKind.Head => "HD", SlotKind.Chest => "BD", SlotKind.Hands => "AM", _ => "LG" };
+
+    /// <summary>
+    /// A piece modelled for another game's body: Bonfire Collection's DS3 rows of DS2 armour keep DS2's diffuse maps
+    /// (*_d; DS3's own are *_a). All 429 of them in the regulation do, none of DS3's 365 own pieces.
+    /// </summary>
+    internal static bool MadeForOtherBody(PartModel piece) =>
+        piece.Materials.Any(m => m.Albedo?.EndsWith("_d", StringComparison.OrdinalIgnoreCase) == true);
+
+    /// <summary>
+    /// Hides each body group <paramref name="piece"/> covers nearly whole (<see cref="HelmCover.Covers"/>, at
+    /// <see cref="HideCoveredShare"/> of its points), the skin baked into the piece left out of the cover: DS3's own skin
+    /// stays where that is all the piece has there.
+    /// </summary>
+    void HideCovered(HashSet<int> hidden, PartModel piece, IReadOnlyList<string> bodyParts)
+    {
+        var cover = new HelmCover(piece, m => GameDraws(piece, m) && !(m.Material < piece.Materials.Count
+            && piece.Materials[m.Material].Albedo is string a && BakedSkin.IsAlbedo(a, onDs3Body: true)));
+        if (cover.IsEmpty) return;
+        var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
+        foreach (var name in bodyParts.Where(b => !b.StartsWith("HR", StringComparison.OrdinalIgnoreCase)))
+        {
+            if (LoadPart(name) is not { } part) continue;
+            foreach (var m in part.Meshes)
+            {
+                if (m.MaskGroup < 0 || hidden.Contains(m.MaskGroup) || IsBodyHair(part, m)) continue;
                 var list = samples.TryGetValue(m.MaskGroup, out var l) ? l : samples[m.MaskGroup] = [];
                 list.AddRange(HelmCover.Sample(m));
             }
         }
         foreach (var (group, points) in samples)
-            if (points.Count > 0 && !cover.Covers(points)) hidden.Remove(group);
+            if (points.Count > 0 && cover.Covers(points, HideCoveredShare, inside: true)) hidden.Add(group);
     }
+
+    /// <summary>How much of a body group a ported piece must cover for the group to be hidden under it: nearly all, so no
+    /// skin that shows beside the piece goes with it.</summary>
+    const float HideCoveredShare = 0.85f;
 
     /// <summary>The bare body's body-hair overlay (FC parts' ChrCustom_Hair meshes): an alpha layer drawn over the skin.</summary>
     internal static bool IsBodyHair(PartModel part, PartMesh mesh) =>
