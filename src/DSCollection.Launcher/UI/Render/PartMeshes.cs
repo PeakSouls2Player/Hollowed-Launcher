@@ -488,7 +488,11 @@ public sealed partial class PartMeshes
         {
             // DS3's reflectance maps (_r) are the specular colour of a specular workflow: steel is a dark albedo with a
             // bright _r. Drawn below with its own shader; DS1's and DS2's _s keep the metallic mapping here.
-            if (r.EndsWith("_r", StringComparison.OrdinalIgnoreCase)) ds3Reflectance = refl;
+            // DS2 pieces ported into DS3 (Bonfire) name theirs <DS2 name>_s_refl: a DS3 reflectance all the same, in the
+            // ReflectanceMap slot of a [ARSN] material. Taken by the metallic mapping (metallic 0.85, roughness 0.45) the
+            // Gyrm Warrior Boots' cloth trousers shone like wet leather on the DS3 and DSR tabs.
+            if (r.EndsWith("_r", StringComparison.OrdinalIgnoreCase)
+                || r.EndsWith("_refl", StringComparison.OrdinalIgnoreCase) && mtd.Contains("[ARSN]", StringComparison.OrdinalIgnoreCase)) ds3Reflectance = refl;
             mat.MetallicTexture = refl;
             // DS2's _s keeps specular in red and gloss in green, with blue a constant; the rest are grey.
             mat.MetallicTextureChannel = mtd.Contains("FRPG2", StringComparison.OrdinalIgnoreCase)
