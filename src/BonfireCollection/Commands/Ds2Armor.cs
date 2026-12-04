@@ -396,6 +396,8 @@ public static class Ds2Armor
         {
             string n = ChrCompare.Norm(bone);
             bool has2 = by2.TryGetValue(n, out int b);
+            // DS2 Spine1 (1.22 m, parent of Neck and the clavicles) is DS3 Spine2 (1.24 m); DS3 Spine1 is mid-back (1.15 m)
+            if (has2 && n == "spine1" && by3.TryGetValue("spine2", out int s2)) return (b, s2);
             if (by3.TryGetValue(n, out int direct)) return (has2 ? b : -1, direct);
             if (has2)
                 for (int x = ds2.Nodes[b].ParentIndex; x >= 0; x = ds2.Nodes[x].ParentIndex)
