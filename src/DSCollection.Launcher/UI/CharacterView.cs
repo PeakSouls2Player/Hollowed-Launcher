@@ -235,11 +235,11 @@ public partial class CharacterView : SubViewportContainer
             OffsetLeft = 16, OffsetRight = -16, OffsetTop = 12, OffsetBottom = 32,
             MouseFilter = MouseFilterEnum.Ignore,
             Modulate = new Color(1, 1, 1, 0.55f),
-            Visible = ShowHint && !_hintSeen && Shell.Pad.PadInput.Device != Shell.Pad.InputDevice.Pad,
+            Visible = ShowHint && !_hintSeen && Shell.Pad.PadInput.Device == Shell.Pad.InputDevice.Mouse,
         };
         AddChild(_hint);
-        // The hint is for a mouse: it goes while a pad is in use (the prompt bar names the stick) and returns with the mouse.
-        void SyncHint() { if (IsInstanceValid(_hint)) _hint.Visible = ShowHint && !_hintSeen && Shell.Pad.PadInput.Device != Shell.Pad.InputDevice.Pad; }
+        // The hint is for a mouse: it goes while a pad or the keyboard is in use (the prompt bar names their keys) and returns with the mouse.
+        void SyncHint() { if (IsInstanceValid(_hint)) _hint.Visible = ShowHint && !_hintSeen && Shell.Pad.PadInput.Device == Shell.Pad.InputDevice.Mouse; }
         Shell.Pad.PadInput.DeviceChanged += SyncHint;
         TreeExiting += () => Shell.Pad.PadInput.DeviceChanged -= SyncHint;
         TreeEntered += () => { Shell.Pad.PadInput.DeviceChanged -= SyncHint; Shell.Pad.PadInput.DeviceChanged += SyncHint; SyncHint(); };
@@ -1059,7 +1059,7 @@ public partial class CharacterView : SubViewportContainer
 
     void FadeIn()
     {
-        if (_hint != null && ShowHint && !_hintSeen && Shell.Pad.PadInput.Device != Shell.Pad.InputDevice.Pad) { _hint.Visible = true; _hint.Modulate = new Color(1, 1, 1, 0.55f); }
+        if (_hint != null && ShowHint && !_hintSeen && Shell.Pad.PadInput.Device == Shell.Pad.InputDevice.Mouse) { _hint.Visible = true; _hint.Modulate = new Color(1, 1, 1, 0.55f); }
         HidePending();
         _fade?.Kill();
         if (!_showcase)
