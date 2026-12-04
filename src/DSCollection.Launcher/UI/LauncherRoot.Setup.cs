@@ -153,7 +153,7 @@ public partial class LauncherRoot
         {
             new("Mods", Game.Ds3, "DS3 mod", HealthStatus.Ok, "Ready: 1-bonfire + 2-build."),
             new("Mods", Game.Ds2, "DS2 mod", HealthStatus.Ok, @"Ready: mods\ds2\pack."),
-            new("Mods", Game.Dsr, "DSR mod", HealthStatus.Ok, @"Ready: mods\dsr."),
+            new("Mods", Game.Dsr, "DS1 mod", HealthStatus.Ok, @"Ready: mods\dsr."),
             new("Mods", Game.Ds3, "me3 (Mod Engine 3)", HealthStatus.Ok, @"Found at mods\me3\bin\me3.exe."),
             new("Mods", Game.Ds2, "DS2 regulation size", HealthStatus.Ok, "10,286,204 bytes of 10,485,728 (0x9FFFE0); 194 KB to spare."),
             new("Offline", null, "Server block in dscboot.dll", HealthStatus.Ok, "dscboot.dll has dsc_block_servers. Each boot confirms the block took hold or closes the game."),

@@ -122,7 +122,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         var r = svc.Create(_f.Dsr, 4);
         output.WriteLine(r.Message);
         Assert.False(r.Ok);
-        Assert.Contains("is a DSR save", r.Message);
+        Assert.Contains("is a DS1 save", r.Message);
         var empty = svc.Create(_f.Ds3, 7);
         Assert.False(empty.Ok);
         Assert.Contains("holds no character", empty.Message);
@@ -291,7 +291,7 @@ public sealed class OneCharacterTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(Path.GetFullPath(_f.Ds2), SaveSyncRecord.Load(_f.AppData, Game.Ds2)!.SavePath);
         var none = await w.RunAsync(new LaunchRequest(Game.Dsr, null, null, null), default);
         Assert.False(none.Ok);
-        Assert.Contains("start DSR once to its title screen", none.Message);
+        Assert.Contains("start DS1 once to its title screen", none.Message);
         _f.AssertRealSavesUnchanged();
     }
 

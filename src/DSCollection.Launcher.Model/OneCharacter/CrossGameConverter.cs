@@ -27,7 +27,7 @@ public sealed record ConvertCandidate(Game Game, ConvertSaveKind Kind, string Sa
     public int MenuPosition => SaveSlots.MenuPosition(Game, Slot);
 
     /// <summary>"Dark Souls III, slot 3 of DS30000.sl2 (Classic)".</summary>
-    public string Where => $"{GameInfo.Of(Game).Short} slot {MenuPosition} of {Path.GetFileName(SavePath)}{(Kind == ConvertSaveKind.Classic ? " (Classic)" : "")}";
+    public string Where => $"{GameInfo.Of(Game).Label} slot {MenuPosition} of {Path.GetFileName(SavePath)}{(Kind == ConvertSaveKind.Classic ? " (Classic)" : "")}";
 }
 
 /// <summary>What the shared character is now, and what bringing one in would do (for the confirm line).</summary>
@@ -178,7 +178,7 @@ public sealed class CrossGameConverter
             if (Blocked(master) is { } why) return new(false, why);
             if (c.Kind == ConvertSaveKind.Collection && master.Links.TryGetValue(c.Game, out var link) && link.Slot == c.Slot
                 && SaveSyncRecord.Load(Dir, c.Game) is { } rec && SamePath(rec.SavePath, c.SavePath))
-                return new(false, $"{c.Name} is {master.Name}'s own {GameInfo.Of(c.Game).Short} copy.");
+                return new(false, $"{c.Name} is {master.Name}'s own {GameInfo.Of(c.Game).Label} copy.");
             var migrator = new Migrator();
             LauncherCharacter other;
             try { other = migrator.Import(ch!, c.Game, cls!); }
@@ -290,7 +290,7 @@ public sealed class CrossGameConverter
 
     ConvertOutcome WithDs3Body(ConvertCandidate c, GameCharacter ch, string cls, bool replace, ISaveWriter? writer)
     {
-        string gs = GameInfo.Of(c.Game).Short;
+        string gs = GameInfo.Of(c.Game).Label;
         if (c.Kind != ConvertSaveKind.Collection) return new(false, $"Only characters in the Collection's {gs} save can become the shared character.");
         if (_one.SaveFor(Game.Ds3) is not { } ds3Save) return new(false, "Start Dark Souls III once from the launcher first, so its Collection save exists.");
         var (template, tp) = _starts.FindTemplate();

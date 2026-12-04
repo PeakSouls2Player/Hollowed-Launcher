@@ -28,7 +28,7 @@ public sealed class LauncherTravelSteps(
             using (p)
             {
                 var r = await GameCloser.CloseAsync(p, savePathOf(game), ct).ConfigureAwait(false);
-                Status?.Invoke($"{GameInfo.Of(game).Short}: {r.Detail} ({r.Took.TotalMilliseconds:0} ms)");
+                Status?.Invoke($"{GameInfo.Of(game).Label}: {r.Detail} ({r.Took.TotalMilliseconds:0} ms)");
                 if (r.Outcome != CloseOutcome.StillRunning) continue;
                 using var wait = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 wait.CancelAfter(ExitTimeout);
@@ -49,7 +49,7 @@ public sealed class LauncherTravelSteps(
                 throw new InvalidOperationException($"{GameInfo.Of(game).Name} is still running; quit it from its menu, then travel again");
             await Task.Delay(200, ct).ConfigureAwait(false);
         }
-        if (listed.ElapsedMilliseconds >= 200) Status?.Invoke($"{GameInfo.Of(game).Short}: process gone after {listed.ElapsedMilliseconds} ms");
+        if (listed.ElapsedMilliseconds >= 200) Status?.Invoke($"{GameInfo.Of(game).Label}: process gone after {listed.ElapsedMilliseconds} ms");
     }
 
     /// <summary>A live process of the game; one that has exited but is still held open by me3 or the launcher does not count.</summary>

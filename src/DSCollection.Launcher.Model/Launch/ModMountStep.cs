@@ -569,7 +569,7 @@ public sealed class ModMountWiring
         return false;
     }
 
-    internal static string Short(Game? game) => game is { } g ? GameInfo.Of(g).Short : "?";
+    internal static string Short(Game? game) => game is { } g ? GameInfo.Of(g).Label : "?";
     static string Arg(Game game) => GameInfo.Of(game).Short.ToLowerInvariant();
 }
 

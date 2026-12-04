@@ -577,7 +577,7 @@ public partial class PlannerPage : Control
         _worlds.AddChild(Summary(report));
         if (report.Lowered.Count > 0)
             _worlds.AddChild(Wrap($"This plan lowers {string.Join(", ", report.Lowered.Select(LauncherPoints.NameOf))} below what the character has now, " +
-                                  "so reaching it needs a respec at Rosaria in DS3 (DS2 and DSR follow the DS3 character).", "ItalicLabel"));
+                                  "so reaching it needs a respec at Rosaria in DS3 (DS2 and DS1 follow the DS3 character).", "ItalicLabel"));
         foreach (var g in BuildPlanner.Games) _worlds.AddChild(WorldCard(report.Games[g], gather.Souls.GetValueOrDefault(g)));
         if (gather.Rows.Count > 0) _worlds.AddChild(GatherCard(gather));
         _worlds.AddChild(Credit());
@@ -846,7 +846,7 @@ public partial class PlannerPage : Control
     {
         // The short line for players; where each number comes from stays one hover away.
         var l = Wrap("Requirements, weights and attack ratings come from each game's installed files. Attack rating is an estimate until checked against the in-game menus.", "DimLabel");
-        l.TooltipText = "Params: DS3 with Bonfire Collection, DS2 with Echoes of Lordran, DSR, plus GearPort's ports for items a game lacks.\n" +
+        l.TooltipText = "Params: DS3 with Bonfire Collection, DS2 with Echoes of Lordran, DS1, plus GearPort's ports for items a game lacks.\n" +
                         "Load, roll, slot and soul curves: the Fextralife, Fandom, wikidot and wiki.gg wikis.";
         l.MouseFilter = MouseFilterEnum.Pass;
         return l;
@@ -885,7 +885,7 @@ public partial class PlannerPage : Control
         _ => s.ToString(),
     };
 
-    static string GameName(Game g) => g switch { Game.Ds3 => "DS3", Game.Ds2 => "DS2", _ => "DSR" };
+    static string GameName(Game g) => g switch { Game.Ds3 => "DS3", Game.Ds2 => "DS2", _ => "DS1" };
 
     static string RollText(Game g, RollClass r) => (g, r) switch
     {

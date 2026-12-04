@@ -63,7 +63,7 @@ public static class MenuSoundCache
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or System.ComponentModel.Win32Exception)
             { gameNotes.Add("sounds: " + ex.Message); }
-            notes?.AddRange(gameNotes.Select(n => $"{GameInfo.Of(game).Short}: {n}"));
+            notes?.AddRange(gameNotes.Select(n => $"{GameInfo.Of(game).Label}: {n}"));
         }
     }
 

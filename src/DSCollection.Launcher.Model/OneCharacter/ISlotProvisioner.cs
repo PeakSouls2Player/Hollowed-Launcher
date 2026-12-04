@@ -63,7 +63,7 @@ public sealed class NoSlotProvisioner : ISlotProvisioner
     public bool Supports(Game game) => false;
 
     public ProvisionResult Provision(ProvisionRequest request) =>
-        ProvisionResult.Refused($"creating a {GameInfo.Of(request.Game).Short} character is not available in this build (no slot provisioner is connected)");
+        ProvisionResult.Refused($"creating a {GameInfo.Of(request.Game).Label} character is not available in this build (no slot provisioner is connected)");
 }
 
 /// <summary>The launcher's own checks of a provisioned file, on top of the provisioner's (the same style as <see cref="SaveVerifier"/>).</summary>
@@ -93,7 +93,7 @@ public static class ProvisionChecks
         after = null;
         var checks = new List<SyncCheck>();
         bool valid = Core.Saves.SaveSlots.IsValid(game, result.Slot);
-        checks.Add(new("provisioned slot number", valid, $"{GameInfo.Of(game).Short} slot {result.Slot}"));
+        checks.Add(new("provisioned slot number", valid, $"{GameInfo.Of(game).Label} slot {result.Slot}"));
         if (!valid) return checks;
         bool wasEmpty = before.All(c => c.Slot != result.Slot);
         checks.Add(new("the slot held no character before", wasEmpty, wasEmpty ? "" : $"slot {result.Slot} holds '{before.First(c => c.Slot == result.Slot).Name}'"));

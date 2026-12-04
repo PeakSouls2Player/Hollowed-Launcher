@@ -30,7 +30,7 @@ public sealed class CharacterLoader
             return new LoadResult([], [$"{Path.GetFileName(path)}: {error}"]);
         var read = _readers.ReadEach(save!);
         var errors = read.Errors.Select(e => e.ToString()).ToList();
-        if (save!.Game != game) errors.Insert(0, $"{Path.GetFileName(path)} is a {GameNames.Short(save.Game)} save");
+        if (save!.Game != game) errors.Insert(0, $"{Path.GetFileName(path)} is a {GameNames.Label(save.Game)} save");
         var characters = new List<LoadedCharacter>();
         foreach (var c in read.Characters)
         {

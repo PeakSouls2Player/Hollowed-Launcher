@@ -76,7 +76,7 @@ public sealed class TravelBackupStepTests : IDisposable
     {
         var r = await Step(running: g => g == Game.Dsr).RunAsync(new LaunchRequest(Game.Ds2, Save(Game.Ds2), 1, null, PlayMode.Classic), default);
         Assert.True(r.Ok);
-        Assert.Contains("DSR is running", r.Message);
+        Assert.Contains("DS1 is running", r.Message);
         Assert.Equal(0, Count(SaveBackups.DirectoryFor(AppData, Game.Dsr)));
         Assert.Equal(1, Count(SaveBackups.DirectoryFor(AppData, Game.Ds2)));
         Assert.Equal(1, Count(TravelBackupStep.ClassicDirectoryFor(AppData, Game.Ds2)));

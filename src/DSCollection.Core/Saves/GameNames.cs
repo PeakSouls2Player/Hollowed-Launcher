@@ -11,6 +11,9 @@ public static class GameNames
     /// <summary>DSR, DS2 or DS3.</summary>
     public static string Short(Game g) => g switch { Game.Dsr => "DSR", Game.Ds2 => "DS2", _ => "DS3" };
 
+    /// <summary>DS1, DS2 or DS3: the name the launcher's pages and the item info screens show a player (<see cref="Short"/> stays the name in files, keys, logs and dsc).</summary>
+    public static string Label(Game g) => g switch { Game.Dsr => "DS1", Game.Ds2 => "DS2", _ => "DS3" };
+
     /// <summary>The full title.</summary>
     public static string Full(Game g) => g switch
     {

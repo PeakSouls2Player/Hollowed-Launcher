@@ -84,7 +84,7 @@ public sealed class TravelBackupStep : IPreLaunchStep
         foreach (var g in GameInfo.All.Select(i => i.Game))
         {
             if (only is Game o && g != o) continue;
-            string gs = GameInfo.Of(g).Short;
+            string gs = GameInfo.Of(g).Label;
             if (IsGameRunning(g)) { run.Warnings.Add($"{gs} is running, so its saves were not backed up"); continue; }
             string? collection = _collectionSave(g);
             if (g != skipCollection && collection != null && !ClassicInPlace(g))
@@ -99,7 +99,7 @@ public sealed class TravelBackupStep : IPreLaunchStep
     void Snap(BackupRun run, Game game, string savePath, string dir, string? stateFrom, string reason, DateTime now)
     {
         if (!File.Exists(savePath)) return;
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         try
         {
             byte[] bytes;

@@ -52,7 +52,7 @@ public sealed class DeferredRecoveryTests : IDisposable
         var mods = Mods();
         var lines = new List<string>();
         mods.DeferredRecovered += l => { lock (lines) lines.Add(l); };
-        Assert.Contains(mods.RecoverAll(), l => l.StartsWith("DSR: Deferred"));
+        Assert.Contains(mods.RecoverAll(), l => l.StartsWith("DS1: Deferred"));
         Assert.True(mods.Status(Game.Dsr).Mounted);
         Assert.True(mods.HasPendingWork); // the close handler must keep the launcher alive now
         await Task.Delay(100);
@@ -63,7 +63,7 @@ public sealed class DeferredRecoveryTests : IDisposable
         await Within(mods.DeferredRecovery(Game.Dsr), "after the game exited");
         Assert.True(mods.Status(Game.Dsr).Clean, string.Join("; ", mods.Status(Game.Dsr).Notes));
         Assert.Equal(before, WiringFixture.Snapshot(_f.Folder(Game.Dsr)));
-        lock (lines) Assert.Contains(lines, l => l.StartsWith("DSR: Unmounted"));
+        lock (lines) Assert.Contains(lines, l => l.StartsWith("DS1: Unmounted"));
         Assert.False(mods.HasPendingWork);
         await mods.WhenIdleAsync().WaitAsync(TimeSpan.FromSeconds(5));
     }

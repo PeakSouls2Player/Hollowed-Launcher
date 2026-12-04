@@ -310,7 +310,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
     {
         Game.Ds3 => "DS3 has no Adaptability: launcher ADP goes half to VIT, half to END (END up to 40).",
         Game.Ds2 => "DS2 has no Luck: launcher LCK goes half to ADP, half to DEX (DEX up to 40). Launcher ADP is DS2's own Adaptability.",
-        _ => "DSR has no equip-load stat or Adaptability: launcher VIT and ADP go half to END, half to RES (RES up to 15). Launcher VGR becomes DSR VIT (HP) and LCK becomes RES.",
+        _ => "DS1 has no equip-load stat or Adaptability: launcher VIT and ADP go half to END, half to RES (RES up to 15). Launcher VGR becomes DS1 VIT (HP) and LCK becomes RES.",
     };
 
     static string RoutesOf(LauncherStat s)
@@ -320,7 +320,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
         {
             var homes = StatTranslator.StatNames(g).Where(n => StatTranslator.HomeOf(g, n) == s).ToList();
             bool guest = StatTranslator.GuestStats(g).Contains(s);
-            string gs = g switch { Game.Ds3 => "DS3", Game.Ds2 => "DS2", _ => "DSR" };
+            string gs = g switch { Game.Ds3 => "DS3", Game.Ds2 => "DS2", _ => "DS1" };
             parts.Add($"{gs}: " + (homes.Count > 0 ? string.Join("/", homes) : guest ? "split between two stats" : "—"));
         }
         return string.Join("\n", parts);

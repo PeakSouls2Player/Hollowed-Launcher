@@ -299,7 +299,7 @@ public sealed class LaunchWiringTests : IDisposable
         var launcher = new GameLauncher(_f.Settings);
         var svc = new OneCharacterService(new CharacterStore(_f.P("store"))) { FindSave = _ => null };   // isolation: never scan the real save folders
         var wiring = LauncherWiring.Install(launcher, svc, () => SteamOnlineState.Failed("test"), mods: mods);
-        Assert.Contains(wiring.Recovered, l => l.StartsWith("DSR: Unmounted"));
+        Assert.Contains(wiring.Recovered, l => l.StartsWith("DS1: Unmounted"));
         Assert.True(mods.Status(Game.Dsr).Clean);
         Assert.Collection(launcher.Steps,
             s => Assert.Same(mods.Step, s),
@@ -328,7 +328,7 @@ public sealed class LaunchWiringTests : IDisposable
         // A focus-in recovery skips the games still in a session; start-up recovers everything.
         Assert.Empty(mods.RecoverAll(except: [Game.Dsr]));
         Assert.True(mods.Status(Game.Dsr).Mounted);
-        Assert.Contains(mods.RecoverAll(), l => l.StartsWith("DSR: Unmounted"));
+        Assert.Contains(mods.RecoverAll(), l => l.StartsWith("DS1: Unmounted"));
         Assert.True(mods.Status(Game.Dsr).Clean);
     }
 

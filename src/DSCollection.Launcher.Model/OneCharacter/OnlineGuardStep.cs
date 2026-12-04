@@ -36,7 +36,7 @@ public sealed class OnlineGuardStep(CharacterStore store, Func<Game, LaunchRoute
     public Task<StepResult> RunAsync(LaunchRequest request, CancellationToken cancel)
     {
         var game = request.Game;
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         var r = route(game);
         if (r != LaunchRoute.Retail)
             return Task.FromResult(StepResult.Done($"{(r == LaunchRoute.SeamlessCoop ? "Seamless Co-op" : "private server")}: not FromSoftware's servers"));

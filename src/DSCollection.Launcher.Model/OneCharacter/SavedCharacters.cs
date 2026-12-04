@@ -104,7 +104,7 @@ public sealed class SavedCharacters
     {
         foreach (var g in ItemCatalog.AllGames)
         {
-            string gs = GameInfo.Of(g).Short;
+            string gs = GameInfo.Of(g).Label;
             if (File.Exists(Path.Combine(_store.Directory, Path.GetFileNameWithoutExtension(SaveSyncRecord.PathFor("", g)) + ".writing.json")))
                 return $"A {gs} save write was not finished. Start the launcher's {gs} once (it finishes the write), then switch.";
             SaveSyncRecord? rec;

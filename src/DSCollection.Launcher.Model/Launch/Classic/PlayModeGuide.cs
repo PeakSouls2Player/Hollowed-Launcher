@@ -46,7 +46,7 @@ public static class PlayModeGuide
         try { inPlace = profiles.Active(game); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or System.Text.Json.JsonException) { inPlace = PlayMode.Collection; }
         bool classicNow = inPlace == PlayMode.Classic;
-        string shortName = GameInfo.Of(game).Short;
+        string shortName = GameInfo.Of(game).Label;
 
         var files = new List<FileLine>();
         foreach (var e in entries)

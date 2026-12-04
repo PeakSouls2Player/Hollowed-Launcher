@@ -150,7 +150,7 @@ public sealed class ProfileSwitch
     public SwitchResult ToClassic(Game game, IReadOnlyList<ClassicEntry> entries)
     {
         var log = new List<string>();
-        if (_isRunning(game)) return SwitchResult.Fail($"{GameInfo.Of(game).Short} is running: close it first", log);
+        if (_isRunning(game)) return SwitchResult.Fail($"{GameInfo.Of(game).Label} is running: close it first", log);
         var state = State(game);
         if (state is { Active: PlayMode.Classic, Phase: SwitchPhase.Stable })
             return new SwitchResult(true, "Classic files already in place", log);
@@ -253,7 +253,7 @@ public sealed class ProfileSwitch
         var state = State(game);
         if (state == null || state is { Active: PlayMode.Collection, Phase: SwitchPhase.Stable })
             return new SwitchResult(true, "Collection files in place", log);
-        if (_isRunning(game)) return SwitchResult.Fail($"{GameInfo.Of(game).Short} is still running in Classic: close it first", log);
+        if (_isRunning(game)) return SwitchResult.Fail($"{GameInfo.Of(game).Label} is still running in Classic: close it first", log);
         return ToCollectionCore(game, state, log);
     }
 
@@ -266,13 +266,13 @@ public sealed class ProfileSwitch
             try
             {
                 if (!NeedsSwitchBack(g)) continue;
-                if (_isRunning(g)) { lines.Add($"{GameInfo.Of(g).Short}: Classic is still running; its files go back after it exits"); continue; }
+                if (_isRunning(g)) { lines.Add($"{GameInfo.Of(g).Label}: Classic is still running; its files go back after it exits"); continue; }
                 var r = ToCollection(g);
-                lines.Add($"{GameInfo.Of(g).Short}: {r.Message}");
+                lines.Add($"{GameInfo.Of(g).Label}: {r.Message}");
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or JsonException)
             {
-                lines.Add($"{GameInfo.Of(g).Short}: {ex.Message}");
+                lines.Add($"{GameInfo.Of(g).Label}: {ex.Message}");
             }
         }
         return lines;

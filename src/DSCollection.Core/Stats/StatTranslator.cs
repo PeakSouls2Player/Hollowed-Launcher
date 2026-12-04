@@ -231,7 +231,7 @@ public static class StatTranslator
             }
             warnings.Add($"{moved - excess} {game} point(s) past 99 moved down the overflow chain ({string.Join(", ", Overflow(game))}).");
             if (excess > 0)
-                warnings.Add($"{excess} {(excess == 1 ? "point" : "points")} could not be placed in {Saves.GameNames.Short(game)} (all stats at 99); its soul level is {excess} below the launcher's.");
+                warnings.Add($"{excess} {(excess == 1 ? "point" : "points")} could not be placed in {Saves.GameNames.Label(game)} (all stats at 99); its soul level is {excess} below the launcher's.");
         }
 
         AddSoftCapHints(game, points, baseline, n, warnings);
@@ -299,9 +299,9 @@ public static class StatTranslator
         {
             case Game.Dsr:
                 if (n[IndexOf(game, "END")] > 40 && guestShare("END") > 0)
-                    warnings.Add($"DSR END {n[IndexOf(game, "END")]} is past the stamina cap (40); launcher VIT/ADP points there add equip load only.");
+                    warnings.Add($"DS1 END {n[IndexOf(game, "END")]} is past the stamina cap (40); launcher VIT/ADP points there add equip load only.");
                 if (n[IndexOf(game, "RES")] > 30)
-                    warnings.Add($"DSR RES {n[IndexOf(game, "RES")]} is past its last soft cap (30); launcher LCK points there add little in DSR.");
+                    warnings.Add($"DS1 RES {n[IndexOf(game, "RES")]} is past its last soft cap (30); launcher LCK points there add little in DS1.");
                 break;
             case Game.Ds2:
                 if (n[IndexOf(game, "DEX")] > 40 && guestShare("DEX") > 0)
@@ -434,7 +434,7 @@ public static class StatTranslator
         if (solved is null || !ToNative(game, solved, baseline).Stats.SequenceEqual(read))
             return Refuse(current, $"{game} respec could not be solved exactly; left unchanged.");
         warnings.Add($"In-game respec in {game} was applied to the master character; the other two games change too. Show the preview before saving.");
-        if (game == Game.Dsr) warnings.Add("DSR has no respec: a DSR stat went down, so the save was edited outside the game.");
+        if (game == Game.Dsr) warnings.Add("DS1 has no respec: a DS1 stat went down, so the save was edited outside the game.");
         return new SyncResult(SyncKind.Respec, solved, warnings);
     }
 

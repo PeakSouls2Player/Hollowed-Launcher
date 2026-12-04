@@ -205,7 +205,7 @@ public sealed class HealthCheckTests : IDisposable
         File.Delete(s.ExePathOf(Game.Dsr));
         File.Delete(Path.Combine(SaveLocations.Root(Game.Ds3, o.SaveRoots!), "0110000100bc614e", "BonfireCollection.sl2"));
         var r = HealthCheck.Run(o with { Steam = () => new SteamOnlineState(SteamMode.Online, "Steam is online", []), IsRunning = g => g == Game.Ds2 });
-        Assert.Equal(HealthStatus.Fail, r.Items.Single(i => i.Title == "DSR game files").Status);
+        Assert.Equal(HealthStatus.Fail, r.Items.Single(i => i.Title == "DS1 game files").Status);
         Assert.Equal(HealthStatus.Fail, r.Items.Single(i => i.Title == "DS3 save").Status);
         Assert.Equal(HealthStatus.Warn, r.Items.Single(i => i.Title == "DS2 game files").Status);
         Assert.Equal(HealthStatus.Ok, r.Items.Single(i => i.Title == "Steam offline mode").Status); // the server block covers it (e7f9b44)

@@ -73,7 +73,7 @@ public static class CrossGameDestinations
     /// </summary>
     public static Pick Resolve(TierTable table, Game game, int id, IReadOnlyCollection<int>? lit)
     {
-        string realm = GameInfo.Of(game).Short;
+        string realm = GameInfo.Of(game).Label;
         // No bonfire picked: the last bonfire, as any Travel. (DS3's row 0 is Firelink Shrine, so 0 is a bonfire there.)
         if (id < 0 || id == 0 && game != Game.Ds3) return new Pick(null, null);
         if (table.Bonfires.FirstOrDefault(b => b.Game == game && b.Id == id) is not { } bonfire)

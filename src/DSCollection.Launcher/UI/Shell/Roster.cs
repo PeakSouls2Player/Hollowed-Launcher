@@ -156,7 +156,7 @@ public sealed class Roster
         try
         {
             var save = SaveLocator.Pick(game, _settings.For(game).SavePath, SaveLocator.Find(game));
-            if (save == null) return (null, $"No {GameInfo.Of(game).Short} save found");
+            if (save == null) return (null, $"No {GameInfo.Of(game).Label} save found");
             var result = new CharacterLoader().Load(game, save.Path);
             if (result.Characters.Count == 0) return (null, result.Errors.FirstOrDefault() ?? "No characters in the save");
             var slot = _settings.For(game).Slot;
@@ -173,7 +173,7 @@ public sealed class Roster
     {
         try
         {
-            if (saveOf(game) is not { } path) return (null, $"No {GameInfo.Of(game).Short} save of its own found");
+            if (saveOf(game) is not { } path) return (null, $"No {GameInfo.Of(game).Label} save of its own found");
             var result = new CharacterLoader().Load(game, path);
             if (result.Characters.Count == 0) return (null, result.Errors.FirstOrDefault() ?? "No characters in the save");
             var slot = ClassicSlotOf(game);

@@ -456,7 +456,7 @@ public sealed class Me3Starter(LauncherSettings settings, string? dataDirectory 
 
     public Process? Start(Game game)
     {
-        if (game != Game.Ds3) throw new InvalidOperationException($"me3 starts DS3 only, not {GameInfo.Of(game).Short}.");
+        if (game != Game.Ds3) throw new InvalidOperationException($"me3 starts DS3 only, not {GameInfo.Of(game).Label}.");
         return Launch().Start();
     }
 }

@@ -449,7 +449,7 @@ public partial class SetupWizard : Control
             body.AddChild(row);
         }
         foreach (var g in _report.Games.Where(g => g.Status != HealthStatus.Ok && g.Fix != null))
-            body.AddChild(Fix(g.Fix!, GameInfo.Of(g.Game).Short));
+            body.AddChild(Fix(g.Fix!, GameInfo.Of(g.Game).Label));
         FixedFor(body, SetupStep.Games);
         if (_report.Libraries.Count > 0)
             body.AddChild(OneLine(Ui.Label($"Searched: {string.Join("  ·  ", _report.Libraries)}", "DimLabel")));
@@ -699,7 +699,7 @@ public partial class SetupWizard : Control
             {
                 3 => "All three games found.",
                 0 => "No game found.",
-                int n => $"{n} of 3 found; missing {string.Join(", ", r.Games.Where(g => !g.Found).Select(g => GameInfo.Of(g.Game).Short))}.",
+                int n => $"{n} of 3 found; missing {string.Join(", ", r.Games.Where(g => !g.Found).Select(g => GameInfo.Of(g.Game).Label))}.",
             },
             SetupStep.Steam => r.Steam.Detail,
             SetupStep.Mods => r.Mods.All(m => m.Status == HealthStatus.Ok) ? "Mods pack, Mod Engine 3 and the server block are ready."
@@ -802,7 +802,7 @@ public partial class SetupWizard : Control
         // The repair lines name what they touched; show the ones that belong to this page.
         string[] keys = step switch
         {
-            SetupStep.Games => ["DS3:", "DS2:", "DSR:", "now plays from", "remembered", "old folder"],
+            SetupStep.Games => ["DS3:", "DS2:", "DS1:", "DSR:", "now plays from", "remembered", "old folder"],
             SetupStep.Steam => ["Steam's record"],
             _ => ["forgot", "Moved "],
         };
@@ -815,7 +815,7 @@ public partial class SetupWizard : Control
         var line = Ui.HBox(10);
         line.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(9, Ok), StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(12, 22), SizeFlagsVertical = SizeFlags.ShrinkBegin });
         // A line that names its game first ("DS3: remembered...") reads "Fixed (DS3): remembered...", not two prefixes in a row.
-        var named = System.Text.RegularExpressions.Regex.Match(text, @"^(DS3|DS2|DSR): ");
+        var named = System.Text.RegularExpressions.Regex.Match(text, @"^(DS3|DS2|DS1|DSR): ");
         var l = Ui.Label(named.Success ? $"Fixed ({named.Groups[1].Value}): {text[named.Length..]}" : "Fixed: " + text, "DimLabel");
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
@@ -850,7 +850,7 @@ public partial class SetupWizard : Control
         dialog.DirSelected += dir =>
         {
             string? problem = FirstRunSetup.UseFolder(env, game, dir);
-            _note = problem ?? $"{info.Short} will play from {dir}.";
+            _note = problem ?? $"{info.Label} will play from {dir}.";
             dialog.QueueFree();
             Rescan();
         };

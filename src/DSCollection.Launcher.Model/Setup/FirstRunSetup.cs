@@ -217,13 +217,13 @@ public static class FirstRunSetup
             // The chosen folder lost the game (moved library, uninstall): point it at the Steam copy, or forget it.
             string id = $"game-folder-{info.Short.ToLowerInvariant()}";
             if (fromSteam != null)
-                repairs.Add(new(id, SetupStep.Games, $"{info.Short}: use the copy in your Steam library",
+                repairs.Add(new(id, SetupStep.Games, $"{info.Label}: use the copy in your Steam library",
                     $"The folder in Options ({configured}) no longer holds the game; {fromSteam} does.",
-                    () => { s.For(info.Game).InstallDir = fromSteam; return $"{info.Short} now plays from {fromSteam}."; }));
+                    () => { s.For(info.Game).InstallDir = fromSteam; return $"{info.Label} now plays from {fromSteam}."; }));
             else
-                repairs.Add(new(id, SetupStep.Games, $"{info.Short}: forget a folder that is gone",
+                repairs.Add(new(id, SetupStep.Games, $"{info.Label}: forget a folder that is gone",
                     $"The folder in Options ({configured}) no longer holds the game.",
-                    () => { s.For(info.Game).InstallDir = null; return $"{info.Short}'s old folder was forgotten; the launcher looks in Steam again."; }));
+                    () => { s.For(info.Game).InstallDir = null; return $"{info.Label}'s old folder was forgotten; the launcher looks in Steam again."; }));
         }
 
         if (fromSteam != null)
@@ -231,8 +231,8 @@ public static class FirstRunSetup
             var found = Found(info, fromSteam, LibraryOf(fromSteam), running);
             // Pin the folder, so a second library or a slow drive is not searched again on every start.
             if (configured == null)
-                repairs.Add(new($"pin-{info.Short.ToLowerInvariant()}", SetupStep.Games, $"{info.Short}: remember where it is",
-                    $"Found in {LibraryOf(fromSteam)}.", () => { s.For(info.Game).InstallDir = fromSteam; return $"{info.Short}: remembered {fromSteam}."; }));
+                repairs.Add(new($"pin-{info.Short.ToLowerInvariant()}", SetupStep.Games, $"{info.Label}: remember where it is",
+                    $"Found in {LibraryOf(fromSteam)}.", () => { s.For(info.Game).InstallDir = fromSteam; return $"{info.Label}: remembered {fromSteam}."; }));
             return found;
         }
 
@@ -252,7 +252,7 @@ public static class FirstRunSetup
                 "The mods from an earlier session are still in place.",
                 "Restart the launcher: it puts the game folder back on start.");
         if (running(info.Game))
-            return new(info.Game, info.Name, folder, exe, where, HealthStatus.Warn, $"{info.Short} is running now.", "Quit it before you travel.");
+            return new(info.Game, info.Name, folder, exe, where, HealthStatus.Warn, $"{info.Label} is running now.", "Quit it before you travel.");
         return new(info.Game, info.Name, folder, exe, where, HealthStatus.Ok, folder);
     }
 
@@ -335,9 +335,9 @@ public static class FirstRunSetup
             string key = info.Short.ToLowerInvariant();
             if (g.SavePath is { Length: > 0 } save && !File.Exists(save))
             {
-                repairs.Add(new($"save-gone-{key}", SetupStep.Character, $"{info.Short}: forget a save that is gone",
+                repairs.Add(new($"save-gone-{key}", SetupStep.Character, $"{info.Label}: forget a save that is gone",
                     $"The save picked in Options ({save}) is not there any more.",
-                    () => { g.SavePath = null; g.Slot = null; return $"{info.Short}: the launcher finds the save by itself again."; }));
+                    () => { g.SavePath = null; g.Slot = null; return $"{info.Label}: the launcher finds the save by itself again."; }));
                 continue;
             }
             // Cross Mode plays BonfireCollection.sl2; DS30000.sl2 is the player's own Classic save and is refused.
