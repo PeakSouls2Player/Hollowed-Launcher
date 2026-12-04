@@ -124,7 +124,7 @@ public sealed class FrameGenStep(
         var pending = FrameGen.PendingRestores();
         if (pending.Count == 0) return "nothing to restore";
         if (!FrameGen.IsTaskInstalled()) return "values to restore, but the FrameGen task is not installed";
-        return string.Join("; ", pending.Select(g => $"{GameNames.Short(g)}: {FrameGenTask.Request(g, false)?.Message ?? "the task did not answer"}"));
+        return string.Join("; ", pending.Select(g => $"{GameNames.Label(g)}: {FrameGenTask.Request(g, false)?.Message ?? "the task did not answer"}"));
     }
 
     Task<StepResult> IPreLaunchStep.RunAsync(LaunchRequest request, CancellationToken cancel) =>

@@ -20,8 +20,8 @@ public sealed class GraphicsStep(Func<GraphicsPresets> presets, Func<bool> insid
         Task.Run(() =>
         {
             var game = request.Game;
-            if (!GameGraphicsConfig.HasFile(game)) return StepResult.Done($"{GameInfo.Of(game).Short}: options live in its save; window styled after it opens");
+            if (!GameGraphicsConfig.HasFile(game)) return StepResult.Done($"{GameInfo.Of(game).Label}: options live in its save; window styled after it opens");
             var line = GameGraphicsConfig.Apply(game, presets().For(game), insideLauncher(), screen());
-            return StepResult.Done($"{GameInfo.Of(game).Short}: {line}");
+            return StepResult.Done($"{GameInfo.Of(game).Label}: {line}");
         }, cancel);
 }

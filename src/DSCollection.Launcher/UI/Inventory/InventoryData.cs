@@ -96,7 +96,7 @@ public static class InventoryData
 
         var ds1 = settings.ResolveDs1ItemSources();
         _ds1MenuDirs = ds1.MenuDirs;
-        if (ds1.GameParams.Count == 0 || ds1.ParamdefBnd == null) Problems[Game.Dsr] = "No DSR GameParam or paramdefs found in the install, so DS1 item numbers are not shown.";
+        if (ds1.GameParams.Count == 0 || ds1.ParamdefBnd == null) Problems[Game.Dsr] = "No DS1 GameParam or paramdefs found in the install, so DS1 item numbers are not shown.";
         else _ds1 = Load(Game.Dsr, () => new Ds1ItemCatalog(ds1.GameParams, ds1.ParamdefBnd, ds1.Msgbnds));
 
         var ds2 = settings.ResolveDs2ItemSources();

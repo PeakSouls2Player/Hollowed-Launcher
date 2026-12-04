@@ -68,6 +68,20 @@ public sealed class Roster
     /// <summary>The Collection's one character: DS3's (the home game). The other saves only supply each world's progress.</summary>
     public LoadedCharacter? Home => Of(Game.Ds3);
 
+    /// <summary>
+    /// The soul level the character has in a world: the one figure the header, Journey and every other page show.
+    /// Classic Mode, the home game and a game that is running: what that game's own character holds. Otherwise the
+    /// shared character's level as that world sees it (its stats carried over, as the Equipment page's "In the other
+    /// worlds" and the next Travel write them), not what that world's save last saw. Null with no character to read.
+    /// </summary>
+    public int? LevelIn(Game game)
+    {
+        var own = Of(game);
+        if (Classic || game == Game.Ds3 || _live.ContainsKey(game)) return own?.Character.SoulLevel;
+        if (Home is { } home && DSCollection.Launcher.Model.Stats.StatSheet.From(home).Games.TryGetValue(game, out var there)) return there.SoulLevel;
+        return own?.Character.SoulLevel;
+    }
+
     /// <summary>Reads all three games in the background; <see cref="Changed"/> fires on the caller's thread via <paramref name="post"/>.</summary>
     public Task RefreshAsync(Action<Action> post) => RefreshAsync(post, onlyIfChanged: false);
 
@@ -156,7 +170,7 @@ public sealed class Roster
         try
         {
             var save = SaveLocator.Pick(game, _settings.For(game).SavePath, SaveLocator.Find(game));
-            if (save == null) return (null, $"No {GameInfo.Of(game).Short} save found");
+            if (save == null) return (null, $"No {GameInfo.Of(game).Label} save found");
             var result = new CharacterLoader().Load(game, save.Path);
             if (result.Characters.Count == 0) return (null, result.Errors.FirstOrDefault() ?? "No characters in the save");
             var slot = _settings.For(game).Slot;
@@ -173,7 +187,7 @@ public sealed class Roster
     {
         try
         {
-            if (saveOf(game) is not { } path) return (null, $"No {GameInfo.Of(game).Short} save of its own found");
+            if (saveOf(game) is not { } path) return (null, $"No {GameInfo.Of(game).Label} save of its own found");
             var result = new CharacterLoader().Load(game, path);
             if (result.Characters.Count == 0) return (null, result.Errors.FirstOrDefault() ?? "No characters in the save");
             var slot = ClassicSlotOf(game);

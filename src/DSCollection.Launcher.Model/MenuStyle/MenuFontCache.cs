@@ -38,7 +38,7 @@ public static class MenuFontCache
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or EndOfStreamException
                                            or NotSupportedException or IndexOutOfRangeException or ArgumentException)
             { gameNotes.Add("font: " + ex.Message); }
-            notes?.AddRange(gameNotes.Select(n => $"{GameInfo.Of(game).Short}: {n}"));
+            notes?.AddRange(gameNotes.Select(n => $"{GameInfo.Of(game).Label}: {n}"));
         }
         Run(Game.Dsr, (dir, n) => BuildDsr(Path.Combine(settings.InstallDirOf(Game.Dsr), "font", "english"), dir, n));
         Run(Game.Ds2, (dir, n) => BuildDs2(Path.Combine(settings.ExeDirOf(Game.Ds2), "font", "English", "FeFont_Big.fontbnd.dcx"), dir, n));

@@ -99,7 +99,7 @@ public sealed class CoreSlotProvisioner : ISlotProvisioner
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or CoreGames.TemplateRefusedException)
         {
             // The contract says "never throws for a refusal"; Core answers its known cases itself, this is the rest.
-            return ProvisionResult.Refused($"the {GameInfo.Of(request.Game).Short} slot could not be created: {ex.GetType().Name}: {ex.Message}");
+            return ProvisionResult.Refused($"the {GameInfo.Of(request.Game).Label} slot could not be created: {ex.GetType().Name}: {ex.Message}");
         }
         var problems = new List<string>(r.Problems);
         var checks = new List<string>(r.Checks);
@@ -140,7 +140,7 @@ public sealed class CoreSlotProvisioner : ISlotProvisioner
     /// </summary>
     static string HowToAnswer(string question, Game game, string savePath, AutoConfirmResult? auto)
     {
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         string why = auto is { Chosen: false } a
             ? $" It was not answered automatically: {(a.Message.StartsWith(NotChosen, StringComparison.Ordinal) ? a.Message[NotChosen.Length..] : a.Message)}."
             : "";
@@ -162,7 +162,7 @@ public sealed class CoreSlotProvisioner : ISlotProvisioner
     public AutoConfirmResult? TryAutoConfirm(Game game, string savePath)
     {
         if (AutoConfirm is not { } policy || AutoConfirmChoice == TemplateAutoConfirm.Off || !Supports(game)) return null;
-        string gs = GameInfo.Of(game).Short, file = System.IO.Path.GetFileName(savePath);
+        string gs = GameInfo.Of(game).Label, file = System.IO.Path.GetFileName(savePath);
         try
         {
             if (File.Exists(Templates.PathFor(game))) return null;   // stored (Core uses it) or damaged (Core asks ReplaceTemplate)
@@ -250,12 +250,12 @@ public sealed class CoreSlotProvisioner : ISlotProvisioner
             var cands = prov.FindTemplates(savePath);
             var cand = slot is int s ? cands.FirstOrDefault(c => c.Slot == s) : cands.FirstOrDefault(c => c.Usable);
             if (cand == null)
-                return (false, slot is int s2 ? $"{GameInfo.Of(game).Short} slot {s2} of {System.IO.Path.GetFileName(savePath)} holds no character"
+                return (false, slot is int s2 ? $"{GameInfo.Of(game).Label} slot {s2} of {System.IO.Path.GetFileName(savePath)} holds no character"
                     : CoreGames.SlotProvisioners.AskText(CoreGames.ProvisionAsk.CreateFreshCharacter, game, savePath));
             if (!cand.Usable) return (false, $"{cand}: it is not a fresh character, so it cannot be the starting point");
             var t = prov.Capture(savePath, cand.Slot);
             Templates.Store(t);
-            return (true, $"stored {t.Id} as the {GameInfo.Of(game).Short} starting point ({Templates.PathFor(game)}); slot {cand.Slot} '{cand.Name}' itself stays as it is");
+            return (true, $"stored {t.Id} as the {GameInfo.Of(game).Label} starting point ({Templates.PathFor(game)}); slot {cand.Slot} '{cand.Name}' itself stays as it is");
         }
         catch (CoreGames.TemplateRefusedException ex) { return (false, ex.Message); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException or IndexOutOfRangeException)

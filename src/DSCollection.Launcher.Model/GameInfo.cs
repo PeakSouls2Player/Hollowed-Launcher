@@ -5,6 +5,9 @@ namespace DSCollection.Launcher.Model;
 /// <summary>Fixed facts about each game: names, Steam app id, executable inside the Steam folder.</summary>
 public sealed record GameInfo(Game Game, string Short, string Name, string SteamAppId, string SteamFolder, string ExeRelative)
 {
+    /// <summary>The name a player reads on the launcher's pages: DS1, DS2 or DS3 (<see cref="Short"/> names folders and files).</summary>
+    public string Label => DSCollection.Core.Saves.GameNames.Label(Game);
+
     public static GameInfo Dsr { get; } = new(Game.Dsr, "DSR", "Dark Souls Remastered", "570940", "DARK SOULS REMASTERED", "DarkSoulsRemastered.exe");
     public static GameInfo Ds2 { get; } = new(Game.Ds2, "DS2", "Dark Souls II: Scholar of the First Sin", "335300", "Dark Souls II Scholar of the First Sin", @"Game\DarkSoulsII.exe");
     public static GameInfo Ds3 { get; } = new(Game.Ds3, "DS3", "Dark Souls III", "374320", "DARK SOULS III", @"Game\DarkSoulsIII.exe");

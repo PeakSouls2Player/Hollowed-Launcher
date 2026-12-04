@@ -43,7 +43,7 @@ public sealed class DifficultyStep(
             else
             {
                 if (AreaScalingRules.For(request.Game) == null)
-                    return StepResult.Done($"{GameInfo.Of(request.Game).Short} has no area rows to scale yet; enemies as shipped");
+                    return StepResult.Done($"{GameInfo.Of(request.Game).Label} has no area rows to scale yet; enemies as shipped");
                 var w = writer ?? Default();
                 if (w == null) return StepResult.Done("difficulty data not found (reinstall the launcher); game files left as they are");
                 log = w.Apply(request.Game, paths, req);

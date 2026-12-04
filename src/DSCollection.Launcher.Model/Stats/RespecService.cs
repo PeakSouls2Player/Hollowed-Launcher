@@ -88,7 +88,7 @@ public sealed class RespecService(CharacterStore store, Func<Game, bool> isGameR
             if (!plan.Changed) return (false, "Nothing to save: the points are where they were.");
             var next = Respec.Apply(master, to);
             store.Save(next);
-            var linked = plan.Games.Where(g => g.Linked).Select(g => GameInfo.Of(g.Game).Short).ToList();
+            var linked = plan.Games.Where(g => g.Linked).Select(g => GameInfo.Of(g.Game).Label).ToList();
             string where = linked.Count switch
             {
                 0 => "Every world gets",

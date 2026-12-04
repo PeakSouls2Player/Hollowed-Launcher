@@ -54,7 +54,7 @@ public sealed class WiringAdversarialTests : IDisposable
         await mods.RunAfterExitAsync(Collection(Game.Dsr), outcome, [], DateTime.UtcNow, findTimeout: TimeSpan.FromMilliseconds(50));
         Assert.True(mods.Status(Game.Dsr).Clean, string.Join("; ", mods.Status(Game.Dsr).Notes));
         Assert.True(mods.MountFor(Game.Dsr, false).Ok);
-        Assert.Contains(mods.RecoverAll(), l => l.StartsWith("DSR: Unmounted"));
+        Assert.Contains(mods.RecoverAll(), l => l.StartsWith("DS1: Unmounted"));
     }
 
     [Fact]

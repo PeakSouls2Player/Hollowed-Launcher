@@ -141,7 +141,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
     /// <summary>Why Classic's files may be in place for <paramref name="game"/>, or null when the Collection's are.</summary>
     internal static string? ClassicProblem(Func<Game, bool>? classicInPlace, string launcherDirectory, Game game)
     {
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         try
         {
             bool inPlace = classicInPlace?.Invoke(game)
@@ -170,7 +170,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
             {
                 // Run cleans up its temp file itself; reaching here means nothing was replaced.
                 report.Problems.Add($"{ex.GetType().Name}: {ex.Message}");
-                r = StepResult.Abort($"save sync failed, {GameInfo.Of(request.Game).Short} save left as it was: {ex.Message}");
+                r = StepResult.Abort($"save sync failed, {GameInfo.Of(request.Game).Label} save left as it was: {ex.Message}");
             }
             report.Ok = r.Ok;
             report.Message = r.Message;
@@ -181,14 +181,14 @@ public sealed class SaveWriteStep : IPreLaunchStep
     StepResult Abort(SaveWriteReport rep, string why)
     {
         rep.Problems.Add(why);
-        return StepResult.Abort($"{why}. The {GameInfo.Of(rep.Game).Short} save was not changed.");
+        return StepResult.Abort($"{why}. The {GameInfo.Of(rep.Game).Label} save was not changed.");
     }
 
     /// <summary>Like <see cref="Abort"/>, the details for the log, with a short plain sentence for the player's screen.</summary>
     StepResult AbortPlain(SaveWriteReport rep, string why, string shown)
     {
         rep.Problems.Add(why);
-        return StepResult.Abort($"{why}. The {GameInfo.Of(rep.Game).Short} save was not changed.") with { Shown = shown };
+        return StepResult.Abort($"{why}. The {GameInfo.Of(rep.Game).Label} save was not changed.") with { Shown = shown };
     }
 
     /// <summary>The screen's words when a slot changed in a way that cannot be matched up with the shared character.</summary>
@@ -207,7 +207,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
     StepResult Run(LaunchRequest request, SaveWriteReport rep, CancellationToken cancel)
     {
         var game = request.Game;
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         var notes = rep.Notes;
 
         // ---- the master and what the launcher last did in this game
@@ -228,8 +228,8 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 continue;
             }
             // Never under a running game, nor over Classic's save in place (it may hold the same bytes as the write).
-            string? left = IsGameRunning(g) ? $"an earlier {GameInfo.Of(g).Short} save write was cut short; it is finished or undone once {GameInfo.Of(g).Name} is closed"
-                : ClassicProblem(ClassicInPlace, _store.Directory, g) is { } cl ? $"an earlier {GameInfo.Of(g).Short} save write was cut short; it is finished or undone once the Collection's files are back ({cl})"
+            string? left = IsGameRunning(g) ? $"an earlier {GameInfo.Of(g).Label} save write was cut short; it is finished or undone once {GameInfo.Of(g).Name} is closed"
+                : ClassicProblem(ClassicInPlace, _store.Directory, g) is { } cl ? $"an earlier {GameInfo.Of(g).Label} save write was cut short; it is finished or undone once the Collection's files are back ({cl})"
                 : PendingSaveWrite.Recover(_store, g, master, notes);
             if (left == null) continue;
             if (g == game) return Abort(rep, left);
@@ -257,7 +257,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
         bool provision = false;
         if (one != null)
         {
-            string home = GameInfo.Of(one.HomeGame).Short;
+            string home = GameInfo.Of(one.HomeGame).Label;
             if (master == null)
                 return game == one.HomeGame
                     ? StepResult.Done($"no character yet: {gs} starts with its own save. Create your character in {gs}, then choose it in the launcher")
@@ -479,7 +479,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
         {
             var orec = SaveSyncRecord.Load(_store.Directory, other, notes);
             if (orec is not { ReadBackPending: true } || !master.Links.ContainsKey(other) || interrupted.Contains(other)) continue;
-            string os = GameInfo.Of(other).Short;
+            string os = GameInfo.Of(other).Label;
             if (CollectionSave.Problem(other, orec.SavePath, CollectionSaveName) is { } wrongOther)
             {
                 notes.Add($"WARNING: {os} was not read back after play: {wrongOther}");
@@ -497,7 +497,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
             if (res.Problem != null) { notes.Add($"WARNING: {os} was not read back after play ({res.Problem}); its progress stays in its save"); rep.Warnings.Add(res.Problem); continue; }
             master = res.Character!;
             caughtUp.Add(orec with { ReadBackPending = false, LastReadUtc = UtcNow(), LastReadSha256 = res.Sha256, SlotSouls = res.SlotSouls, MasterRevision = res.Character!.Revision });
-            notes.Add($"read back {GameInfo.Of(other).Short} (missed after its last session): {(res.Report!.Changed ? string.Join("; ", res.Report.Notes) : "no changes")}");
+            notes.Add($"read back {GameInfo.Of(other).Label} (missed after its last session): {(res.Report!.Changed ? string.Join("; ", res.Report.Notes) : "no changes")}");
         }
 
         // ---- 2. the edited loadout
@@ -798,7 +798,7 @@ public static class CollectionSave
     {
         string? want = nameOf(game);
         if (want == null) return null;
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         if (game == Game.Ds3 && Me3Launch.SavefileNameProblem(want) is { } badName)
             return $"the DS3 Collection save name is refused ({badName.TrimEnd('.')}); set Ds3Savefile back to BonfireCollection.sl2 (or remove it) in the launcher's settings file. No DS3 save is read or written until then";
         string name = Path.GetFileName(savePath);
@@ -821,14 +821,14 @@ public static class CollectionSave
         ? $"Make it once: quit DS3, then copy {Path.Combine(folder, SaveLocations.GameFileName(Game.Ds3))} (Classic's save) to {Path.Combine(folder, name)}. " +
           "Classic's save stays as it is; the copy starts with Classic's characters, and DS3 Cross Mode plays only the copy. " +
           "Then create the character in DS3 Cross Mode (New Game) or choose one of the copy's slots"
-        : $"Start {GameInfo.Of(game).Short} once so it makes {name} in {folder}";
+        : $"Start {GameInfo.Of(game).Label} once so it makes {name} in {folder}";
 
     /// <summary>What a save that <see cref="Problem"/> refuses is, for a message: "Classic's DS3 save, ..." for DS30000.sl2,
     /// else "not the &lt;game&gt; Collection save, ...".</summary>
     public static string WhatItIs(Game game, string savePath) =>
         game == Game.Ds3 && string.Equals(Path.GetFileName(savePath), SaveLocations.GameFileName(Game.Ds3), StringComparison.OrdinalIgnoreCase)
             ? "Classic's DS3 save, which the Collection never reads or writes"
-            : $"not the {GameInfo.Of(game).Short} Collection save, so the Collection does not read or write it";
+            : $"not the {GameInfo.Of(game).Label} Collection save, so the Collection does not read or write it";
 }
 
 /// <summary>Whether the written slot is the one the title screen's Continue loads (the auto-boot presses Continue).</summary>
@@ -1033,7 +1033,7 @@ public sealed record PendingSaveWrite
     /// </summary>
     internal static string? Recover(CharacterStore store, Game game, LauncherCharacter? master, List<string> notes)
     {
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         string jp = PathFor(store.Directory, game);
         PendingSaveWrite? j;
         try

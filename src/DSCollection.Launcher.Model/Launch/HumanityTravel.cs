@@ -43,7 +43,7 @@ public static class HumanityTravel
         if (canonical == null || canonical.Game == game) return plan;
         var want = HumanityCarry.Carry(canonical, game, targetNow);
         if (want.IsHuman == targetNow.IsHuman && (game == Game.Ds3 || want.HollowLevel == targetNow.HollowLevel)) return plan;
-        notes.Add($"{GameInfo.Of(game).Short}: {targetNow.Label} -> {want.Label} (carried from {GameInfo.Of(canonical.Game).Short}, played last: {canonical.Label})");
+        notes.Add($"{GameInfo.Of(game).Label}: {targetNow.Label} -> {want.Label} (carried from {GameInfo.Of(canonical.Game).Label}, played last: {canonical.Label})");
         return plan with { Humanity = want };
     }
 

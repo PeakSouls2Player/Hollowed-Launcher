@@ -147,7 +147,7 @@ public sealed class OneCharacterService
     /// </summary>
     public CreateResult Create(string homeSavePath, int slot, bool replace = false)
     {
-        string hs = GameInfo.Of(HomeGame).Short;
+        string hs = GameInfo.Of(HomeGame).Label;
         string path;
         try { path = Path.GetFullPath(homeSavePath); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return CreateResult.Refused($"'{homeSavePath}' is not a file path ({ex.Message})"); }
@@ -159,7 +159,7 @@ public sealed class OneCharacterService
         try { detected = SaveFiles.Detect(path).Game; }
         catch (Exception ex) when (SaveSyncIo.IsReadFailure(ex)) { return CreateResult.Refused($"{path} cannot be read as a save ({ex.Message})"); }
         if (detected != HomeGame)
-            return CreateResult.Refused($"{Path.GetFileName(path)} is a {GameInfo.Of(detected).Short} save: the character is created in {hs} (the launcher makes the {GameInfo.Of(detected).Short} copy itself)");
+            return CreateResult.Refused($"{Path.GetFileName(path)} is a {GameInfo.Of(detected).Label} save: the character is created in {hs} (the launcher makes the {GameInfo.Of(detected).Label} copy itself)");
         // Only read so far. The character lives in the Collection's save (DS3: the me3 savefile); a slot of Classic's
         // DS30000.sl2 never becomes it.
         if (CollectionSave.Problem(HomeGame, path, CollectionSaveName) is { } wrongSave)
@@ -199,7 +199,7 @@ public sealed class OneCharacterService
         return Adopt(master, origin, [record], replace, (old, archive) =>
             $"'{master.Name}' ({cls}, SL {ch.SoulLevel}, {hs} slot {SaveSlots.MenuPosition(HomeGame, slot)} of {Path.GetFileName(path)}) is your character now" +
             (old != null ? $"; it replaced '{old.Name}' (kept in {archive})" : "") +
-            ". The DSR and DS2 copies are made on their first launch.");
+            ". The DS1 and DS2 copies are made on their first launch.");
     }
 
     /// <summary>
@@ -212,7 +212,7 @@ public sealed class OneCharacterService
     internal CreateResult Adopt(LauncherCharacter master, MasterOrigin origin, IReadOnlyList<SaveSyncRecord> records, bool replace,
         Func<LauncherCharacter?, string?, string> message)
     {
-        string hs = GameInfo.Of(origin.HomeGame).Short;
+        string hs = GameInfo.Of(origin.HomeGame).Label;
         using (_store.Exclusive())
         {
             LauncherCharacter? old = null;
@@ -362,7 +362,7 @@ public sealed class OneCharacterService
         {
             var rec = SaveSyncRecord.Load(_store.Directory, g);
             var h = master.History.GetValueOrDefault(g);
-            string gs = GameInfo.Of(g).Short;
+            string gs = GameInfo.Of(g).Label;
             if (!master.Links.TryGetValue(g, out var link))
             {
                 games.Add(new(g, CopyRole.NotYet, rec?.SavePath, null, false, false, null, null, null,
@@ -388,8 +388,8 @@ public sealed class OneCharacterService
         }
         var state = origin != null && origin.Name == master.Name ? OneCharacterState.Ready : OneCharacterState.LegacyMaster;
         string summary = state == OneCharacterState.Ready
-            ? $"{master.Name}, created in {GameInfo.Of(origin!.HomeGame).Short}; {master.Souls} souls; revision {master.Revision}"
-            : $"{master.Name} was made before the one-character flow (from {string.Join("/", master.Links.Keys.Select(k => GameInfo.Of(k).Short))}); it keeps working. To start over from a {GameInfo.Of(HomeGame).Short} character, create one with replace";
+            ? $"{master.Name}, created in {GameInfo.Of(origin!.HomeGame).Label}; {master.Souls} souls; revision {master.Revision}"
+            : $"{master.Name} was made before the one-character flow (from {string.Join("/", master.Links.Keys.Select(k => GameInfo.Of(k).Label))}); it keeps working. To start over from a {GameInfo.Of(HomeGame).Label} character, create one with replace";
         return new(state, master.Name, master.Revision, master.Souls, origin, games, summary, originProblem);
     }
 

@@ -183,7 +183,7 @@ public sealed class LauncherWiring
         mods == null ? written : request =>
         {
             if (request.Mode == Launch.Classic.PlayMode.Collection)
-                return written(request) is { } why ? why : $"the Collection's mod for {GameInfo.Of(request.Game).Short} is mounted for this launch";
+                return written(request) is { } why ? why : $"the Collection's mod for {GameInfo.Of(request.Game).Label} is mounted for this launch";
             return written(request);
         };
 
@@ -333,7 +333,7 @@ public sealed class FrameGenLaunchStep : IPreLaunchStep, IPostExitStep, ILaunchA
         try
         {
             if (_onSession.TryGetValue(request.Game, out long on) && _sessionOf.TryGetValue(request, out var s) && s.Value != on)
-                return StepResult.Done($"Smooth Motion: a newer {GameInfo.Of(request.Game).Short} launch has its values on (restored after its game exits); nothing to restore");
+                return StepResult.Done($"Smooth Motion: a newer {GameInfo.Of(request.Game).Label} launch has its values on (restored after its game exits); nothing to restore");
             var r = await RestoreInnerAsync(request, cancel).ConfigureAwait(false);
             _onSession.Remove(request.Game);
             return r;

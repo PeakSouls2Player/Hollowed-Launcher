@@ -360,6 +360,7 @@ public partial class LauncherRoot : Control
         AddPage(bonfires);
 
         _map = new MapPage(_roster, _settings, _world);
+        _map.WorldShare = (g, p) => _journey.Completion(g, _roster.Of(g)?.Character, p).Share;
         _map.WorldFocused += SetWorld;
         _map.TravelRequested += RequestTravel;
         _map.GameActive = () => GameSessionActive;

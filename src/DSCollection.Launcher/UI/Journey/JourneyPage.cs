@@ -182,7 +182,7 @@ public partial class JourneyPage : Control, ISectionViews
         _who.Text = $"{live?.Name ?? _roster.Home?.Character.Name ?? "Your character"} in {style.Realm}";
         _since.Text = live == null
             ? $"No {style.Title} save found yet: the figures fill in once the launcher can read one."
-            : $"Read from the save  ·  soul level {live.SoulLevel}{(live.NewGamePlus is > 0 ? $"  ·  NG+{live.NewGamePlus}" : "")}{(t.LastPlayed is { } lp ? $"  ·  last played {lp.LocalDateTime:d MMM yyyy}" : "")}";
+            : $"Soul level {_roster.LevelIn(game) ?? live.SoulLevel}  ·  progress read from the save{(live.NewGamePlus is > 0 ? $"  ·  NG+{live.NewGamePlus}" : "")}{(t.LastPlayed is { } lp ? $"  ·  last played {lp.LocalDateTime:d MMM yyyy}" : "")}";
 
         _strip.QueueFreeChildren();
         _strip.AddChild(Stat("COMPLETED", $"{done.Share * 100:0}%", "Lords felled count for half, bonfires lit and the Steam achievements the save can show for a quarter each."));

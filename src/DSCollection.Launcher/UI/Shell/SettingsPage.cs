@@ -478,9 +478,9 @@ public partial class SettingsPage : Control
     static string DifficultyNote(DSCollection.Core.Difficulty.DifficultyPreset p) => p switch
     {
         DSCollection.Core.Difficulty.DifficultyPreset.Off => "Every game keeps its own enemies and files; area tiers are shown here only.",
-        DSCollection.Core.Difficulty.DifficultyPreset.Tiered => "Enemies as shipped; DSR and DS3 show a tier line under each area name.",
-        DSCollection.Core.Difficulty.DifficultyPreset.Scaled => "Single-player: outgrown DSR/DS3 areas rise to one tier below yours, with the tier line. Never easier.",
-        _ => "Single-player: outgrown DSR/DS3 areas rise to your tier, with the tier line. Never easier.",
+        DSCollection.Core.Difficulty.DifficultyPreset.Tiered => "Enemies as shipped; DS1 and DS3 show a tier line under each area name.",
+        DSCollection.Core.Difficulty.DifficultyPreset.Scaled => "Single-player: outgrown DS1/DS3 areas rise to one tier below yours, with the tier line. Never easier.",
+        _ => "Single-player: outgrown DS1/DS3 areas rise to your tier, with the tier line. Never easier.",
     };
 
     static VBoxContainer Section(VBoxContainer column, string title)

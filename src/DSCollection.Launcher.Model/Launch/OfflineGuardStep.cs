@@ -261,7 +261,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
         $"{SteamOnlineState.HowToGoOffline} " +
         (classic
             ? "Or play Classic offline once and delete that character in the game's load menu; then Classic starts online as usual. "
-            : $"Or set {GameInfo.Of(game).Short} to Seamless Co-op or Private server under Multiplayer. ") +
+            : $"Or set {GameInfo.Of(game).Label} to Seamless Co-op or Private server under Multiplayer. ") +
         "The game was not started.";
 
     /// <summary>
@@ -285,7 +285,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
     /// </summary>
     public static Func<LaunchRequest, string?> LauncherWrittenFrom(CharacterStore store) => request =>
     {
-        string gs = GameInfo.Of(request.Game).Short;
+        string gs = GameInfo.Of(request.Game).Label;
         if (request.Mode == PlayMode.Classic) return ClassicWritten(store.Directory, request.Game);
         if (store.Exists) return "the launcher keeps your character and writes it into the save before the start";
         // No SavePath needed: the save write falls back to the sync record's save (and, one-character flow, a found save).
@@ -311,7 +311,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
     /// </summary>
     public static string? ClassicWritten(string storeDirectory, Game game)
     {
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         string rec = SaveSyncRecord.PathFor(storeDirectory, game);
         if (!File.Exists(rec)) return null;
         var r = SaveSyncRecord.Load(storeDirectory, game);

@@ -69,7 +69,7 @@ public sealed class ReadBackStep : IPostExitStep
     StepResult Run(LaunchRequest request)
     {
         var game = request.Game;
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         LastReport = null;
         LauncherCharacter? master;
         try { master = _store.Load(); }
@@ -117,7 +117,7 @@ public sealed class ReadBackStep : IPostExitStep
     /// <summary>Reads the linked slot of <paramref name="savePath"/> and runs Migrator.ReadBackDetailed. Pure apart from reading the file.</summary>
     internal static CoreResult ReadBackCore(Migrator m, LauncherCharacter master, Game game, string savePath, int retries, TimeSpan delay)
     {
-        string gs = GameInfo.Of(game).Short;
+        string gs = GameInfo.Of(game).Label;
         if (!master.Links.TryGetValue(game, out var link)) return new(null, null, $"the master is not linked to {gs}", null);
         if (!File.Exists(savePath)) return new(null, null, $"{savePath} does not exist", null);
         IReadOnlyList<GameCharacter>? chars = null;

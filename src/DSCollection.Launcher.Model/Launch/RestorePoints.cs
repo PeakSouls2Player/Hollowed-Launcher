@@ -181,7 +181,7 @@ public sealed class RestorePoints
     public RestorePlan Plan(RestorePoint point)
     {
         var plan = new RestorePlan { Point = point };
-        string gs = GameInfo.Of(point.Game).Short;
+        string gs = GameInfo.Of(point.Game).Label;
 
         byte[] bytes;
         try { bytes = File.ReadAllBytes(point.BackupPath); }
@@ -237,7 +237,7 @@ public sealed class RestorePoints
         foreach (var g in ItemCatalog.AllGames.Where(g => g != point.Game))
         {
             var then = plan.Records[g];
-            string ogs = GameInfo.Of(g).Short;
+            string ogs = GameInfo.Of(g).Label;
             // Not synced at that moment but written since: its save goes back to how it was before the launcher first wrote it.
             string? savePath = then?.SavePath ?? SaveSyncRecord.Load(_store.Directory, g)?.SavePath;
             if (savePath == null) continue;
@@ -355,7 +355,7 @@ public sealed class RestorePoints
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                result.Message = $"nothing was restored: the current {GameInfo.Of(s.Game).Short} save could not be backed up first ({ex.Message})";
+                result.Message = $"nothing was restored: the current {GameInfo.Of(s.Game).Label} save could not be backed up first ({ex.Message})";
                 return;
             }
         }
@@ -423,7 +423,7 @@ public sealed class RestorePoints
 
         result.Ok = true;
         string what = GameInfo.Of(point.Game).Name;
-        string others = string.Join(" and ", plan.Saves.Where(s => s.Game != point.Game).Select(s => GameInfo.Of(s.Game).Short));
+        string others = string.Join(" and ", plan.Saves.Where(s => s.Game != point.Game).Select(s => GameInfo.Of(s.Game).Label));
         result.Message = point.Classic
             ? $"{what}'s Classic save is back to {point.Utc.ToLocalTime():MMM d, HH:mm}"
             : !point.HasState

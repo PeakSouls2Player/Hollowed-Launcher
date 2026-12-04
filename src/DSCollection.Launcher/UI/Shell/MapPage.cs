@@ -52,6 +52,12 @@ public partial class MapPage : Control
 
     /// <summary>Set by the launcher: a game is running or starting (the map is not drawn from the level files then).</summary>
     public Func<bool>? GameActive { get; set; }
+
+    /// <summary>
+    /// Set by the launcher: how much of a world is done, as the Journey page counts it (lords, bonfires and the Steam
+    /// achievements the save shows), so that both pages give the same figure. Without it: the checklist's own share.
+    /// </summary>
+    public Func<Game, WorldProgress, double>? WorldShare { get; set; }
     VBoxContainer _detail = null!;
 
     public event Action<Game>? WorldFocused;
@@ -202,7 +208,7 @@ public partial class MapPage : Control
         string bonfires = $"{p.BonfiresLit} of {p.Bonfires} {(_game == Game.Dsr ? "warp bonfires" : "bonfires")} lit";
         _summary.Text = _roster?.Of(_game) == null
             ? $"{nodes.Count} areas  ·  no {style.Title} save read yet"
-            : $"{reached} of {nodes.Count} areas reached  ·  {bonfires}  ·  {p.BossesFelled} of {p.Bosses} lords felled  ·  {p.Completion:P0} done";
+            : $"{reached} of {nodes.Count} areas reached  ·  {bonfires}  ·  {p.BossesFelled} of {p.Bosses} lords felled  ·  {(WorldShare?.Invoke(_game, p) ?? p.Completion):P0} done";
         _elsewhere.Text = _view.Unplaced.Count == 0 ? "" :
             "Beyond the map: " + string.Join(",  ", _view.Unplaced.Select(b => $"{b.Name} ({(b.Felled ? "felled" : "not yet")})"));
 
@@ -339,7 +345,8 @@ public partial class MapPage : Control
         top.AddChild(caption);
         if (p != null && p.Total > 0)
         {
-            var pct = Ui.Label($"{p.Completion:P0}", "Caption", HorizontalAlignment.Right);
+            // A count, not a second percentage: the share of the world done is the summary line's (and the Journey page's).
+            var pct = Ui.Label($"{p.Total - p.Left} of {p.Total}", "Caption", HorizontalAlignment.Right);
             pct.AddThemeFontOverride("font", LauncherTheme.Display);
             pct.AddThemeColorOverride("font_color", LauncherTheme.Accent);
             top.AddChild(pct);

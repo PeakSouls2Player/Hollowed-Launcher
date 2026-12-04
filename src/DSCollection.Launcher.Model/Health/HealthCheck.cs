@@ -86,7 +86,7 @@ public static class HealthCheck
 
         // ---------------------------------------------------------------- games
         foreach (var info in GameInfo.All)
-            Guard(Add, "Games", info.Game, $"{info.Short} game files", () => GameFiles(s, info, running(info.Game)));
+            Guard(Add, "Games", info.Game, $"{info.Label} game files", () => GameFiles(s, info, running(info.Game)));
 
         // ---------------------------------------------------------------- mods
         if (!cross)
@@ -95,7 +95,7 @@ public static class HealthCheck
         {
             var sources = new ModSources(s.ModSourceRoots(), data);
             foreach (var info in GameInfo.All)
-                Guard(Add, "Mods", info.Game, $"{info.Short} mod", () => ModSource(sources, info.Game));
+                Guard(Add, "Mods", info.Game, $"{info.Label} mod", () => ModSource(sources, info.Game));
             Guard(Add, "Mods", Game.Ds3, "me3 (Mod Engine 3)", () =>
             {
                 string me3 = s.Me3Options().Me3Exe;
@@ -124,7 +124,7 @@ public static class HealthCheck
         try { scan = SaveLocations.ScanAll(roots); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         foreach (var info in GameInfo.All)
-            Guard(Add, "Saves", info.Game, $"{info.Short} save", () => Save(s, info, scan, cross, roots, data));
+            Guard(Add, "Saves", info.Game, $"{info.Label} save", () => Save(s, info, scan, cross, roots, data));
         if (cross)
             Guard(Add, "Saves", null, "Your character", () =>
             {
@@ -182,7 +182,7 @@ public static class HealthCheck
 
     static string ModFix(Game game) => game switch
     {
-        Game.Dsr => "The DSR mod files are missing from this install. Reinstall the launcher to restore them.",
+        Game.Dsr => "The DS1 mod files are missing from this install. Reinstall the launcher to restore them.",
         Game.Ds2 => "The Echoes of Lordran mod files are missing from this install. Reinstall the launcher to restore them.",
         _ => "The Bonfire Collection mod files are missing from this install. Reinstall the launcher to restore them.",
     };
@@ -271,7 +271,7 @@ public static class HealthCheck
         }
         var found = scan == null ? null : SaveLocations.Pick(g, configured, scan, includeModSaves: g == Game.Ds3);
         if (found == null)
-            return new("", null, "", HealthStatus.Warn, $"No {info.Short} save was found under {SaveLocations.Root(g, roots)}.",
+            return new("", null, "", HealthStatus.Warn, $"No {info.Label} save was found under {SaveLocations.Root(g, roots)}.",
                 cross ? $"Start {info.Name} once through Steam (offline) so it makes its save folder; the launcher fills it from your character."
                       : $"Start {info.Name} once through Steam so it makes its save.");
         return Ok($"{found.Path}.");

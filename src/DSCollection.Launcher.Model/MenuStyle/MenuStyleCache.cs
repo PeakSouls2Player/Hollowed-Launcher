@@ -43,7 +43,7 @@ public static class MenuStyleCache
             var gameNotes = new List<string>();
             try { Build(GameStyle.For(game), MenuDirs(settings, game), DirectoryFor(root, game), gameNotes); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { gameNotes.Add(ex.Message); }
-            notes?.AddRange(gameNotes.Select(n => $"{GameInfo.Of(game).Short}: {n}"));
+            notes?.AddRange(gameNotes.Select(n => $"{GameInfo.Of(game).Label}: {n}"));
         }
     }
 

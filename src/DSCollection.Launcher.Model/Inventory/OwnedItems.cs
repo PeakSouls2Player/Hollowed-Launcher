@@ -46,7 +46,7 @@ public static class OwnedItems
     /// <summary>The inventory of <paramref name="character"/> (held and in storage), or a note when there is none.</summary>
     public static GameInventory From(Game game, GameCharacter? character, string? problem, ItemCatalog? catalog, EquipmentRules? rules = null)
     {
-        if (character == null) return new GameInventory(game, [], problem ?? $"No {GameNames.Short(game)} character read");
+        if (character == null) return new GameInventory(game, [], problem ?? $"No {GameNames.Label(game)} character read");
         var equipped = EquippedIds(character.Equipped);
         var items = new List<OwnedItem>(character.Inventory.Count);
         for (int i = 0; i < character.Inventory.Count; i++)

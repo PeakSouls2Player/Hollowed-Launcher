@@ -69,5 +69,5 @@ public static class Respec
         string.Join(", ", Enum.GetValues<LauncherStat>().Where(s => from[s] != to[s])
             .Select(s => $"{LauncherPoints.NameOf(s)} {(to[s] > from[s] ? "+" : "")}{to[s] - from[s]}"));
 
-    static string GameShort(Game g) => g switch { Game.Ds3 => "DS3", Game.Ds2 => "DS2", _ => "DSR" };
+    static string GameShort(Game g) => g switch { Game.Ds3 => "DS3", Game.Ds2 => "DS2", _ => "DS1" };
 }

@@ -32,7 +32,7 @@ public static class MenuPictureCache
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                notes?.Add($"{GameInfo.Of(game).Short}: pictures: {ex.Message}");
+                notes?.Add($"{GameInfo.Of(game).Label}: pictures: {ex.Message}");
             }
         }
         return (bonfires, areas);
