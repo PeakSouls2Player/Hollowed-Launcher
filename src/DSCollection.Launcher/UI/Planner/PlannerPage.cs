@@ -87,7 +87,7 @@ public partial class PlannerPage : Control
         }
 
         var col = Ui.VBox(14);
-        var margin = _codex != null ? Ui.Margin(col, 0, 4, 0, 0) : Ui.Margin(col, 96, 36, 96, 28);
+        var margin = _codex != null ? Ui.Margin(col, 0, 4, 0, 0) : Ui.Margin(col, 96, 30, 96, 28);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
         col.AddChild(Header());

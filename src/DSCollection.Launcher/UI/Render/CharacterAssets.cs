@@ -50,8 +50,8 @@ public static class CharacterAssets
         if (dirs.Count == 0 || regulation == null)
         {
             Problem = dirs.Count == 0
-                ? "Dark Souls III's character models were not found. Check the Dark Souls III install folder in Settings > Games to show the real model."
-                : "Dark Souls III's game data (Data0.bdt) was not found. Check the Dark Souls III install folder in Settings > Games to show the real model.";
+                ? "Dark Souls III's character models were not found. Check the Dark Souls III install folder in Options > Games to show the real model."
+                : "Dark Souls III's game data (Data0.bdt) was not found. Check the Dark Souls III install folder in Options > Games to show the real model.";
             return;
         }
         _ds2 = new(() =>

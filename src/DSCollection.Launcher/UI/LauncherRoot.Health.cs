@@ -38,6 +38,6 @@ public partial class LauncherRoot
         if (failures.Count == 0) return null;
         return $"{GameInfo.Of(game).Name} was not started: the health check found {(failures.Count == 1 ? "a problem" : $"{failures.Count} problems")}.\n" +
             string.Join("\n", failures.Select(i => $"{i.Title}: {i.Detail}" + (i.Fix is { } f ? $"\nFix: {f}" : ""))) +
-            "\nSettings > Health check lists everything.";
+            "\nOptions > Health check lists everything.";
     }
 }

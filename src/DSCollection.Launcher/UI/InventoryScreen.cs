@@ -30,6 +30,10 @@ public partial class InventoryScreen : Control
     Game Home => _live ?? (_mode == PlayMode.Classic ? _classicGame : Game.Ds3);
     /// <summary>A game's own character is shown, read-only: Classic Mode, or over a running game (<see cref="ShowLive"/>).</summary>
     bool OwnView => _mode == PlayMode.Classic || _live != null;
+    /// <summary>Over a running game that takes equipment changes (its DLL said "equip"): EQUIP / Remove change it in the game.</summary>
+    bool LiveEdits => _live is Game g && EquipSlotInGame != null && EquipsInGame?.Invoke(g) == true;
+    /// <summary>Nothing on the page can be changed: Classic Mode's saves, or a running game that takes no changes.</summary>
+    bool ReadOnly => OwnView && !LiveEdits;
 
     // Classic Mode (each game its own characters): a game switcher, the game's own save, nothing editable.
     PlayMode _mode;
@@ -149,7 +153,9 @@ public partial class InventoryScreen : Control
     {
         bool classic = _mode == PlayMode.Classic, own = OwnView;
         ModeStyle.PaintInfo(_modeInfo, _mode, _live is Game live
-            ? $"Live from {GameInfo.Of(live).Name}: what your character has on and carries in the game right now. Change it in the game's own menus; it shows here at once and travels with you. {SharedBoxService.WaitsFor(live)}"
+            ? LiveEdits
+                ? $"Live from {GameInfo.Of(live).Name}: what your character has on and carries in the game right now. Pick a slot and EQUIP: it changes inside the game at once and travels with you."
+                : $"Live from {GameInfo.Of(live).Name}: what your character has on and carries in the game right now. Change it in the game's own menus; it shows here at once and travels with you. {SharedBoxService.WaitsFor(live)}"
             : classic
             ? "Each of the three games keeps its own characters. Shown as their saves hold them; nothing here changes them."
             : "One character shared across all three games. Changes here travel with it.");
@@ -161,8 +167,8 @@ public partial class InventoryScreen : Control
         _otherSave.Visible = !own;
         _presentationRow.Visible = !own;
         if (_live != null) _characterPicker.Visible = false;
-        _characterPicker.TooltipText = classic ? $"{ModeStyle.Short(_classicGame)}'s default character in Classic Mode (every page shows it; also in Settings)" : "Character slot in your DS3 save";
-        _equip.Visible = _unequip.Visible = !own;
+        _characterPicker.TooltipText = classic ? $"{ModeStyle.Short(_classicGame)}'s default character in Classic Mode (every page shows it; also in Options)" : "Character slot in your DS3 save";
+        _equip.Visible = _unequip.Visible = !ReadOnly;
         if (_loadouts.GetParent() is Control loadouts) loadouts.Visible = !own;
         // Back in Cross Mode the shared character is drawn on the body last chosen below the stage.
         if (!own && _presentation.FirstOrDefault(kv => kv.Value.ButtonPressed) is { Value: not null, Key: var shown } && shown != _view.Presentation) SetPresentation(shown);
@@ -293,23 +299,29 @@ public partial class InventoryScreen : Control
         return column;
     }
 
+    /// <summary>Space between the save picker's foot and the top of the character's frame.</summary>
+    const float PickerAir = 12;
+
     Control BuildCenter()
     {
         // The middle pane: where the character is framed (the view itself lies behind the whole page, BuildLayout). The
         // pane lets the pointer through to the view under it. The caption sits above the body switch (which lies over the
         // pane's foot), not under the page's bottom edge.
         var stage = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        // Top: the DS3 character slot and save.
+        var top = Ui.HBox(8);
+        // The character is framed in the stage below the picker row (with a little air), its foot where it was: framed in the
+        // whole stage, the head stood behind the slot picker and the save buttons. A tall crown may still reach up behind them.
         void Reframe()
         {
             if (!IsInstanceValid(_view) || !_view.IsInsideTree() || !stage.IsInsideTree()) return;
             var at = _view.GetGlobalTransform().AffineInverse() * stage.GetGlobalTransform();
-            _view.Frame = new Rect2(at.Origin, stage.Size);
+            float skip = top.IsInsideTree() ? Mathf.Clamp(top.Position.Y + top.Size.Y + PickerAir, 0, stage.Size.Y * 0.5f) : 0;
+            _view.Frame = new Rect2(at * new Vector2(0, skip), new Vector2(stage.Size.X, stage.Size.Y - skip));
         }
         stage.ItemRectChanged += Reframe;
         _view.ItemRectChanged += Reframe;
-
-        // Top: the DS3 character slot and save.
-        var top = Ui.HBox(8);
+        top.ItemRectChanged += Reframe;
         top.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         top.OffsetTop = 16;
         top.OffsetLeft = 16;
@@ -441,7 +453,7 @@ public partial class InventoryScreen : Control
         _equip.AddThemeFontSizeOverride("font_size", 15);
         _equip.Pressed += () => { if (_highlighted != null) EquipItem(_highlighted); };
         _unequip = new Button { Text = "Remove", Disabled = true };
-        _unequip.Pressed += () => { if (_selectedSlot is EquipSlot s && _draft != null) _draft.Unequip(s); };
+        _unequip.Pressed += () => { if (_selectedSlot is EquipSlot s && _draft != null) RemoveFrom(s); };
         _inspect = new Button { Text = "Inspect", Disabled = true, TooltipText = "Turn the item alone on the stage" };
         _inspect.Pressed += InspectHighlighted;
         buttons.AddChild(_equip);
@@ -558,15 +570,6 @@ public partial class InventoryScreen : Control
     {
         if (!ok) LoadCharacters();   // a switch that worked has already reloaded the page (CharacterSwitched)
         ShowPickNote(ok ? message : $"{message}  Still playing the character shown.");
-    }
-
-    /// <summary>At start-up, once the shared characters are known: show the one in play (switches reload through CharacterSwitched).</summary>
-    public void SharedCharacterChanged()
-    {
-        if (_mode == PlayMode.Classic || _name == null) return;
-        // Already showing it (the usual start-up case): the save is not read again.
-        if (_current != null && ActiveSharedSlot() is { } inPlay && inPlay.Slot == _current.Character.Slot && SameSave(inPlay.SavePath, _current.SavePath)) return;
-        LoadCharacters();
     }
 
     static bool SameSave(string? a, string b)
@@ -703,7 +706,7 @@ public partial class InventoryScreen : Control
                     tile.MouseEntered += () => HoverSlot(s);
                     tile.GuiInput += e =>
                     {
-                        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && !OwnView) _draft?.Unequip(s);
+                        if (e is InputEventMouseButton { ButtonIndex: MouseButton.Right, Pressed: true } && !ReadOnly && _draft?[s] != null) RemoveFrom(s);
                     };
                     _slotTiles[slot] = tile;
                     tiles.AddChild(tile);
@@ -919,14 +922,23 @@ public partial class InventoryScreen : Control
     void Highlight(InventoryItem? item)
     {
         _highlighted = item;
-        _equip.Disabled = item == null || _selectedSlot == null || (_selectedSlot is EquipSlot s && _draft?[s] == item);
+        _equip.Disabled = item == null || _selectedSlot == null || (_selectedSlot is EquipSlot s && _draft?[s] == item)
+            // Over a running game: only the slots its equip calls take (spells stay in its own menu).
+            || (_live is Game g && _selectedSlot is EquipSlot ls && LiveEquipSlots.IndexOf(g, ls) == null);
         _inspect.Disabled = item == null || CharacterAssets.Ds3Row(Home, item) == null || item.Category is not (ItemCategory.Weapon or ItemCategory.Armor);
         ShowDetail(item);
     }
 
     void EquipItem(InventoryItem item)
     {
-        if (_draft == null || OwnView || _selectedSlot is not EquipSlot slot) return;
+        if (_draft == null || _selectedSlot is not EquipSlot slot) return;
+        if (LiveEdits)
+        {
+            // The game puts it on; its next equip message shows it here (ShowLive).
+            if (_draft[slot] != item && _rules.Fits(_draft.Game, slot, item)) ApplyInGame(slot, item);
+            return;
+        }
+        if (OwnView) return;
         if (!_draft.Equip(slot, item)) return;
         RefreshPreview();
         // Back to the slot, as in the game.
@@ -1155,7 +1167,7 @@ public partial class InventoryScreen : Control
             title.CustomMinimumSize = new Vector2(100, 0);
             row.AddChild(title);
             row.AddChild(Ui.Label($"SL {view.SoulLevel}", "ValueLabel"));
-            var line = Ui.Label(string.Join("  ", view.Stats.Select(kv => $"{kv.Key} {kv.Value}")), "DimLabel");
+            var line = Ui.Label(string.Join("  ", view.Stats.Select(kv => $"{kv.Key}{(char)0xA0}{kv.Value}")), "DimLabel");
             line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             line.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(line);
@@ -1189,7 +1201,7 @@ public partial class InventoryScreen : Control
         _statusBody.AddChild(Ui.Margin(Ui.Label("JOURNEY", "Caption"), 0, 10, 0, 0));
         var journey = new List<string> { $"{ch.Souls:N0} souls" };
         if (ch.Deaths is int deaths) journey.Add($"{deaths} deaths");
-        journey.Add($"{ch.BossesDefeated.Count} lords felled");
+        journey.Add(ch.BossesDefeated.Count == 1 ? "1 lord felled" : $"{ch.BossesDefeated.Count} lords felled");
         if (ch.PlayTimeSeconds is int t) journey.Add(Roster.PlayTime(t));
         _statusBody.AddChild(Ui.Label(string.Join("  ·  ", journey), "BodyLabel"));
         if (sheet.Points == null && sheet.Notes.Count > 0)
@@ -1268,6 +1280,48 @@ public partial class InventoryScreen : Control
     /// (its sync record); set by the root. Classic Mode uses <see cref="ClassicSaveOf"/> / <see cref="ClassicSlotOf"/>.
     /// </summary>
     public Func<Game, (string Path, int Slot)?> LiveSlotOf { get; set; } = _ => null;
+
+    /// <summary>Whether a running game takes equipment changes from the launcher (set by the root).</summary>
+    public Func<Game, bool>? EquipsInGame { get; set; }
+
+    /// <summary>
+    /// Puts an item into a slot inside the running game, or (item null) takes off the slot's piece (the last argument),
+    /// through the game's own equip calls; runs off the main thread (set by the root).
+    /// </summary>
+    public Func<Game, EquipSlot, InventoryItem?, InventoryItem?, (bool Ok, string Message)>? EquipSlotInGame { get; set; }
+
+    bool _liveApplying;
+
+    /// <summary>Remove: from the draft, or over a running game inside the game.</summary>
+    void RemoveFrom(EquipSlot slot)
+    {
+        if (_draft == null) return;
+        if (LiveEdits) { if (_draft[slot] != null) ApplyInGame(slot, null); return; }
+        if (!OwnView) _draft.Unequip(slot);
+    }
+
+    /// <summary>One change inside the running game, off the main thread; the answer goes in the status line.</summary>
+    void ApplyInGame(EquipSlot slot, InventoryItem? item)
+    {
+        if (_liveApplying || _live is not Game game || EquipSlotInGame is not { } apply || _draft == null) return;
+        if (LiveEquipSlots.IndexOf(game, slot) == null) { SetStatus($"{slot.Label} is set in {GameInfo.Of(game).Name}'s own menu."); return; }
+        var worn = _draft[slot];
+        _liveApplying = true;
+        SetStatus(item != null ? $"Putting on {ItemText(item)} in {GameInfo.Of(game).Name}…" : $"Taking off {(worn != null ? ItemText(worn) : slot.Label)} in {GameInfo.Of(game).Name}…");
+        _ = Task.Run(() =>
+        {
+            (bool Ok, string Message) r;
+            try { r = apply(game, slot, item, worn); }
+            catch (Exception ex) { r = (false, $"Not changed: {ex.Message}"); }
+            Callable.From(() =>
+            {
+                _liveApplying = false;
+                if (!IsInstanceValid(this)) return;
+                SetStatus(r.Message);
+                if (r.Ok && _slotTiles.TryGetValue(slot, out var tile) && item != null) tile.GrabFocus();
+            }).CallDeferred();
+        });
+    }
 
     /// <summary>The game whose live equipment the page shows, or null.</summary>
     public Game? LiveGame => _live;

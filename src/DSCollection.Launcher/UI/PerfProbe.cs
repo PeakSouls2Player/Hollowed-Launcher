@@ -283,7 +283,10 @@ public partial class PerfProbe : Node
         {
             double each = double.TryParse(System.Environment.GetEnvironmentVariable("DSC_PERF_EACH"), NumberStyles.Float, CultureInfo.InvariantCulture, out var e) ? e : 4;
             _plan.Enqueue(("Home", 8));
-            foreach (var p in Pages) if (p != "Home" && p != "PvP") _plan.Enqueue((p, each));
+            // DSC_PERF_TOUR_LOOPS=<n> (stress runs): the walk n times over, so memory or frame time that grows per visit shows.
+            int loops = int.TryParse(System.Environment.GetEnvironmentVariable("DSC_PERF_TOUR_LOOPS"), out var l) ? Math.Clamp(l, 1, 100) : 1;
+            for (int loop = 0; loop < loops; loop++)
+                foreach (var p in Pages) if (p != "Home" && p != "PvP") _plan.Enqueue((p, each));
             _plan.Enqueue(("Home", 8));
         }
         else _plan.Enqueue(("Home", 10));

@@ -77,6 +77,7 @@ public partial class ItemIcons : Node
         {
             var img = Image.LoadFromFile(file);
             var tex = img == null || img.IsEmpty() ? null : ImageTexture.CreateFromImage(img);
+            if (tex != null) tex.ResourceName = "3d:" + key;   // where the picture came from (DSC_ICON_AUDIT)
             _memory[key] = tex;
             if (tex != null) ready(tex);
             return;
@@ -96,7 +97,7 @@ public partial class ItemIcons : Node
             {
                 var (key, game, item) = _queue.Dequeue();
                 Texture2D? tex = null;
-                try { tex = await Render(game, item); }
+                try { tex = await Render(game, item); if (tex != null) tex.ResourceName = "3d:" + key; }
                 catch (Exception ex) { GD.PushWarning($"Item icon {key}: {ex.Message}"); }
                 _memory[key] = tex;
                 if (tex != null && _waiting.TryGetValue(key, out var callbacks))

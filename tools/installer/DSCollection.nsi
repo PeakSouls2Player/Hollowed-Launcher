@@ -129,7 +129,12 @@ Section "${APP} (required)" SecApp
 SectionEnd
 
 Section "Desktop shortcut" SecDesktop
-  CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
+  ; A shortcut of the same name that is already there (an older install's, or one the player made) is left as it is,
+  ; and only a shortcut this installer made is removed by the uninstaller.
+  ${IfNot} ${FileExists} "$DESKTOP\${APP}.lnk"
+    CreateShortcut "$DESKTOP\${APP}.lnk" "$INSTDIR\${EXE}"
+    WriteRegDWORD HKCU "${UNINST_KEY}" "DesktopShortcut" 1
+  ${EndIf}
 SectionEnd
 
 Section "Mods pack (from ${MODS_ZIP})" SecMods
@@ -233,7 +238,10 @@ Section "Uninstall"
   Delete "$SMPROGRAMS\${APP}\${APP}.lnk"
   Delete "$SMPROGRAMS\${APP}\Uninstall ${APP}.lnk"
   RMDir "$SMPROGRAMS\${APP}"
-  Delete "$DESKTOP\${APP}.lnk"
+  ReadRegDWORD $0 HKCU "${UNINST_KEY}" "DesktopShortcut"
+  ${If} $0 == 1
+    Delete "$DESKTOP\${APP}.lnk"
+  ${EndIf}
   DeleteRegKey HKCU "${UNINST_KEY}"
 
   ${If} $RemoveData == ${BST_CHECKED}

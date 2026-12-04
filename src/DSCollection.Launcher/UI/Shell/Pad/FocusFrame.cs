@@ -32,6 +32,9 @@ public partial class FocusFrame : Control
             if (!_placed || _alpha < 0.05f) { _rect = target; _placed = true; }
             _target = target;
         }
+        // Focus went to a control that draws its own (Home's menu, a text box): the corners go at once instead of
+        // fading over it for a few frames where the last control was.
+        if (!show && focus != null && !Wants(focus)) _alpha = 0;
         _alpha = Mathf.MoveToward(_alpha, show && _target.HasArea() ? 1 : 0, dt * 6);
         float k = 1 - Mathf.Exp(-18 * dt);
         _rect = new Rect2(_rect.Position.Lerp(_target.Position, k), _rect.Size.Lerp(_target.Size, k));

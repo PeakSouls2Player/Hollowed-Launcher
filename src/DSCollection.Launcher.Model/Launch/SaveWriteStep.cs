@@ -184,6 +184,17 @@ public sealed class SaveWriteStep : IPreLaunchStep
         return StepResult.Abort($"{why}. The {GameInfo.Of(rep.Game).Short} save was not changed.");
     }
 
+    /// <summary>Like <see cref="Abort"/>, the details for the log, with a short plain sentence for the player's screen.</summary>
+    StepResult AbortPlain(SaveWriteReport rep, string why, string shown)
+    {
+        rep.Problems.Add(why);
+        return StepResult.Abort($"{why}. The {GameInfo.Of(rep.Game).Short} save was not changed.") with { Shown = shown };
+    }
+
+    /// <summary>The screen's words when a slot changed in a way that cannot be matched up with the shared character.</summary>
+    static string SlotChangedText(Game game) =>
+        $"Your character in {GameInfo.Of(game).Name} changed in a way the launcher could not match up safely, so Travel stopped before changing anything. The details are in the launcher log.";
+
     StepResult RunAndClean(LaunchRequest request, SaveWriteReport rep, CancellationToken cancel)
     {
         try { return Run(request, rep, cancel); }
@@ -266,7 +277,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 notes.Add($"{gs} save found at {found}");
             }
             if (savePath == null)
-                return Abort(rep, $"no {gs} save file is known: start {gs} once to its title screen so that it makes its save file, then set the save in Settings");
+                return Abort(rep, $"no {gs} save file is known: start {gs} once to its title screen so that it makes its save file, then set the save in Options");
         }
         else if (savePath == null || slot == null)
         {
@@ -434,6 +445,23 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 if (!DiscardUnsyncedChanges && describesLink && current.Souls != known!.SlotSouls)
                     return Abort(rep, $"{gs} slot {Menu(game, slot.Value)} holds {current.Souls} souls but the launcher left {known.SlotSouls} there, and the master has changed in another game since, so the slot cannot be read back: writing it would lose those souls (it was played outside the launcher?)");
                 notes.Add($"{gs} slot {Menu(game, slot.Value)} was written at revision {link.AtRevision}; the master is at {master.Revision} (it changed in another game since), so it is written over, not read back");
+                // Items that changed in the slot since it was written (played outside the launcher, or a read-back that never
+                // ran) are folded into the master first, as changes against what was written, so writing over the slot loses
+                // nothing (Michael, 2026-12-03: DS2 slot 6 had "changed" and Travel stopped with Migrator's text on screen).
+                if (!DiscardUnsyncedChanges)
+                {
+                    int at = link.AtRevision;
+                    var rc = m.ReconcileStaleItems(master, game, current);
+                    if (rc.Problems.Count > 0)
+                        return AbortPlain(rep, $"{gs} slot {Menu(game, slot.Value)} changed since the launcher last wrote it and cannot be matched up: {string.Join("; ", rc.Problems)}",
+                            SlotChangedText(game));
+                    if (rc.Changed)
+                    {
+                        master = rc.Character;
+                        rep.ReadBackChanged = true;
+                        notes.Add($"{gs} slot {Menu(game, slot.Value)} changed since it was written at revision {at}: folded into the master first ({string.Join("; ", rc.Notes)})");
+                    }
+                }
             }
             loadoutApplies = true;
         }
@@ -499,7 +527,12 @@ public sealed class SaveWriteStep : IPreLaunchStep
         var (plan, report) = m.Plan(master, game, slot.Value, existing, options);
         rep.Lossy.AddRange(report.Lossy.Select(l => l.ToString()));
         rep.NeedsInGameCheck.AddRange(report.NeedsInGameCheck);
-        if (!report.Ok || report.Committed == null) return Abort(rep, $"plan for {gs} slot {Menu(game, slot.Value)} refused: {string.Join("; ", report.Problems)}");
+        if (!report.Ok || report.Committed == null)
+        {
+            string why = $"plan for {gs} slot {Menu(game, slot.Value)} refused: {string.Join("; ", report.Problems)}";
+            // A slot that changed since the launcher wrote it: plain words on the screen, Migrator's details in the log.
+            return report.Problems.Any(p => p.Contains("changed since the launcher last wrote or read it")) ? AbortPlain(rep, why, SlotChangedText(game)) : Abort(rep, why);
+        }
         // Human/Hollow (Embered in DS3) carried from the game played last, written with the rest (docs/hollowing.md).
         plan = HumanityTravel.Apply(plan, sourcePath, current, _store.Directory, caughtUp, UtcNow(), notes);
         // Warp preload: the slot stands at the trip's bonfire already, so the boot needs no warp (docs/research/warp-preload.md).
@@ -529,7 +562,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 if (RequireLastPlayed)
                     return Abort(rep, $"{GameInfo.Of(game).Name}'s title screen could not be set to continue the shared character (slot {Menu(game, slot.Value)}): " +
                         $"{rep.LastPlayedDetail}. The auto-boot presses Continue, which could load another character, so the trip stopped and {Path.GetFileName(savePath)} was not changed. " +
-                        "Turn off Settings > Skip logos and title screen in game to choose the character yourself.");
+                        "Turn off Options > Skip logos and title screen in game to choose the character yourself.");
                 notes.Add($"the {gs} writer refused to mark slot {Menu(game, slot.Value)} as last played; written without it (the title screen's Continue may load another slot)");
                 plan = plan with { MakeLastPlayed = false };
                 wr = WriteTemp(writer, sourcePath, tmp, plan, rep);

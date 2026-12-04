@@ -27,7 +27,7 @@ public partial class HomePage
     Control _main = null!, _travelView = null!;
     readonly List<Button> _menuRows = [];
     Button _continueRow = null!, _travelRow = null!, _exitRow = null!;
-    Label _menuNote = null!, _edition = null!;
+    Label _menuNote = null!, _edition = null!, _wordmark = null!;
     string _continueNote = "";
     Button? _menuFocus;
     bool _travelOpen;
@@ -50,7 +50,8 @@ public partial class HomePage
             mark.AddThemeStyleboxOverride(state, new StyleBoxEmpty());
         var words = Ui.VBox(-8);
         words.MouseFilter = MouseFilterEnum.Ignore;
-        var dark = new Label { Text = "DARK SOULS", MouseFilter = MouseFilterEnum.Ignore };
+        // The wordmark names the game the character played last ("DARK SOULS III"), plain "DARK SOULS" before any play.
+        var dark = _wordmark = new Label { Text = Wordmark(null), MouseFilter = MouseFilterEnum.Ignore };
         dark.AddThemeFontOverride("font", LauncherTheme.Wordmark);
         dark.SetMeta("keep_caps", true);
         dark.AddThemeFontSizeOverride("font_size", 44);
@@ -158,10 +159,20 @@ public partial class HomePage
         return Sections.Named(row.Text)?.Blurb ?? "";
     }
 
-    /// <summary>The Continue entry follows the offer (HomePage.Continue.cs).</summary>
+    /// <summary>The wordmark's text: the game played last with its numeral, or the bare name before any play.</summary>
+    public static string Wordmark(Game? lastPlayed) => lastPlayed switch
+    {
+        Game.Dsr => "DARK SOULS I",
+        Game.Ds2 => "DARK SOULS II",
+        Game.Ds3 => "DARK SOULS III",
+        _ => "DARK SOULS",
+    };
+
+    /// <summary>The Continue entry follows the offer (HomePage.Continue.cs), and the wordmark its game.</summary>
     void ShowContinueRow(ContinueOffer? offer)
     {
         if (_continueRow == null) return;
+        if (_wordmark != null) _wordmark.Text = Wordmark(offer?.Game);
         bool had = _continueRow.Visible;
         _continueRow.Visible = offer != null;
         if (offer != null)

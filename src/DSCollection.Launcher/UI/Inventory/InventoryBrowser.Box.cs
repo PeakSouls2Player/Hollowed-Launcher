@@ -39,14 +39,14 @@ public partial class InventoryBrowser
     Control BuildBoxSwitch()
     {
         var col = Ui.VBox(4);
-        var row = Ui.HBox(4);
+        var row = Ui.HBox(22);
         var group = new ButtonGroup();
         Button Tab(string text, string tip, bool box)
         {
             var b = new Button
             {
                 Text = text, ThemeTypeVariation = "NavButton", ToggleMode = true, ButtonGroup = group, FocusMode = FocusModeEnum.All,
-                SizeFlagsHorizontal = SizeFlags.ExpandFill, TooltipText = tip, MouseDefaultCursorShape = CursorShape.PointingHand,
+                Alignment = HorizontalAlignment.Left, TooltipText = tip, MouseDefaultCursorShape = CursorShape.PointingHand,
             };
             b.AddThemeFontSizeOverride("font_size", 15);
             b.Pressed += () => SetBoxView(box);

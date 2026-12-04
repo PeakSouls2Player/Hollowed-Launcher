@@ -15,19 +15,20 @@ public partial class LauncherRoot
 
     void WireSavedCharacters(SettingsPage page)
     {
-        _savedCharacters = new SavedCharacters(_characters);
         page.Characters = _savedCharacters;
         page.CharacterSwitchRequested += id => SwitchCharacter(id, page.CharacterSwitched);
-        WireInventoryCharacters();
     }
 
     /// <summary>
     /// The Equipment page's character picker: picking the DS3 slot of a character set aside switches to it (the same switch
     /// as Settings), because a launch plays the shared character in play, never the slot the picker shows. Before this,
     /// picking MASTER only changed launcher.json's DS3 slot and DS3 still booted MP (2026-11-16).
+    /// Wired before the page is added, so its first read of the save already shows the character in play (it used to read
+    /// the save a second time at start once the characters were known, ~0.25 s).
     /// </summary>
     void WireInventoryCharacters()
     {
+        _savedCharacters = new SavedCharacters(_characters);
         _inventory.SetAsideCharacterAt = (slot, save) =>
         {
             try { return _savedCharacters?.SetAsideAt(slot, save)?.Name; }
@@ -35,7 +36,8 @@ public partial class LauncherRoot
         };
         _inventory.ActiveSharedSlot = () =>
         {
-            try { return _savedCharacters?.List().FirstOrDefault(c => c.Active) is { Ds3Slot: int s } a ? (s, a.Ds3SavePath) : null; }
+            // The one in play only: List() also reads every character set aside.
+            try { return _savedCharacters?.Active() is { Ds3Slot: int s } a ? (s, a.Ds3SavePath) : null; }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { GD.PushWarning($"Characters: {ex.Message}"); return null; }
         };
         _inventory.SharedCharacterPicked += (slot, save) =>
@@ -46,8 +48,6 @@ public partial class LauncherRoot
             if (c == null) { _inventory.SharedCharacterSwitched(false, "That character is not set aside any more."); return; }
             SwitchCharacter(c.Id, _inventory.SharedCharacterSwitched);
         };
-        // The page may have read the save before the characters were known: show the one in play.
-        _inventory.SharedCharacterChanged();
     }
 
     /// <summary>Switches the shared character in play; <paramref name="answer"/> gets whether it worked and the line to show.</summary>

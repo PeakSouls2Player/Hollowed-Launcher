@@ -116,11 +116,20 @@ static std::vector<std::vector<intptr_t>> PosCandidates(const std::string& game)
 // Where each game keeps the current block as a packed id, from the 2026-10-30 probe runs
 // (docs/research/overlay.md): DS2 [GameManagerImp]+0x24D0 read 0x0A02_0000 in m10_02, DSR
 // PlayerIns+0x5D0 read 0x1201_0000 in m18_01. One area each, so only trusted when the block
-// has a map. DS3 has none found; its position picks the block.
+// has a map. DS3: PlayerIns+0x1FE0 (the 10-30 probe's "packed:10240" = 0x2800_0000 = m40_00 in
+// Firelink, then dismissed); the position alone can't pick DS3's block, since its blocks' map
+// rects overlap in one frame (2026-12-03: Firelink and Cemetery of Ash read as Archdragon Peak).
 static uintptr_t PackedMapIdAddress(const std::string& game, uintptr_t player, uintptr_t world) {
     if (game == "ds2") return world ? world + 0x24D0 : 0;
     if (game == "dsr") return player ? player + 0x5D0 : 0;
+    if (game == "ds3") return player ? player + 0x1FE0 : 0;
     return 0;
+}
+
+// A packed id shaped like a real DS3 block (m30..m55, block < 10, the low half zero).
+static bool PlausibleDs3Packed(uint32_t u) {
+    uint32_t area = u >> 24, block = (u >> 16) & 0xFF;
+    return area >= 30 && area <= 55 && block < 10 && (u & 0xFFFF) == 0;
 }
 
 static Config g_config;
@@ -369,12 +378,22 @@ void Tick(const std::string& game, uintptr_t player, uintptr_t world) {
             std::string id = MapIdFromPacked(static_cast<uint32_t>(packed));
             for (auto& m : g_index)
                 if (m.mapId == id) mapId = id;
+            // DS3's own id wins even for a block with no map yet: "No map for this area yet" beats another
+            // area's map, which the overlapping rects would give.
+            if (mapId.empty() && game == "ds3" && PlausibleDs3Packed(static_cast<uint32_t>(packed))) mapId = id;
+            static int32_t lastPacked = -1;
+            if (packed != lastPacked) {
+                Log("minimap: %s packed block id 0x%08x -> %s%s", game.c_str(), static_cast<uint32_t>(packed),
+                    id.empty() ? "(none)" : id.c_str(), mapId == id && !id.empty() ? "" : " (not used)");
+                lastPacked = packed;
+            }
         }
     }
     if (player && g_config.probe) Probe(game, player, world, GetTickCount64());
     // No map id from the game: each game's blocks share one world frame (DS2's Drangleic too,
     // map-ds2-geometry; only its Memories and DLC sit apart near the origin), so the position
-    // picks the block, the smallest rect winning where they overlap.
+    // picks the block, the smallest rect winning where they overlap. DS3 only gets here when its
+    // packed id is unreadable (rects overlap there, so this is a last resort).
     if (mapId.empty() && have) {
         IndexBlocks(game);
         int i = PickBlock(g_index, p[0], p[1], p[2]);
@@ -602,6 +621,7 @@ void Draw(ID3D11Device* device) {
         ImVec2 ts = ImGui::CalcTextSize(text.c_str());
         float x = st.Right() ? b.x - ts.x - 6 * scale : a.x + 6 * scale;
         float y = st.Top() ? b.y + 4 * scale : a.y - 4 * scale - ts.y;
+        dl->AddText(ImVec2(x + 1.5f * scale, y + 1.5f * scale), IM_COL32(0, 0, 0, static_cast<int>(230 * strong)), text.c_str());  // shadow: readable against a bright sky
         dl->AddText(ImVec2(x, y), IM_COL32(143, 134, 118, static_cast<int>(220 * strong)), text.c_str());
     }
 }

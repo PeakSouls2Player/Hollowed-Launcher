@@ -491,6 +491,19 @@ public sealed class LoreTests
         Assert.Equal("Soul of the Last Giant", codex.Bosses[1].Soul?.Name);
         Assert.Contains(codex.Counterparts(ds3Text.First(e => e.Name == "Havel's Ring")), e => e.Game == Game.Dsr);
     }
+
+    [Fact]
+    public void Ds2Text_FromThePackedInstall_MatchesTheUnpackedCopy()
+    {
+        // A player's PC has only the packed Steam install; the dev PC also has an unpacked copy to compare with.
+        const string game = @"C:\Program Files (x86)\Steam\steamapps\common\Dark Souls II Scholar of the First Sin\Game";
+        const string unpacked = @"C:\Modding\BonfireCollection\data\ds2\menu\text\english";
+        if (!File.Exists(Path.Combine(game, "GameDataEbl.bhd")) || !File.Exists(Path.Combine(unpacked, "itemname.fmg"))) return;
+        var packed = GameText.ReadDs2Install(game);
+        var loose = GameText.ReadDs2(unpacked);
+        Assert.Contains(packed, e => e.Name == "Dagger" && e.Category == ItemCategory.Weapon);
+        Assert.Equal(loose.Select(e => (e.Name, e.Category, e.Text)).Order(), packed.Select(e => (e.Name, e.Category, e.Text)).Order());
+    }
 }
 
 public sealed class NpcQuestTests

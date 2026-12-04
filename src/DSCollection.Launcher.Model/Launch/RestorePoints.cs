@@ -201,7 +201,7 @@ public sealed class RestorePoints
 
         SaveSyncRecord? keptRecord = point.HasState ? SaveSyncRecord.Load(point.StateDirectory, point.Game) : null;
         string? target = SaveTarget(point.Game, point.SaveFileName, keptRecord);
-        if (target == null) { plan.Problems.Add($"where the {gs} save {point.SaveFileName} goes is not known: pick the save in Settings first"); return plan; }
+        if (target == null) { plan.Problems.Add($"where the {gs} save {point.SaveFileName} goes is not known: pick the save in Options first"); return plan; }
         plan.Saves.Add(new SaveRestore(point.Game, target, bytes, point.BackupPath));
 
         if (!point.HasState)

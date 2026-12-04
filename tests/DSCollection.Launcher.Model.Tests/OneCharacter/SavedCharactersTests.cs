@@ -67,6 +67,16 @@ public sealed class SavedCharactersTests : IDisposable
     }
 
     [Fact]
+    public void Active_is_the_lists_first_entry()
+    {
+        Assert.Null(_saved.Active());
+        ActiveMp();
+        SavedMaster();
+        var first = _saved.List()[0];
+        Assert.Equal(first, _saved.Active());
+    }
+
+    [Fact]
     public void A_picked_DS3_slot_maps_to_the_set_aside_character_in_it()
     {
         ActiveMp();

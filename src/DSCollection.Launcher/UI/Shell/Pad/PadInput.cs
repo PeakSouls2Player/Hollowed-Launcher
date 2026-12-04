@@ -162,6 +162,9 @@ public partial class PadInput : Node
         if (IsNavigation(e) && !HasUsableFocus())
         {
             if (FocusDefault()) GetViewport().SetInputAsHandled();
+            // A page with nothing to focus (the Journey's overview is all reading) still answers the d-pad: it scrolls.
+            else if (Scope() is { } scope && (e.IsActionPressed("ui_down", true) || e.IsActionPressed("ui_up", true))
+                && ScrollFirst(scope, e.IsActionPressed("ui_down", true) ? 140 : -140)) GetViewport().SetInputAsHandled();
         }
     }
 
@@ -344,6 +347,9 @@ public interface IPadHints
 public interface IPadTabs
 {
     void StepTab(int dir);
+
+    /// <summary>What LT / RT step, as the prompt bar names it: the worlds on most pages, a page's own views elsewhere.</summary>
+    string TabsLabel => "World";
 }
 
 /// <summary>A page whose own tabs LT/RT step before the section's other pages (Merchants: the three worlds), while <see cref="OwnsTabs"/>.</summary>

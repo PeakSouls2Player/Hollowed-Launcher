@@ -158,7 +158,7 @@ public partial class InventoryBrowser
         _splitToggle = new Button
         {
             Text = "Side by side", ThemeTypeVariation = "NavButton", ToggleMode = true, FocusMode = FocusModeEnum.All,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseDefaultCursorShape = CursorShape.PointingHand,
+            SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Alignment = HorizontalAlignment.Left, MouseDefaultCursorShape = CursorShape.PointingHand,
             TooltipText = "Your bag on the left, the box on the right: drag items between them",
         };
         _splitToggle.AddThemeFontSizeOverride("font_size", 15);
