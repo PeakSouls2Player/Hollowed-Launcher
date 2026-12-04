@@ -371,6 +371,32 @@ public partial class CharacterView : SubViewportContainer
     /// <summary>The bleed in use: only the bonfire scene carries on under the bars.</summary>
     public float StageBleed => _bonfire != null ? _bleed : 0;
 
+    /// <summary>
+    /// Where the model is framed, in this view's own coordinates; null frames it in the whole view. A page that lays the
+    /// view over all of itself (the Equipment page: the character behind the slot tiles, never cut off at its pane's edges)
+    /// gives the pane here: the camera frames the model in that rect exactly as a view of the pane's size would, and the
+    /// rest of the view shows whatever reaches past it (a greatsword's tip, a raised arm, a close zoom).
+    /// </summary>
+    public Rect2? Frame
+    {
+        get => _frame;
+        set
+        {
+            if (_frame == value) return;
+            _frame = value;
+            if (_status != null) PlaceStatus();
+            UpdateCamera();
+        }
+    }
+
+    Rect2? _frame;
+
+    /// <summary>The frame in use: none while the bonfire scene is shown, or while the rect is empty.</summary>
+    Rect2? ActiveFrame => _bonfire == null && _frame is { } f && f.Size.X >= 8 && f.Size.Y >= 8 ? f : null;
+
+    /// <summary>The framed area's size: the frame's, or the whole view's.</summary>
+    Vector2 FramedSize => ActiveFrame?.Size ?? Size;
+
     /// <summary>The rendered stage, <see cref="StageBleed"/> taller than the view at each end.</summary>
     public Texture2D StageTexture => _viewport.GetTexture();
 
@@ -545,8 +571,18 @@ public partial class CharacterView : SubViewportContainer
 
     void PlaceStatus()
     {
-        _status.OffsetTop = -54 - _statusLift;
-        _status.OffsetBottom = -12 - _statusLift;
+        // Under a frame the caption stays under the framed pane, not centred on the whole view.
+        float left = 0, right = 0, foot = 0;
+        if (_frame is { } f && f.Size.X >= 8 && f.Size.Y >= 8)
+        {
+            left = f.Position.X;
+            right = f.End.X - Size.X;
+            foot = f.End.Y - Size.Y;
+        }
+        _status.OffsetLeft = 16 + left;
+        _status.OffsetRight = -16 + right;
+        _status.OffsetTop = -54 - _statusLift + foot;
+        _status.OffsetBottom = -12 - _statusLift + foot;
     }
 
     /// <summary>
@@ -757,6 +793,28 @@ public partial class CharacterView : SubViewportContainer
         // Off-centre framing (Home's bonfire sits in the gap between the menu and the card): slide the view sideways.
         if (_bonfire != null && Size.Y > 0)
             _camera.HOffset = -(BonfireScene.FrameCentreX - 0.5f) * 2f * _distance * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) * Size.X / (Size.Y + 2 * StageBleed);
+        FrameCamera();
+    }
+
+    /// <summary>
+    /// With a <see cref="Frame"/>: an off-axis lens, so the model is drawn at the same size and place as a view of the
+    /// frame's size would draw it, and the whole view around the frame is drawn too. The camera's field of view stays the
+    /// frame's (what the framing code reads); only the projection widens and shifts.
+    /// </summary>
+    void FrameCamera()
+    {
+        if (ActiveFrame is not { } f || Size.Y <= 0)
+        {
+            if (_camera.Projection != Camera3D.ProjectionType.Perspective) _camera.Projection = Camera3D.ProjectionType.Perspective;
+            return;
+        }
+        // Near-plane units per layout pixel, from the frame's height and the field of view.
+        float near = _camera.Near;
+        float unit = 2f * near * Mathf.Tan(Mathf.DegToRad(_camera.Fov * 0.5f)) / f.Size.Y;
+        var off = (Size * 0.5f - f.GetCenter()) * unit;
+        _camera.Projection = Camera3D.ProjectionType.Frustum;
+        _camera.Size = Size.Y * unit;
+        _camera.FrustumOffset = new Vector2(off.X, -off.Y);
     }
 
     void Clear()
@@ -849,7 +907,9 @@ public partial class CharacterView : SubViewportContainer
         }
         FadeIn();
         // A showcase stage has its own hint at the top; the caption under the model would say it twice.
-        SetStatus(Caption ?? (character.Notes.Count > 0 ? string.Join("\n", character.Notes.Take(3)) : _hint != null ? "" : "Drag to turn · scroll to zoom · double-click to reset"));
+        // The build's notes (which piece came from which game, a part not found) are for the log, not the player.
+        foreach (var note in character.Notes) GD.Print($"[stage] {note}");
+        SetStatus(Caption ?? (_hint != null ? "" : "Drag to turn · scroll to zoom · double-click to reset"));
         Shown?.Invoke();
     }
     /// <summary>A character has been put on the stage (after <see cref="ShowLoadout"/> or <see cref="ShowCharacter(AssembledCharacter)"/> built it).</summary>
@@ -878,7 +938,7 @@ public partial class CharacterView : SubViewportContainer
         _lookY = aabb.Position.Y + aabb.Size.Y * 0.5f;
         _height = _lookY + size * 0.1f;
         // Fitted like a boss: full height with room above and below, and the sweep of outstretched weapons.
-        float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
+        float aspect = FramedSize.Y > 0 ? FramedSize.X / FramedSize.Y : 1f;
         _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(aabb.Size.X, aabb.Size.Y, aabb.Size.Z), _camera.Fov, aspect, size * 2.4f),
             MinDistance, MaxDistance * 2f);
         // DSC_STAGE_FACE=1 (screenshot runs checking NPC faces): close on the head of a single figure instead.
@@ -958,7 +1018,7 @@ public partial class CharacterView : SubViewportContainer
         // A focus (a rider) is seen from above, over the body around it.
         _height = _lookY + frame * (focus != null ? 0.55f : 0.15f);
         // Fitted to the model's height and the circle it sweeps turning: flat, wide bosses (dragons) come closer.
-        float aspect = Size.Y > 0 ? Size.X / Size.Y : 1f;
+        float aspect = FramedSize.Y > 0 ? FramedSize.X / FramedSize.Y : 1f;
         _minZoom = Mathf.Clamp(size * 0.45f, 0.25f, MinDistance);
         _targetDistance = Mathf.Clamp(StageFraming.Distance(new System.Numerics.Vector3(framed.Size.X, framed.Size.Y, framed.Size.Z) * grow, _camera.Fov, aspect, frame * 2.4f),
             _minZoom, MaxDistance);

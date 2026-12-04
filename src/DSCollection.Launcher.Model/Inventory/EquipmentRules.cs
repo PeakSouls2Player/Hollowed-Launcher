@@ -1,4 +1,5 @@
 using DSCollection.Core.Model;
+using Migration = DSCollection.Core.Migration;
 
 namespace DSCollection.Launcher.Model.Inventory;
 
@@ -28,9 +29,15 @@ public sealed class EquipmentRules
         _ => item.Category == ItemCategory.Armor && ArmorSlot(game, item.Id) == slot.Kind,
     };
 
-    public SlotKind? ArmorSlot(Game game, int id)
+    public SlotKind? ArmorSlot(Game game, int id) => ArmorSlot(game, id, 0);
+
+    SlotKind? ArmorSlot(Game game, int id, int depth)
     {
         if (game == Game.Ds3 && _ds3ModArmor.TryGetValue(id, out var mod)) return mod;
+        // A GearPort armour port (data/items/gear-ports.tsv) is numbered in a run of its own: DSR's Smough set in DS3 is
+        // 110175000..110178000, so its thousands digit is not the piece. The piece is its source row's, by the source's rule.
+        if (depth == 0 && Migration.GearPorts.Get(game, id) is { IsArmor: true } port && port.SourceGame != game
+            && ArmorSlot(port.SourceGame, port.SourceId, depth + 1) is SlotKind ported) return ported;
         int piece = game == Game.Ds2 ? id % 10 : id / 1000 % 10;
         return piece switch
         {
