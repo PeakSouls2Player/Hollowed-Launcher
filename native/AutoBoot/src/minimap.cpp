@@ -621,6 +621,7 @@ void Draw(ID3D11Device* device) {
         ImVec2 ts = ImGui::CalcTextSize(text.c_str());
         float x = st.Right() ? b.x - ts.x - 6 * scale : a.x + 6 * scale;
         float y = st.Top() ? b.y + 4 * scale : a.y - 4 * scale - ts.y;
+        dl->AddText(ImVec2(x + 1.5f * scale, y + 1.5f * scale), IM_COL32(0, 0, 0, static_cast<int>(230 * strong)), text.c_str());  // shadow: readable against a bright sky
         dl->AddText(ImVec2(x, y), IM_COL32(143, 134, 118, static_cast<int>(220 * strong)), text.c_str());
     }
 }
