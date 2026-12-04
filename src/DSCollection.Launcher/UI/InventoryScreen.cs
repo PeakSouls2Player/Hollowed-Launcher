@@ -299,23 +299,29 @@ public partial class InventoryScreen : Control
         return column;
     }
 
+    /// <summary>Space between the save picker's foot and the top of the character's frame.</summary>
+    const float PickerAir = 12;
+
     Control BuildCenter()
     {
         // The middle pane: where the character is framed (the view itself lies behind the whole page, BuildLayout). The
         // pane lets the pointer through to the view under it. The caption sits above the body switch (which lies over the
         // pane's foot), not under the page's bottom edge.
         var stage = new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
+        // Top: the DS3 character slot and save.
+        var top = Ui.HBox(8);
+        // The character is framed in the stage below the picker row (with a little air), its foot where it was: framed in the
+        // whole stage, the head stood behind the slot picker and the save buttons. A tall crown may still reach up behind them.
         void Reframe()
         {
             if (!IsInstanceValid(_view) || !_view.IsInsideTree() || !stage.IsInsideTree()) return;
             var at = _view.GetGlobalTransform().AffineInverse() * stage.GetGlobalTransform();
-            _view.Frame = new Rect2(at.Origin, stage.Size);
+            float skip = top.IsInsideTree() ? Mathf.Clamp(top.Position.Y + top.Size.Y + PickerAir, 0, stage.Size.Y * 0.5f) : 0;
+            _view.Frame = new Rect2(at * new Vector2(0, skip), new Vector2(stage.Size.X, stage.Size.Y - skip));
         }
         stage.ItemRectChanged += Reframe;
         _view.ItemRectChanged += Reframe;
-
-        // Top: the DS3 character slot and save.
-        var top = Ui.HBox(8);
+        top.ItemRectChanged += Reframe;
         top.SetAnchorsAndOffsetsPreset(LayoutPreset.TopWide);
         top.OffsetTop = 16;
         top.OffsetLeft = 16;
