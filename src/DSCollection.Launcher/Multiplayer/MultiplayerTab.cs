@@ -116,7 +116,7 @@ public partial class MultiplayerTab : Control
         var titles = new VBoxContainer();
         titles.AddThemeConstantOverride("separation", 0);
         titles.AddChild(new Label { Text = "PLAY TOGETHER", ThemeTypeVariation = "Caption" });
-        titles.AddChild(new Label { Text = "Online", ThemeTypeVariation = "TitleLabel" });
+        titles.AddChild(new Label { Text = "Co-op", ThemeTypeVariation = "TitleLabel" });
         titles.AddChild(new Label { Text = "Co-op and the private server, only ever with other Collection players on the same version.", ThemeTypeVariation = "ItalicLabel" });
         header.AddChild(titles);
         header.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
@@ -174,7 +174,7 @@ public partial class MultiplayerTab : Control
         head.AddThemeConstantOverride("separation", 0);
         top.AddChild(head);
         head.AddChild(new Label { Text = "PLAY TOGETHER", ThemeTypeVariation = "Caption" });
-        head.AddChild(new Label { Text = "Online", ThemeTypeVariation = "TitleLabel" });
+        head.AddChild(new Label { Text = "Co-op", ThemeTypeVariation = "TitleLabel" });
         head.AddChild(new Label { Text = "Co-op and invasions, only ever with other Collection players.", ThemeTypeVariation = "ItalicLabel" });
         var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(600, 0), SizeFlagsVertical = SizeFlags.ShrinkBegin };
         top.AddChild(card);

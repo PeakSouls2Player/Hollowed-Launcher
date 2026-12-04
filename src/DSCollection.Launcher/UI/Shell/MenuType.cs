@@ -50,8 +50,12 @@ public partial class MenuType : Node
             int start = i;
             while (i < text.Length && (char.IsLetterOrDigit(text[i]) || text[i] == '\'' || text[i] == '’' || text[i] == '+')) i++;
             string word = text[start..i];
-            if (Keep.Contains(word) || word.Any(char.IsDigit) || word.Length == 1 && word != "A") sb.Append(word);
-            else if (!first && Small.Contains(word)) sb.Append(word.ToLowerInvariant());
+            // The last word of a heading is never small ("BRING A CHARACTER IN" ends "In"), and an "A" between two
+            // words is the article, not the pad button ("MAKE A NEW ONE").
+            bool last = !text.AsSpan(i).ContainsAnyInRange('A', 'Z') && !text.AsSpan(i).ContainsAnyInRange('0', '9');
+            bool article = word == "A" && !first && !last;
+            if (!article && (Keep.Contains(word) || word.Any(char.IsDigit) || word.Length == 1)) sb.Append(word);
+            else if (!first && !last && Small.Contains(word)) sb.Append(word.ToLowerInvariant());
             else sb.Append(word[0]).Append(word[1..].ToLowerInvariant());
             first = false;
         }

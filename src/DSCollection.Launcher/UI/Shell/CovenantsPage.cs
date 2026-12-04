@@ -30,6 +30,7 @@ public partial class CovenantsPage : Control, Pad.IPadTabs
 
     /// <summary>LT / RT: Status' other page (Attributes).</summary>
     public void StepTab(int dir) => StatusSwitch.Step("Covenants");
+    public string TabsLabel => "View";
 
     public override void _Ready()
     {

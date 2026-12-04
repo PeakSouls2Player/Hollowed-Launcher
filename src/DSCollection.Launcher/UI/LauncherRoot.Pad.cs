@@ -157,7 +157,7 @@ public partial class LauncherRoot
         if (_inGame) hints.Add(PadButton.B, "Back to game");
         else if (page != _home) hints.Add(PadButton.B, "Back");
         if (_nav.StepTab(1) != null) hints.Add(PadButton.LB, "Pages").Add(PadButton.RB, "Pages");
-        if (page is IPadTabs and not IPadOwnTabs { OwnsTabs: false }) hints.Add(PadButton.LT, "Switch").Add(PadButton.RT, "Switch");
+        if (page is IPadTabs tabs and not IPadOwnTabs { OwnsTabs: false }) hints.Add(PadButton.LT, tabs.TabsLabel).Add(PadButton.RT, tabs.TabsLabel);
         if (PadInput.Device == InputDevice.Pad) hints.Add(PadButton.Menu, "Menu");
     }
 }

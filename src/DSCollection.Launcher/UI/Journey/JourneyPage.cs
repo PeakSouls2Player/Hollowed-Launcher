@@ -377,7 +377,7 @@ public partial class JourneyPage : Control, ISectionViews
         col.AddChild(desc);
         if (s.Def.Note.Length > 0)
         {
-            var note = Ui.Label((s.Def.StandIn ? "Stand-in: " : "") + s.Def.NoteText, "DimLabel");
+            var note = Ui.Label((s.Def.StandIn ? "Estimated: " : "") + s.Def.NoteText, "DimLabel");
             note.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             note.AddThemeFontSizeOverride("font_size", 12);
             note.AddThemeColorOverride("font_color", new Color(LauncherTheme.TextDim, 0.7f));
@@ -386,10 +386,10 @@ public partial class JourneyPage : Control, ISectionViews
         switch (s.Status)
         {
             case SteamStatus.Earned:
-                col.AddChild(Ui.Label(s.EarnedAt is { } at ? $"EARNED · RECORDED {at.LocalDateTime:d MMM yyyy}" : "EARNED", "Caption"));
+                col.AddChild(Ui.Label(s.EarnedAt is { } at ? $"Earned · recorded {at.LocalDateTime:d MMM yyyy}" : "Earned", "Caption"));
                 break;
             case SteamStatus.Possible:
-                col.AddChild(Ui.Label("AN ENDING WAS REACHED · THE SAVE DOES NOT SAY WHICH", "Caption"));
+                col.AddChild(Ui.Label("An ending was reached · the save does not say which", "Caption"));
                 break;
             case SteamStatus.NotTracked:
                 var n = Ui.Label("NOT IN THE SAVE", "Caption");

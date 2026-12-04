@@ -95,7 +95,7 @@ public partial class ProfileMenu : Control
         bool can = !row.Active && row.Why == null;
         var b = new Button
         {
-            CustomMinimumSize = new Vector2(300, 60), Disabled = row.Why != null && !row.Active,
+            CustomMinimumSize = new Vector2(360, 60), Disabled = row.Why != null && !row.Active,
             MouseDefaultCursorShape = can ? CursorShape.PointingHand : CursorShape.Arrow,
             TooltipText = row.Active ? "The character you are playing." : row.Why ?? $"Play {row.Name}. Your current character is kept and you can switch back.",
         };
@@ -125,6 +125,8 @@ public partial class ProfileMenu : Control
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         text.MouseFilter = MouseFilterEnum.Ignore;
         var name = Ui.Label(row.Name, "HeaderSmall");
+        // A character called "MP" keeps its name (MenuType would set it "Mp").
+        name.SetMeta("keep_caps", true);
         name.AddThemeColorOverride("font_color", row.Active ? LauncherTheme.Accent.Lightened(0.2f) : row.Why != null ? new Color(LauncherTheme.Text, 0.5f) : LauncherTheme.Bone);
         name.ClipText = true;
         name.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;

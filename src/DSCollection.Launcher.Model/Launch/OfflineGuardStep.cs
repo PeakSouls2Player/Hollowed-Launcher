@@ -261,7 +261,7 @@ public sealed class OfflineGuardStep : IPreLaunchStep
         $"{SteamOnlineState.HowToGoOffline} " +
         (classic
             ? "Or play Classic offline once and delete that character in the game's load menu; then Classic starts online as usual. "
-            : $"Or set {GameInfo.Of(game).Short} to Seamless Co-op or Private server in the Online tab. ") +
+            : $"Or set {GameInfo.Of(game).Short} to Seamless Co-op or Private server under Multiplayer. ") +
         "The game was not started.";
 
     /// <summary>

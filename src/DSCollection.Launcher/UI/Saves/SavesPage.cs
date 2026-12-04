@@ -46,7 +46,7 @@ public partial class SavesPage : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var col = Ui.VBox(18);
-        var margin = Ui.Margin(col, 96, 36, 96, 28);
+        var margin = Ui.Margin(col, 96, 30, 96, 28);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
@@ -270,7 +270,7 @@ public partial class SavesPage : Control
         {
             _detail.AddChild(Ui.Label("RESTORE", "Caption"));
             _detail.AddChild(Ui.Rule(200));
-            _detail.AddChild(Ui.Label("Choose a restore point.", "DimLabel"));
+            _detail.AddChild(Ui.Label("Nothing to put back yet.", "DimLabel"));
             return;
         }
         var local = p.Utc.ToLocalTime();

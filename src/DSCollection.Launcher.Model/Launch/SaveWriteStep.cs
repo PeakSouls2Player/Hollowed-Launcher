@@ -277,7 +277,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 notes.Add($"{gs} save found at {found}");
             }
             if (savePath == null)
-                return Abort(rep, $"no {gs} save file is known: start {gs} once to its title screen so that it makes its save file, then set the save in Settings");
+                return Abort(rep, $"no {gs} save file is known: start {gs} once to its title screen so that it makes its save file, then set the save in Options");
         }
         else if (savePath == null || slot == null)
         {
@@ -562,7 +562,7 @@ public sealed class SaveWriteStep : IPreLaunchStep
                 if (RequireLastPlayed)
                     return Abort(rep, $"{GameInfo.Of(game).Name}'s title screen could not be set to continue the shared character (slot {Menu(game, slot.Value)}): " +
                         $"{rep.LastPlayedDetail}. The auto-boot presses Continue, which could load another character, so the trip stopped and {Path.GetFileName(savePath)} was not changed. " +
-                        "Turn off Settings > Skip logos and title screen in game to choose the character yourself.");
+                        "Turn off Options > Skip logos and title screen in game to choose the character yourself.");
                 notes.Add($"the {gs} writer refused to mark slot {Menu(game, slot.Value)} as last played; written without it (the title screen's Continue may load another slot)");
                 plan = plan with { MakeLastPlayed = false };
                 wr = WriteTemp(writer, sourcePath, tmp, plan, rep);

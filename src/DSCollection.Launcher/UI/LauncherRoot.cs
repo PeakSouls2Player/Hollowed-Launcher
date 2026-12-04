@@ -575,6 +575,8 @@ public partial class LauncherRoot : Control
         PerfProbe.Mark("overlay, embed, pad, search");
         ApplyUi();
         int startPage = Math.Max(0, Array.FindIndex(Pages, p => p.Equals(System.Environment.GetEnvironmentVariable("DSC_PAGE"), StringComparison.OrdinalIgnoreCase)));
+        // A put-off page (NavBar.Wip) never opens: asked for at start, the launcher opens on Home, not on nothing.
+        if (NavBar.Wip.Contains(Pages[startPage])) startPage = 0;
         GoTo(startPage, instant: true);
         _audio.PlayWorld(_world);
 

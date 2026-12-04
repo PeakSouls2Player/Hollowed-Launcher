@@ -105,7 +105,7 @@ public partial class MerchantsPage : Control
         try { _reduceMotion = UiSettings.Load().ReduceMotion; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         var page = Ui.VBox(18);
-        var margin = Ui.Margin(page, 64, 26, 56, 20);
+        var margin = Ui.Margin(page, 96, 30, 56, 20);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
         _main = margin;

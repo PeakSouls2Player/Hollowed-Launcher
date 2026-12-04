@@ -235,9 +235,14 @@ public partial class CharacterView : SubViewportContainer
             OffsetLeft = 16, OffsetRight = -16, OffsetTop = 12, OffsetBottom = 32,
             MouseFilter = MouseFilterEnum.Ignore,
             Modulate = new Color(1, 1, 1, 0.55f),
-            Visible = ShowHint && !_hintSeen,
+            Visible = ShowHint && !_hintSeen && Shell.Pad.PadInput.Device != Shell.Pad.InputDevice.Pad,
         };
         AddChild(_hint);
+        // The hint is for a mouse: it goes while a pad is in use (the prompt bar names the stick) and returns with the mouse.
+        void SyncHint() { if (IsInstanceValid(_hint)) _hint.Visible = ShowHint && !_hintSeen && Shell.Pad.PadInput.Device != Shell.Pad.InputDevice.Pad; }
+        Shell.Pad.PadInput.DeviceChanged += SyncHint;
+        TreeExiting += () => Shell.Pad.PadInput.DeviceChanged -= SyncHint;
+        TreeEntered += () => { Shell.Pad.PadInput.DeviceChanged -= SyncHint; Shell.Pad.PadInput.DeviceChanged += SyncHint; SyncHint(); };
 
         _pending = new Label
         {
@@ -909,7 +914,7 @@ public partial class CharacterView : SubViewportContainer
         // A showcase stage has its own hint at the top; the caption under the model would say it twice.
         // The build's notes (which piece came from which game, a part not found) are for the log, not the player.
         foreach (var note in character.Notes) GD.Print($"[stage] {note}");
-        SetStatus(Caption ?? (_hint != null ? "" : "Drag to turn · scroll to zoom · double-click to reset"));
+        SetStatus(Caption ?? (_hint != null || Shell.Pad.PadInput.Device != Shell.Pad.InputDevice.Mouse ? "" : "Drag to turn · scroll to zoom · double-click to reset"));
         Shown?.Invoke();
     }
     /// <summary>A character has been put on the stage (after <see cref="ShowLoadout"/> or <see cref="ShowCharacter(AssembledCharacter)"/> built it).</summary>
@@ -1054,7 +1059,7 @@ public partial class CharacterView : SubViewportContainer
 
     void FadeIn()
     {
-        if (_hint != null && ShowHint && !_hintSeen) { _hint.Visible = true; _hint.Modulate = new Color(1, 1, 1, 0.55f); }
+        if (_hint != null && ShowHint && !_hintSeen && Shell.Pad.PadInput.Device != Shell.Pad.InputDevice.Pad) { _hint.Visible = true; _hint.Modulate = new Color(1, 1, 1, 0.55f); }
         HidePending();
         _fade?.Kill();
         if (!_showcase)

@@ -218,11 +218,11 @@ public static class FirstRunSetup
             string id = $"game-folder-{info.Short.ToLowerInvariant()}";
             if (fromSteam != null)
                 repairs.Add(new(id, SetupStep.Games, $"{info.Short}: use the copy in your Steam library",
-                    $"The folder in Settings ({configured}) no longer holds the game; {fromSteam} does.",
+                    $"The folder in Options ({configured}) no longer holds the game; {fromSteam} does.",
                     () => { s.For(info.Game).InstallDir = fromSteam; return $"{info.Short} now plays from {fromSteam}."; }));
             else
                 repairs.Add(new(id, SetupStep.Games, $"{info.Short}: forget a folder that is gone",
-                    $"The folder in Settings ({configured}) no longer holds the game.",
+                    $"The folder in Options ({configured}) no longer holds the game.",
                     () => { s.For(info.Game).InstallDir = null; return $"{info.Short}'s old folder was forgotten; the launcher looks in Steam again."; }));
         }
 
@@ -336,7 +336,7 @@ public static class FirstRunSetup
             if (g.SavePath is { Length: > 0 } save && !File.Exists(save))
             {
                 repairs.Add(new($"save-gone-{key}", SetupStep.Character, $"{info.Short}: forget a save that is gone",
-                    $"The save picked in Settings ({save}) is not there any more.",
+                    $"The save picked in Options ({save}) is not there any more.",
                     () => { g.SavePath = null; g.Slot = null; return $"{info.Short}: the launcher finds the save by itself again."; }));
                 continue;
             }

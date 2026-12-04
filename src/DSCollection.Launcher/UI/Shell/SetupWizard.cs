@@ -105,7 +105,7 @@ public partial class SetupWizard : Control
         _rail = Ui.VBox(4);
         railCol.AddChild(_rail);
         railCol.AddChild(Ui.Spacer(horizontal: false));
-        railCol.AddChild(Ui.Label("You can run setup again from Settings.", "DimLabel"));
+        railCol.AddChild(Ui.Label("You can run setup again from Options.", "DimLabel"));
 
         // ---- the card: caption, the step's body, the footer
         var card = new PanelContainer { CustomMinimumSize = new Vector2(880, 700) };
@@ -449,7 +449,7 @@ public partial class SetupWizard : Control
             body.AddChild(row);
         }
         foreach (var g in _report.Games.Where(g => g.Status != HealthStatus.Ok && g.Fix != null))
-            body.AddChild(Fix($"{GameInfo.Of(g.Game).Short}: {g.Fix}"));
+            body.AddChild(Fix(g.Fix!, GameInfo.Of(g.Game).Short));
         FixedFor(body, SetupStep.Games);
         if (_report.Libraries.Count > 0)
             body.AddChild(OneLine(Ui.Label($"Searched: {string.Join("  ·  ", _report.Libraries)}", "DimLabel")));
@@ -518,13 +518,13 @@ public partial class SetupWizard : Control
         }
         body.AddChild(scroll);
         foreach (var m in mods.Where(m => m.Status != HealthStatus.Ok && m.Fix != null).Take(2))
-            body.AddChild(Fix($"{m.Title}: {m.Fix}"));
+            body.AddChild(Fix(m.Fix!, m.Title));
         FixedFor(body, SetupStep.Mods);
     }
 
     void BuildPlayMode(VBoxContainer body)
     {
-        Heading(body, "HOW WILL YOU PLAY?", "You can change this any time from Home or Settings.");
+        Heading(body, "HOW WILL YOU PLAY?", "You can change this any time from Home or Options.");
         var pair = Ui.HBox(18);
         pair.SizeFlagsVertical = SizeFlags.ExpandFill;
         foreach (var mode in new[] { PlayMode.Collection, PlayMode.Classic })
@@ -597,7 +597,7 @@ public partial class SetupWizard : Control
         if (c.State == Model.OneCharacter.OneCharacterState.Broken)
         {
             body.AddChild(Row("Your character could not be read", c.Problem ?? "", HealthStatus.Fail, "LOOK", null));
-            body.AddChild(Fix("Restore it from Settings > Saves, or make a new one in Lothric."));
+            body.AddChild(Fix("Restore it from System > Restore Points, or make a new one in Lothric."));
             return;
         }
         if (c.CanChoose)
@@ -790,9 +790,9 @@ public partial class SetupWizard : Control
         return l;
     }
 
-    static Label Fix(string text)
+    static Label Fix(string text, string? what = null)
     {
-        var f = Ui.Label("Fix: " + text, "ItalicLabel");
+        var f = Ui.Label((what == null ? "Fix: " : $"Fix ({what}): ") + text, "ItalicLabel");
         f.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         return f;
     }
@@ -814,7 +814,9 @@ public partial class SetupWizard : Control
     {
         var line = Ui.HBox(10);
         line.AddChild(new TextureRect { Texture = LauncherTheme.Diamond(9, Ok), StretchMode = TextureRect.StretchModeEnum.KeepCentered, CustomMinimumSize = new Vector2(12, 22), SizeFlagsVertical = SizeFlags.ShrinkBegin });
-        var l = Ui.Label("Fixed: " + text, "DimLabel");
+        // A line that names its game first ("DS3: remembered...") reads "Fixed (DS3): remembered...", not two prefixes in a row.
+        var named = System.Text.RegularExpressions.Regex.Match(text, @"^(DS3|DS2|DSR): ");
+        var l = Ui.Label(named.Success ? $"Fixed ({named.Groups[1].Value}): {text[named.Length..]}" : "Fixed: " + text, "DimLabel");
         l.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         l.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         l.AddThemeColorOverride("font_color", Ok);

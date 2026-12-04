@@ -146,7 +146,7 @@ public partial class SearchPanel : Control
         var foot = Ui.HBox(10);
         foot.AddChild(_status);
         _status.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        foot.AddChild(Ui.Label("CTRL+K  ·  /", "Caption", HorizontalAlignment.Right));
+        foot.AddChild(Ui.Label("Ctrl+K  ·  /", "Caption", HorizontalAlignment.Right));
         col.AddChild(Ui.Margin(foot, 26, 6, 26, 12));
     }
 
@@ -228,7 +228,7 @@ public partial class SearchPanel : Control
                 var items = SearchSources.Items(t.Result.GameText).ToList();
                 index.AddRange(items);
                 _itemsLoaded = true;
-                if (items.Count == 0) _itemsProblem = "Item and spell names come from your installed games; none were found (see Settings).";
+                if (items.Count == 0) _itemsProblem = "Item and spell names come from your installed games; none were found (see Options).";
             }
             else _itemsProblem = "Could not read item names: " + (t.Exception?.InnerException?.Message ?? "unknown error");
             if (IsOpen) Rebuild();

@@ -231,7 +231,7 @@ public static class StatTranslator
             }
             warnings.Add($"{moved - excess} {game} point(s) past 99 moved down the overflow chain ({string.Join(", ", Overflow(game))}).");
             if (excess > 0)
-                warnings.Add($"{excess} point(s) could not be placed in {game} (all stats at 99); its SL is {excess} below the launcher's.");
+                warnings.Add($"{excess} {(excess == 1 ? "point" : "points")} could not be placed in {Saves.GameNames.Short(game)} (all stats at 99); its soul level is {excess} below the launcher's.");
         }
 
         AddSoftCapHints(game, points, baseline, n, warnings);

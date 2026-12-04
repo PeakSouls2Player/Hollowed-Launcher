@@ -91,7 +91,7 @@ public partial class MapPage : Control
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var col = Ui.VBox(14);
-        var margin = Ui.Margin(col, 96, 36, 96, 28);
+        var margin = Ui.Margin(col, 96, 30, 96, 28);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
@@ -635,7 +635,7 @@ public partial class MapPage : Control
     /// <summary>Why there is no real map yet, in one line beside the views.</summary>
     string NoMapNote(Game game) => _settings.ResolveMapData(game) != null
         ? $"The map of {WorldStyle.For(game).Realm} has not been drawn from your game files yet."
-        : game == Game.Dsr ? $"No map folder in {_settings.ExeDirOf(game)}. Check the game folder in Settings."
+        : game == Game.Dsr ? $"No map folder in {_settings.ExeDirOf(game)}. Check the game folder in Options."
         : $"{WorldStyle.For(game).Realm}'s level files are packed in the game's archives; unpack them once with UXM and its real map is drawn here.";
 
     /// <summary>Worlds whose map this run has already tried to draw without being asked (once each: a failure is not retried).</summary>
@@ -708,7 +708,7 @@ public partial class MapPage : Control
         if (dataDir == null || tsv == null)
         {
             _atlasStatus.Text = tsv == null ? "This world's map data is missing from this install. Reinstall the launcher to restore it."
-                : game == Game.Dsr ? $"No map folder in {_settings.ExeDirOf(game)}. Check the game folder in Settings."
+                : game == Game.Dsr ? $"No map folder in {_settings.ExeDirOf(game)}. Check the game folder in Options."
                 : $"{WorldStyle.For(game).Realm}'s level files are packed in the game's archives; unpack them once with UXM to draw the map.";
             return;
         }

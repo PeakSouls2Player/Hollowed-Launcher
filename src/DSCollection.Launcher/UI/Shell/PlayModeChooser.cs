@@ -29,7 +29,7 @@ public partial class PlayModeChooser : Control
         ("The games", "The Collection's changes are on: shared items, gear ported between games, the difficulty tiers and the bonfire travel menu."),
         ("Your saves", "Before each journey the launcher writes your hero into that game's save, and reads it back when you quit. A backup is kept every time."),
         ("Starting", "Straight into the world: no logos, no title screen."),
-        ("Online", "Only with other Collection players, from the Online tab."),
+        ("Online", "Only with other Collection players, from Multiplayer."),
     ];
 
     internal static readonly (string Head, string Body)[] ClassicPoints =
@@ -188,7 +188,7 @@ public partial class PlayModeChooser : Control
             _cardStyles[mode].BorderColor = mode == current ? LauncherTheme.AccentDim : LauncherTheme.Border;
         }
         _footer.Text = forTravel
-            ? "Choose once. You can change it any time from Home or Settings."
+            ? "Choose once. You can change it any time from Home or Options."
             : "Change it any time. It applies from your next journey.";
         Visible = true;
         Modulate = new Color(1, 1, 1, 0);

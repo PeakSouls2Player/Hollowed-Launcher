@@ -167,7 +167,7 @@ public partial class InventoryScreen : Control
         _otherSave.Visible = !own;
         _presentationRow.Visible = !own;
         if (_live != null) _characterPicker.Visible = false;
-        _characterPicker.TooltipText = classic ? $"{ModeStyle.Short(_classicGame)}'s default character in Classic Mode (every page shows it; also in Settings)" : "Character slot in your DS3 save";
+        _characterPicker.TooltipText = classic ? $"{ModeStyle.Short(_classicGame)}'s default character in Classic Mode (every page shows it; also in Options)" : "Character slot in your DS3 save";
         _equip.Visible = _unequip.Visible = !ReadOnly;
         if (_loadouts.GetParent() is Control loadouts) loadouts.Visible = !own;
         // Back in Cross Mode the shared character is drawn on the body last chosen below the stage.
@@ -1161,7 +1161,7 @@ public partial class InventoryScreen : Control
             title.CustomMinimumSize = new Vector2(100, 0);
             row.AddChild(title);
             row.AddChild(Ui.Label($"SL {view.SoulLevel}", "ValueLabel"));
-            var line = Ui.Label(string.Join("  ", view.Stats.Select(kv => $"{kv.Key} {kv.Value}")), "DimLabel");
+            var line = Ui.Label(string.Join("  ", view.Stats.Select(kv => $"{kv.Key}{(char)0xA0}{kv.Value}")), "DimLabel");
             line.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             line.SizeFlagsHorizontal = SizeFlags.ExpandFill;
             row.AddChild(line);
@@ -1195,7 +1195,7 @@ public partial class InventoryScreen : Control
         _statusBody.AddChild(Ui.Margin(Ui.Label("JOURNEY", "Caption"), 0, 10, 0, 0));
         var journey = new List<string> { $"{ch.Souls:N0} souls" };
         if (ch.Deaths is int deaths) journey.Add($"{deaths} deaths");
-        journey.Add($"{ch.BossesDefeated.Count} lords felled");
+        journey.Add(ch.BossesDefeated.Count == 1 ? "1 lord felled" : $"{ch.BossesDefeated.Count} lords felled");
         if (ch.PlayTimeSeconds is int t) journey.Add(Roster.PlayTime(t));
         _statusBody.AddChild(Ui.Label(string.Join("  ·  ", journey), "BodyLabel"));
         if (sheet.Points == null && sheet.Notes.Count > 0)

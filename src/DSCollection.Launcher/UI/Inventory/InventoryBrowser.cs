@@ -201,7 +201,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         col.AddChild(_who);
         col.AddChild(Ui.Margin(BuildBoxSwitch(), 0, 8, 0, 0));
         col.AddChild(Ui.Margin(Ui.Rule(230), 0, 6, 0, 8));
-        _rail = Ui.VBox(2);
+        _rail = Ui.VBox(6);
         var scroll = new ScrollContainer { SizeFlagsVertical = SizeFlags.ExpandFill, HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         _rail.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(_rail);
@@ -397,6 +397,12 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
             }
             if (i < items.Count)
             {
+                // A long list keeps filling for a while: the detail panel reads the first item meanwhile, not "nothing here".
+                if (from == 0 && _selected == null && _tiles.Count > 0 && !KeepsBoxSelection())
+                {
+                    Select(_tiles[0].Item);
+                    _tiles[0].Tile.SetPressedNoSignal(true);
+                }
                 int next = i;
                 GetTree().Connect(SceneTree.SignalName.ProcessFrame, Callable.From(() => AddTiles(next)), (uint)ConnectFlags.OneShot);
                 return;
@@ -696,7 +702,7 @@ public partial class InventoryBrowser : Control, IPadPage, IPadHints, IPadAction
         _detail.QueueFreeChildren();
         if (item == null)
         {
-            _detail.AddChild(Ui.Label(_tiles.Count == 0 ? "Nothing carried here yet." : "Pick an item to read its lore, scaling and where it is found.", "ItalicLabel"));
+            _detail.AddChild(Ui.Label(_empty.Visible ? "Nothing carried here yet." : "Pick an item to read its lore, scaling and where it is found.", "ItalicLabel"));
             return;
         }
         // Collapsed until an icon arrives, so an item without one does not open on an empty square.
