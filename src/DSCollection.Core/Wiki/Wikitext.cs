@@ -293,7 +293,9 @@ public static partial class Wikitext
     /// <summary>"File:Siegward_of_Catarina.png" -> "Siegward of Catarina.png", as the wiki's file title has it.</summary>
     public static string NormalizeFile(string name)
     {
-        string n = name.Trim().Replace('_', ' ');
+        // A list of pictures ("A.png, B.png": the wiki.gg infoboxes with variants) arrives one name at a time, each after
+        // the first with its separator in front.
+        string n = name.Trim().TrimStart(',', ';', ' ').Replace('_', ' ');
         int colon = n.IndexOf(':');
         if (colon > 0 && n[..colon].Trim().ToLowerInvariant() is "file" or "image" or "media") n = n[(colon + 1)..].Trim();
         return n.Length == 0 ? n : char.ToUpperInvariant(n[0]) + n[1..];
@@ -302,7 +304,8 @@ public static partial class Wikitext
     [GeneratedRegex(@"<gallery[^>]*>(.*?)</gallery>", RegexOptions.Singleline | RegexOptions.IgnoreCase)]
     private static partial Regex Gallery();
 
-    [GeneratedRegex(@"[^|\[\]{}<>\n=:]+\.(png|jpe?g|gif|webp)\b", RegexOptions.IgnoreCase)]
+    // Lazy: "A.png, B.png, C.png" is three names, not one (a name may hold a comma itself: "Lothric, Younger Prince.png").
+    [GeneratedRegex(@"[^|\[\]{}<>\n=:]+?\.(png|jpe?g|gif|webp)\b", RegexOptions.IgnoreCase)]
     private static partial Regex FileNames();
 
     [GeneratedRegex(@"caption|alt", RegexOptions.IgnoreCase)]

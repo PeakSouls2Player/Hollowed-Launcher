@@ -18,6 +18,15 @@ public sealed class WikitextTests
         Assert.Contains("Meeting  —  Hello there.", doc.Bbcode);
     }
 
+    // The DS2 wiki's infoboxes list one picture per variant: each is its own file (The Lost Sinner had no picture).
+    [Fact]
+    public void Render_SplitsAListOfPictures()
+    {
+        var doc = Wikitext.Render("{{Enemy infobox\n| Variants = Lost Sinner, Prisoned Sinner Male\n| Images = The Lost Sinner.png, Prisoned Sinner Male.png\n| Poise = 0\n| Posture = 264\n}}\nText.");
+        Assert.Equal(["The Lost Sinner.png", "Prisoned Sinner Male.png"], doc.Images);
+        Assert.Equal(["Lothric, Younger Prince.png"], Wikitext.Render("{{Boss|image = Lothric, Younger Prince.png|hp = 1|souls = 2}}").Images);
+    }
+
     [Fact]
     public void ImageNames_AreValidWindowsFileNames()
     {
