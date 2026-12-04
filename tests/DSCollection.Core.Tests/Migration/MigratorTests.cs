@@ -493,6 +493,81 @@ public class MigratorTests
         Assert.Contains(Catalog.Items, i => i.Notes.Contains("only: a key or story item of"));
     }
 
+    /// <summary>A DS3 slot written at the master's revision, then the master moved on in another game (stale).</summary>
+    static LauncherCharacter StaleImported(Action<LauncherCharacter>? elsewhere = null)
+    {
+        var ch = Imported();
+        elsewhere?.Invoke(ch);
+        ch.Revision++;
+        return ch;
+    }
+
+    [Fact]
+    public void StaleSlotItemChangesAreFoldedInAsChangesThenThePlanGoesThrough()
+    {
+        // 2026-12-03 (Michael): Travel to DS2 stopped because the stale slot had "changed". Elsewhere since the write: 10
+        // shards used and 500 souls earned. In the slot meanwhile: the Long Sword gone, 2 shards used, a Claymore found.
+        var ch = StaleImported(m => { m.Inventory.Single(i => i.Key == "upgrade.t1").Quantity -= 10; m.Souls += 500; });
+        int shards = ch.Inventory.Single(i => i.Key == "upgrade.t1").Quantity;
+        var slot = Ds3Knight() with
+        {
+            Inventory = [.. Ds3Knight().Inventory.Where(i => i != LongSword && i != Shards), Shards with { Quantity = 148 },
+                new InventoryItem(ItemCategory.Weapon, 6020000, 1)],
+        };
+        var (_, refused) = M.Plan(ch, Game.Ds3, 0, slot);
+        Assert.Contains(refused.Problems, p => p.Contains("changed since"));
+
+        var rc = M.ReconcileStaleItems(ch, Game.Ds3, slot);
+        Assert.Empty(rc.Problems);
+        Assert.True(rc.Changed);
+        var m = rc.Character;
+        Assert.DoesNotContain(m.Inventory, i => i.Key == "long-sword");                        // gone in the slot
+        Assert.Contains(m.Inventory, i => i.Key == "claymore" && i.Native.Game == Game.Ds3);     // found in the slot
+        Assert.Equal(shards - 2, m.Inventory.Single(i => i.Key == "upgrade.t1").Quantity);      // the 10 used elsewhere stay used
+        Assert.Equal(ch.Souls, m.Souls);                                                       // the master's newer souls stay
+        Assert.Contains(m.Inventory, i => i.Key == "lothric-knight-sword");                     // untouched stays
+
+        // The slot now matches what the master says was written: the plan goes through without discarding anything.
+        var (plan, ok) = M.Plan(m, Game.Ds3, 0, slot);
+        Assert.True(ok.Ok, string.Join("; ", ok.Problems));
+        Assert.Contains(plan.Items!, p => p.Id == 6020000);
+        Assert.DoesNotContain(plan.Items!, p => p.Id is >= 2010000 and < 2011000);
+    }
+
+    [Fact]
+    public void StaleSlotUpgradedInGameTakesTheGamesLevel()
+    {
+        var ch = StaleImported();
+        var slot = Ds3Knight() with { Inventory = [.. Ds3Knight().Inventory.Where(i => i != LongSword), LongSword with { Id = 2010006, Upgrade = 6 }] };
+        var rc = M.ReconcileStaleItems(ch, Game.Ds3, slot);
+        Assert.Empty(rc.Problems);
+        var sword = rc.Character.Inventory.Single(i => i.Key == "long-sword");
+        Assert.Equal((Game.Ds3, 2010006, 6), (sword.Native.Game, sword.Native.Id, sword.Native.Level));
+        Assert.True(M.Plan(rc.Character, Game.Ds3, 0, slot).Report.Ok);
+    }
+
+    [Fact]
+    public void StaleSlotInSyncIsLeftAlone()
+    {
+        var ch = StaleImported();
+        var rc = M.ReconcileStaleItems(ch, Game.Ds3, Ds3Knight());
+        Assert.False(rc.Changed);
+        Assert.Empty(rc.Problems);
+        Assert.Same(ch, rc.Character);
+    }
+
+    [Fact]
+    public void StaleSlotWhoseStatsChangedIsRefusedNotGuessed()
+    {
+        var ch = StaleImported();
+        var b = StatClassTables.Baseline(Game.Ds3, "Knight").Stats.ToArray();
+        b[0]++;
+        var slot = Character(Game.Ds3, 0, "Knight", [.. Ds3Knight().Inventory, new InventoryItem(ItemCategory.Weapon, 6020000, 1)], Ds3Knight().Equipped, b);
+        var rc = M.ReconcileStaleItems(ch, Game.Ds3, slot);
+        Assert.NotEmpty(rc.Problems);
+        Assert.Same(ch, rc.Character);
+    }
+
     [Fact]
     public void PlanRefusesASlotThatChangedSinceTheLastSync()
     {

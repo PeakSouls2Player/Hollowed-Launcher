@@ -90,6 +90,13 @@ public partial class LauncherRoot : Control
     /// me3's own last output lines for a DS3 start it refused (me3 exits 0 then, e.g. "require_steam"), from its
     /// last-launch.log; null for other games or when there is nothing to show.
     /// </summary>
+    /// <summary>
+    /// DSC_BOOT_INI_EXTRA=&lt;file&gt; (test runs only, DevHooks): dscboot.ini text added to every boot the launcher makes, as
+    /// <c>dsc boot --ini-extra</c> does: a real Travel test plays a copied save through its [save] redirect (required = 1).
+    /// </summary>
+    static string? TestBootIni() =>
+        DevHooks.Enabled && System.Environment.GetEnvironmentVariable("DSC_BOOT_INI_EXTRA") is { Length: > 0 } f && File.Exists(f) ? File.ReadAllText(f) : null;
+
     string? StarterOutput(Game game)
     {
         try
@@ -328,6 +335,9 @@ public partial class LauncherRoot : Control
         carried.Box = new SharedBoxService(_characters) { RunningGame = RunningGame, LiveView = LiveMasterView, MovesInGame = MovesInGame, MoveInGame = MoveInGame };
         carried.EquipsInGame = EquipsInGame;
         carried.EquipInGame = EquipInGame;
+        // The Equipment page's own EQUIP / Remove over a running game.
+        _inventory.EquipsInGame = EquipsInGame;
+        _inventory.EquipSlotInGame = EquipSlotInGame;
         carried.SideBySide = _ui.InventorySideBySide;
         carried.SideBySideChanged += on => { _ui.InventorySideBySide = on; _ui.Save(); };
         // Starred items: kept with the shared character, the same list on the Inventory page and Equipment's picker.
@@ -533,6 +543,7 @@ public partial class LauncherRoot : Control
                     OfflineConfirmed = boot.OfflineConfirmed,
                     ServerBlock = boot.ServerBlock,
                     RequireServerBlock = boot.RequireServerBlock,
+                    ExtraIni = TestBootIni(),
                 }), ct);
                 if (result.Outcome == BootOutcome.ServerBlockFailed) throw new InvalidOperationException(result.Detail);
                 // The game crashed before it reached the world: the trip failed, whatever the launch's "started" says.
@@ -1250,9 +1261,42 @@ public partial class LauncherRoot : Control
         else slot = Enumerable.Range(0, dsr ? 15 : ds2 ? 20 : 21).Cast<int?>().FirstOrDefault(k =>
             (ids[k!.Value] & 0x0FFFFFFF) == (uint)rec.Id || (ds2 && ids[k.Value] + 10_000_000u == (uint)rec.Id));
         if (slot is not int s) return (false, on ? "Not changed: no slot for it." : "Not changed: it is not on.");
-        var r = o.EquipAsync(on, s, rec.Type, rec.Id).GetAwaiter().GetResult();
-        string name = item.Name;
-        GD.Print($"Equipment: {(on ? "equip" : "unequip")} {game} slot {s} {rec.Type:x}:{rec.Id} in game: {(r.Ok ? "done" : "refused")} {r.Message}");
+        return EquipAt(o, game, s, rec, item.Name, on);
+    }
+
+    /// <summary>
+    /// The Equipment page's EQUIP / Remove over a running game: <paramref name="item"/> goes into the very slot the player
+    /// picked (Right Hand 2, Ring 3...), or with null the slot's piece comes off, through the game's own equip calls (the
+    /// same calls as the Inventory page's card). Until 2026-12-03 the page hid both buttons over a running game, so the
+    /// in-game overlay could not equip from it (Michael: "im not able to equip items inside the in game overlay launcher").
+    /// Off the main thread.
+    /// </summary>
+    (bool Ok, string Message) EquipSlotInGame(Game game, EquipSlot slot, InventoryItem? item, InventoryItem? worn)
+    {
+        if (_overlay is not { } o) return (false, "Not changed: the game is not linked.");
+        if (LiveEquipSlots.IndexOf(game, slot) is not int s)
+            return (false, $"Not changed: {slot.Label} is set in {GameInfo.Of(game).Name}'s own menu.");
+        var ids = _inventory.LiveEquipIds;
+        if (ids == null || s >= ids.Count) return (false, "Not changed: the game has not sent its equipment yet.");
+        bool on = item != null;
+        // Taking off: the piece the slot holds now, as the page shows it.
+        if ((item ?? worn) is not { } piece) return (false, "Not changed: the slot is already empty.");
+        (int Type, int Id)? record = game switch
+        {
+            Game.Dsr => DSCollection.Core.Saves.LiveInventory.DsrRecordOf(piece),
+            Game.Ds3 => DSCollection.Core.Saves.LiveInventory.Ds3RecordOf(piece),
+            Game.Ds2 => (0, piece.Id),
+            _ => null,
+        };
+        if (record is not { } rec) return (false, $"Not changed: {SharedBoxService.WaitsFor(game)}");
+        return EquipAt(o, game, s, rec, piece.Name ?? "It", on);
+    }
+
+    /// <summary>One equip / take-off inside the running game at its slot number, confirmed by the game's answer.</summary>
+    static (bool Ok, string Message) EquipAt(OverlayHost o, Game game, int slot, (int Type, int Id) rec, string name, bool on)
+    {
+        var r = o.EquipAsync(on, slot, rec.Type, rec.Id).GetAwaiter().GetResult();
+        GD.Print($"Equipment: {(on ? "equip" : "unequip")} {game} slot {slot} {rec.Type:x}:{rec.Id} in game: {(r.Ok ? "done" : "refused")} {r.Message}");
         if (!r.Ok) return (false, $"Not changed: {r.Message}.");
         return (true, on ? $"{name} is on in {GameInfo.Of(game).Name}, now." : $"{name} came off in {GameInfo.Of(game).Name}, now.");
     }
