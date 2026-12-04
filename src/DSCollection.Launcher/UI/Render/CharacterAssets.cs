@@ -238,16 +238,20 @@ public static class CharacterAssets
                     // A DS2 model with a body of its own inside (the Xanthous Overcoat's BD_body_M, DS2's chest, arms and belly in
                     // DS2's skin) put a second body over DS3's, cut and hidden for DS3's port of the piece: pale patches on the
                     // arms, a stepped line across the belly, a cuff at the elbow. DS3's body is kept bare in that slot instead
-                    // (as an empty slot shows it), the piece's own skin goes, and DS3's skin goes only where the piece covers it.
+                    // (as an empty slot shows it) and DS3's skin goes only where the piece covers it. The piece's own skin goes too,
+                    // except on legs away from DS3's body (its skin and briefs): DS3 has no skin under its trouser legs, and there
+                    // it is the skin seen through the slits of the Leggings of Aurous. (A chest's arms stay out: posed, DS2's upper
+                    // arm stood more than 4 cm off DS3's and showed as a pale patch below the Xanthous Overcoat's sleeve.)
                     var skinned = ds2Natives.Where(r => mine.Parts.Any(p => p.Role == r && CarriesSkin(p))).ToHashSet();
                     if (skinned.Count == 0) return PartFill.Replace(fittedWhole, mine, ds2Natives, fittedWhole.Notes, look);
                     int? Unless(string role, int? id) => skinned.Contains(role) ? null : id;
                     var bareIds = (Head: Unless("Head", ids.Head), Chest: Unless("Chest", ids.Chest), Hands: Unless("Hands", ids.Hands), Legs: Unless("Legs", ids.Legs), ids.Right, ids.Left);
                     var under = await WholeDs3(body, assembler, bareIds, bodyPose, look).ConfigureAwait(false) ?? fittedWhole;
-                    var pieces = mine with { Parts = [.. mine.Parts.Select(p => skinned.Contains(p.Role) ? WithoutSkin(p) : p).OfType<PlacedPart>()] };
-                    var mixed = PartFill.Replace(under, pieces, ds2Natives, fittedWhole.Notes, look);
-                    var cover = mixed.Parts.Where(p => skinned.Contains(p.Role)).ToList();
-                    return mixed with { Parts = [.. mixed.Parts.Select(p => GearRoles.Contains(p.Role) ? p : SkinUnder(p, cover, skinned)).OfType<PlacedPart>()] };
+                    var mixed = PartFill.Replace(under, mine, ds2Natives, fittedWhole.Notes, look);
+                    var cover = mixed.Parts.Where(p => skinned.Contains(p.Role)).Select(WithoutSkin).OfType<PlacedPart>().ToList();
+                    var ds3Body = mixed.Parts.Where(p => !GearRoles.Contains(p.Role)).Select(BodySurface).OfType<PlacedPart>().ToList();
+                    return mixed with { Parts = [.. mixed.Parts.Select(p => !skinned.Contains(p.Role) ? GearRoles.Contains(p.Role) ? p : SkinUnder(p, cover, skinned)
+                        : p.Role == "Legs" ? SkinAwayFrom(p, ds3Body) : WithoutSkin(p)).OfType<PlacedPart>()] };
                 }
                 if (gaps.Count == 0) return mine with { Look = look };
                 var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look, head, ds3Draft: draft.Game == Game.Ds3).ConfigureAwait(false);
@@ -300,6 +304,28 @@ public static class CharacterAssets
 
     /// <summary>Whether a piece has bare-skin meshes of its own (its game's body textures).</summary>
     static bool CarriesSkin(PlacedPart p) => p.Meshes.Any(m => IsSkinMesh(p, m));
+
+    /// <summary>A body or face part's surface a character shows bare: its skin and its briefs (P_LG groups 18, 19).</summary>
+    static PlacedPart? BodySurface(PlacedPart p)
+    {
+        bool Shown(PartMesh m) => m.Material < p.Model.Materials.Count && p.Model.Materials[m.Material].Mtd is { } mtd
+            && (mtd.Contains("Skin", StringComparison.OrdinalIgnoreCase) || mtd.StartsWith("P_LG", StringComparison.OrdinalIgnoreCase) && m.MaskGroup is 18 or 19);
+        var keep = Enumerable.Range(0, p.Meshes.Count).Where(k => Shown(p.Meshes[k])).ToList();
+        return keep.Count == 0 ? null : p with { Meshes = [.. keep.Select(k => p.Meshes[k])], VisibleMeshes = [.. keep.Select(k => p.VisibleMeshes[k])] };
+    }
+
+    /// <summary>The piece with its own skin only where it lies away (over 4 cm) from <paramref name="body"/>'s surface.</summary>
+    static PlacedPart? SkinAwayFrom(PlacedPart p, IReadOnlyCollection<PlacedPart> body)
+    {
+        var skin = Enumerable.Range(0, p.Meshes.Count).Where(k => IsSkinMesh(p, p.Meshes[k])).ToList();
+        if (skin.Count == 0 || body.Count == 0) return p;
+        var rest = WithoutSkin(p);
+        var away = BakedSkin.HideBetween(p with { Meshes = [.. skin.Select(k => p.Meshes[k])], VisibleMeshes = [.. skin.Select(k => p.VisibleMeshes[k])] },
+            body, body, reach: 0.04f);
+        if (away == null) return rest;
+        if (rest == null) return away;
+        return rest with { Meshes = [.. rest.Meshes, .. away.Meshes], VisibleMeshes = [.. rest.VisibleMeshes, .. away.VisibleMeshes] };
+    }
 
     /// <summary>The piece less its own bare-skin meshes; null when nothing else is left.</summary>
     static PlacedPart? WithoutSkin(PlacedPart p)
