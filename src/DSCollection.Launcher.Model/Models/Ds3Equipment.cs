@@ -273,7 +273,7 @@ public sealed class Ds3CharacterAssembler
             foreach (var a in ports)
             {
                 var before = new HashSet<int>(hidden);
-                HideCovered(hidden, BakedPort(a)!, bodyParts, a.Slot == SlotKind.Legs ? HideCoveredLegShare : HideCoveredShare);
+                HideCovered(hidden, BakedPort(a)!, bodyParts, a.Slot == SlotKind.Legs ? HideCoveredLegShare : HideCoveredShare, solidOnly: true);
                 reshown.ExceptWith(hidden.Except(before));
             }
         }
@@ -468,6 +468,13 @@ public sealed class Ds3CharacterAssembler
     /// the ported pieces' cloth covers (<see cref="BakedSkin.HideUnder"/>): the skin shows where the piece leaves it bare and
     /// doesn't poke through the cloth.
     /// </summary>
+    /// <summary>
+    /// A cut-out mesh of a ported piece (its material named _Alp: fishnet, straps on a card, frayed hems), mostly see-through.
+    /// Counted as cover, the Lion Warrior Skirt's net over the thighs hid DS3's thighs and left holes on DSR's body.
+    /// </summary>
+    static bool SeeThrough(PartModel p, PartMesh m) => m.Material < p.Materials.Count
+        && (p.Materials[m.Material].Name.Contains("_Alp", StringComparison.OrdinalIgnoreCase) || p.Materials[m.Material].Mtd.Contains("_Alp", StringComparison.OrdinalIgnoreCase));
+
     static void CutUnderPorts(List<PlacedPart> parts, IReadOnlySet<int> groups)
     {
         bool Baked(PlacedPart p, PartMesh m) => m.Material < p.Model.Materials.Count
@@ -475,7 +482,7 @@ public sealed class Ds3CharacterAssembler
         var cover = parts.Where(p => p.Role is "Chest" or "Hands" or "Legs" && MadeForOtherBody(p.Model))
             .Select(p =>
             {
-                var keep = Enumerable.Range(0, p.Meshes.Count).Where(k => !Baked(p, p.Meshes[k])).ToList();
+                var keep = Enumerable.Range(0, p.Meshes.Count).Where(k => !Baked(p, p.Meshes[k]) && !SeeThrough(p.Model, p.Meshes[k])).ToList();
                 return p with { VisibleMeshes = keep.Select(k => p.VisibleMeshes[k]).ToList(), Meshes = keep.Select(k => p.Meshes[k]).ToList() };
             }).Where(p => p.Meshes.Count > 0).ToList();
         if (cover.Count == 0) return;
@@ -577,9 +584,9 @@ public sealed class Ds3CharacterAssembler
     /// <see cref="HideCoveredShare"/> of its points), the skin baked into the piece left out of the cover: DS3's own skin
     /// stays where that is all the piece has there.
     /// </summary>
-    void HideCovered(HashSet<int> hidden, PartModel piece, IReadOnlyList<string> bodyParts, float share)
+    void HideCovered(HashSet<int> hidden, PartModel piece, IReadOnlyList<string> bodyParts, float share, bool solidOnly = false)
     {
-        var cover = new HelmCover(piece, m => GameDraws(piece, m) && !(m.Material < piece.Materials.Count
+        var cover = new HelmCover(piece, m => GameDraws(piece, m) && !(solidOnly && SeeThrough(piece, m)) && !(m.Material < piece.Materials.Count
             && piece.Materials[m.Material].Albedo is string a && BakedSkin.IsAlbedo(a, onDs3Body: true)));
         if (cover.IsEmpty) return;
         var samples = new Dictionary<int, List<(Vector3 P, Vector3 N)>>();
