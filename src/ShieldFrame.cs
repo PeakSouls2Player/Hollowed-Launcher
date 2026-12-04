@@ -28,7 +28,8 @@ public static class ShieldFrame
         }
         foreach (var path in Program.WithoutOptions(args).Skip(1))
         {
-            var bnd = BND4.Read(path);
+            // DSR parts are BND3 (2026-12-03: the DSR Giant Door Shield check)
+            IBinder bnd = BND3.Is(path) ? BND3.Read(path) : BND4.Read(path);
             var f = bnd.Files.FirstOrDefault(x => x.ID == 200) ?? bnd.Files.First(x => x.Name.EndsWith(".flv", StringComparison.OrdinalIgnoreCase) || x.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase));
             var fl = FLVER2.Read(f.Bytes);
             Console.WriteLine($"== {Path.GetFileName(path)} [{f.ID}] header {V(fl.Header.BoundingBoxMin)}..{V(fl.Header.BoundingBoxMax)}");

@@ -81,6 +81,18 @@ public static class DsrMovesetPorter
         new(4900, "2H backstep", [34920, 34900], [33900], "atkIdSingle2HandStep"),
     ];
 
+    /// <summary>2026-12-03 (queue dsr-dragonhead fix): DSR's left-hand LT entries (a shield's parry: class a48 5100 / 5102 / 5103),
+    /// used ONLY as a unique spec's art host (DS3 shield arts are left-hand L2 skills, authored for the left arm; on the right-hand
+    /// R2 the shield arm stood still). Never resolved from a source slot. The template's attack events there (the parry, type 1
+    /// judge 450) are dropped: the art replaces the parry, as in DS3.</summary>
+    public static readonly SlotDef[] LeftHostSlots =
+    [
+        new(5100, "LT (left hand)", [], [], ""),
+        new(5102, "LT (left hand, alt)", [], [], "", ShareOf: 5100),
+        new(5103, "LT (left hand, alt 2)", [], [], "", ShareOf: 5100),
+    ];
+    static IEnumerable<SlotDef> AllSlots => Slots.Concat(LeftHostSlots);
+
     /// <summary>DS3 JumpTable ids whose opening times follow DS3 (combo / cancel windows; DSR uses the same ids, observed on a25).</summary>
     static readonly int[] JtFollow = [4, 11, 16, 26];
 
@@ -596,7 +608,7 @@ public static class DsrMovesetPorter
     {
         if (m.TSp == 0 || !d.Taes.TryGetValue(m.TSp, out var sp)) return "";
         var covered = new HashSet<int>(m.Srcs.Keys);
-        foreach (var s in Slots.Where(s => s.ShareOf != 0 && covered.Contains(s.ShareOf))) covered.Add(s.Local);
+        foreach (var s in AllSlots.Where(s => s.ShareOf != 0 && covered.Contains(s.ShareOf))) covered.Add(s.Local);
         foreach (int l in covered.ToList()) covered.Add(l + 40);
         return string.Join(",", sp.Anims.Where(a => !covered.Contains((int)a.Id)).Select(a => $"{a.Id}>{(a.FileType == 1 ? a.ImportFromId : m.TSp * 10000 + (int)a.Id)}"));
     }
@@ -715,7 +727,7 @@ public static class DsrMovesetPorter
             var lines = new List<string>();
             var ported = new List<int>();
             var entries = new List<(SlotDef Slot, int Local, int TemplateLocal)>();
-            foreach (var s in Slots)
+            foreach (var s in AllSlots)
             {
                 entries.Add((s, s.Local, s.Local));
                 if (d.Taes[tpl.TMotion].Find(s.Local + 40) != null) entries.Add((s, s.Local + 40, s.Local + 40));   // the +40 alternate set (selector UNKNOWN)
@@ -752,6 +764,7 @@ public static class DsrMovesetPorter
                 }
                 clipOfLocal[l] = a.ImportsHkx ? a.ImportHkxSourceId : c * 10000 + l;
                 var (evs, note) = Events(tev, tDur, src, meta);
+                if (LeftHostSlots.Contains(s) && evs.RemoveAll(e => e.Type == 1) is int nAtk and > 0) note += $"; {nAtk} template attack event(s) (the parry) dropped: the hosted art replaces it";
                 a.Events = evs;
                 tae.Anims.Add(a);
                 ported.Add(l);

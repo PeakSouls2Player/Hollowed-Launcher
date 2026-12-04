@@ -176,6 +176,11 @@ public static class DsrWeaponModel
             for (int i = node; i >= 0 && i < src.Nodes.Count; i = src.Nodes[i].ParentIndex) m *= src.Nodes[i].ComputeLocalTransform();
             return m;
         }
+        bool ds3Static = src.Header.Version >= 0x20014;
+        Vector3 hMin = src.Header.BoundingBoxMin - new Vector3(0.01f), hMax = src.Header.BoundingBoxMax + new Vector3(0.01f);
+        bool Inside(Vector3 q) => q.X >= hMin.X && q.Y >= hMin.Y && q.Z >= hMin.Z && q.X <= hMax.X && q.Y <= hMax.Y && q.Z <= hMax.Z;
+        static bool Contains(FLVER.Node n, Vector3 q) => q.X >= n.BoundingBoxMin.X - 0.01f && q.Y >= n.BoundingBoxMin.Y - 0.01f && q.Z >= n.BoundingBoxMin.Z - 0.01f
+            && q.X <= n.BoundingBoxMax.X + 0.01f && q.Y <= n.BoundingBoxMax.Y + 0.01f && q.Z <= n.BoundingBoxMax.Z + 0.01f;
         Matrix4x4 VertexWorld(FLVER2.Mesh mesh, FLVER.Vertex v)
         {
             int Node(int k) => mesh.BoneIndices.Count > 0 ? mesh.BoneIndices[Math.Min(v.BoneIndices[k], mesh.BoneIndices.Count - 1)] : v.BoneIndices[k];
@@ -183,6 +188,20 @@ public static class DsrWeaponModel
             // bones' world matrices shifted bow / crossbow parts weighted to an offset bone (DS3 Repeating Crossbow: limbs
             // 1.16 m from the grip instead of 0.59). Only a static mesh is relative to its node.
             if (mesh.Dynamic == 1 && v.BoneWeights[0] > 0) return Matrix4x4.Identity;
+            // 2026-12-03 (queue dsr-dragonhead, DSR boot y15: the Giant Door Shield 7179000 was invisible at rest and filled the
+            // screen at the camera mid-swing): a static mesh hangs on its own node (Mesh.NodeIndex), not on the node its vertices'
+            // bone index 0 names (0 = Model_Dmy on most parts), as the DS3 -> DS2 port learned (2cd7c67). Giant Door wp_a_1612
+            // keeps its vertices 4.4 m off on node 1 (T 1.65, 0.06, -4.12). A vertex the own node leaves outside the header's
+            // bounds is taken by the node whose stored bounds hold it (Wargod Wooden Shield's strap, stored in node 1's frame).
+            // DS3 sources only (FLVER 0x20014+): DS2 parts (DsrFromDs2) keep the earlier rule.
+            if (mesh.Dynamic == 0 && ds3Static)
+            {
+                var own = World(mesh.NodeIndex);
+                if (Inside(Vector3.Transform(v.Position, own))) return own;
+                for (int i = 0; i < src.Nodes.Count; i++)
+                    if (i != mesh.NodeIndex && src.Nodes[i].BoundingBoxMin.X <= src.Nodes[i].BoundingBoxMax.X && Contains(src.Nodes[i], v.Position) && Inside(Vector3.Transform(v.Position, World(i)))) return World(i);
+                return own;
+            }
             if (mesh.Dynamic == 0 || v.BoneWeights[0] <= 0) return World(Node(0));
             var sum = new Matrix4x4();
             for (int k = 0; k < 4; k++) if (v.BoneWeights[k] > 0) sum += World(Node(k)) * v.BoneWeights[k];

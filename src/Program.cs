@@ -157,6 +157,7 @@ public static class Program
             "tae-list" => TaeList.Run(args),
             "ds3-gfx-icon-size" => Ds3GfxIconSize.Run(args),
             "bnd-extract" => BndExtract.Run(args),
+            "bnd-graft" => BndGraft.Run(args),   // binder A + listed file ids from binder B -> OUT (staging part of a build on live)
             "nmb-where" => NmbWhere.Run(args),
             "dsr-text" => DsrTextProbe.Run(args),
             "msg-find" => MsgFind.Run(args),
