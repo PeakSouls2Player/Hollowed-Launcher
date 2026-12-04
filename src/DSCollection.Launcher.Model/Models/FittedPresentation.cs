@@ -28,6 +28,14 @@ public static class BodyFit
         (s + "UpArmTwist", s + "_UpArmTwist"), (s + "_ForeTwist", s + "_ForeArmTwist"), (s + "CalfTwist", s + "_CalfTwist"),
     })];
 
+    // The limb each twist bone lies along (either game's names), from joint to joint.
+    static readonly Dictionary<string, (string Start, string End)> TwistSpan = new[] { "L", "R" }.SelectMany(c => new[]
+    {
+        (c + "UpArmTwist", (c + "_UpperArm", c + "_Forearm")), (c + "_UpArmTwist", (c + "_UpperArm", c + "_Forearm")),
+        (c + "_ForeTwist", (c + "_Forearm", c + "_Hand")), (c + "_ForeArmTwist", (c + "_Forearm", c + "_Hand")),
+        (c + "CalfTwist", (c + "_Calf", c + "_Foot")), (c + "_CalfTwist", (c + "_Calf", c + "_Foot")),
+    }).ToDictionary(p => p.Item1, p => p.Item2);
+
     // Bones whose limb line (joint to the named bone further along) is matched between skeletons.
     static readonly Dictionary<string, string> Limb = new[] { "L", "R" }.SelectMany(c => new[]
     {
@@ -95,6 +103,16 @@ public static class BodyFit
             }
             var p3 = from.World[bone].Translation;
             var pt = to.World[t].Translation;
+            // A twist bone goes as far down its limb as it lies in the source, not where the other game put its own: DS3's
+            // calf and forearm twists are halfway down, DS1's and DS2's at the knee and elbow. Carried to the knee, DS3's shin
+            // stepped in under the trouser cuff on DSR's and DS2's bodies, and the forearm stood out in a cuff.
+            if (TwistSpan.TryGetValue(bone, out var span) && from.World.TryGetValue(span.Start, out var s3) && from.World.TryGetValue(span.End, out var e3)
+                && Target(span.Start) is { } ts && Target(span.End) is { } te && to.World.TryGetValue(ts, out var st) && to.World.TryGetValue(te, out var et))
+            {
+                var along = e3.Translation - s3.Translation;
+                if (along.LengthSquared() > 1e-8f)
+                    pt = Vector3.Lerp(st.Translation, et.Translation, Math.Clamp(Vector3.Dot(p3 - s3.Translation, along) / along.LengthSquared(), 0f, 1f));
+            }
             var shape = Matrix4x4.Identity;
             if ((Limb.TryGetValue(bone, out var child) || TrunkNext(bone) is { } next && (child = next) != null)
                 && from.World.TryGetValue(child, out var c3) && Target(child) is { } tc && to.World.TryGetValue(tc, out var ct))
@@ -175,8 +193,10 @@ public sealed class FittedCharacterAssembler
     }
 
     /// <param name="pose">A pose for this body (one sampled on DS3, carried over with <see cref="Pose.Retarget"/>).</param>
+    /// <param name="ownHead">Keep DS3's own head (the save's face, hair and skin) instead of that game's stock head: the whole
+    /// character is DS3's, fitted, with no seam at the neck and one skin tone (a DS3 character drawn in another world).</param>
     public AssembledCharacter Assemble(int? head, int? chest, int? hands, int? legs, int? rightWeapon, int? leftWeapon, Pose pose,
-        Appearance? look = null)
+        Appearance? look = null, bool ownHead = false)
     {
         // DS3's own pose, for the bones this body has no counterpart for (BodyFit's fromDeltas: the skirts).
         var source = pose.Source;
@@ -188,6 +208,7 @@ public sealed class FittedCharacterAssembler
         var fit = BodyFit.Deltas(ds3, _skeleton, deltas,
             fromDeltas: source != null ? _home.Solve(source, _home.Holds(rightWeapon), _home.Holds(leftWeapon)) : null);
         var built = _home.Assemble(head, chest, hands, legs, rightWeapon, leftWeapon, pose, look, fit);
+        if (ownHead) return built;
 
         var parts = new List<PlacedPart>();
         foreach (var p in built.Parts)

@@ -27,6 +27,26 @@ public class InventoryTests
         Assert.Equal(expected, Rules.ArmorSlot(game, id));
     }
 
+    [Fact]
+    public void Every_ported_armour_piece_goes_in_its_own_slot_only()
+    {
+        // Every armour row GearPort ported (data/items/gear-ports.tsv), in every game: one slot, the source piece's.
+        var ports = DSCollection.Core.Migration.GearPorts.All.Where(p => p.IsArmor).ToList();
+        Assert.True(ports.Count > 1000, $"{ports.Count} armour ports");
+        var wrong = new List<string>();
+        foreach (var p in ports)
+        {
+            var source = Rules.ArmorSlot(p.SourceGame, p.SourceId);
+            var slot = Rules.ArmorSlot(p.Game, p.Id);
+            if (slot == null || slot != source) wrong.Add($"{p.Game} {p.Id} {p.Name}: {slot?.ToString() ?? "none"}, source {source?.ToString() ?? "none"}");
+            var item = new InventoryItem(ItemCategory.Armor, p.Id, 1);
+            int fits = new[] { SlotKind.Head, SlotKind.Chest, SlotKind.Hands, SlotKind.Legs, SlotKind.RightHand, SlotKind.LeftHand, SlotKind.Ring, SlotKind.Spell }
+                .Count(k => Rules.Fits(p.Game, new EquipSlot(k, 0), item));
+            if (fits != 1) wrong.Add($"{p.Game} {p.Id} {p.Name}: fits {fits} slots");
+        }
+        Assert.True(wrong.Count == 0, string.Join("\n", wrong.Take(40)) + $"\n({wrong.Count})");
+    }
+
     static GameCharacter Character(Game game = Game.Ds3) => new()
     {
         Game = game,

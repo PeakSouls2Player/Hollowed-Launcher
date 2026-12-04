@@ -33,7 +33,8 @@ public sealed record PartMaterial(string Name, string Mtd, string? Albedo, strin
 {
     /// <summary>
     /// How many times a slot's texture repeats across its UVs (u, v), from the material's tiling scale: DS2's cliffs and
-    /// floors repeat theirs 2 to 11 times. Slots: 0 albedo, 1 second albedo, 2 normal map, 3 blend mask.
+    /// floors repeat theirs 2 to 11 times, DS3's chainmail 50 by 40. Slots: 0 albedo, 1 second albedo, 2 normal map, 3 blend mask,
+    /// 4 reflectance, 5 gloss.
     /// </summary>
     public (float U, float V) TilingOf(int slot) =>
         Tiling == null || slot < 0 || Tiling.Length < slot * 2 + 2 ? (1, 1) : (Tiling[slot * 2], Tiling[slot * 2 + 1]);
@@ -140,6 +141,11 @@ public sealed class PartModel
             var faceSet = mesh.FaceSets.FirstOrDefault(fs => fs.Flags == FLVER2.FaceSet.FSFlags.None) ?? mesh.FaceSets.FirstOrDefault();
             // Some DSR face meshes carry no positions (FaceGen fills them in at run time); skip those.
             if (faceSet == null || mesh.Vertices.Count == 0 || mesh.Vertices[0].Positions.Count == 0) continue;
+            // A DS3 skinned mesh with no weight on any vertex: the game skins every vertex by nothing, so it draws nothing.
+            // Leftovers from the piece it was made from, standing in the bind pose beside the real one: the Leather set's
+            // second pair of legs (lg_m_7600, on node LG_M_7600_Z) and loose sleeves (bd_m_7600's BD_M_9420 meshes).
+            if (flver.Header.Version >= 0x20013 && mesh.UseBoneWeights && mesh.Vertices.All(v => v.BoneWeights[0] == 0 && v.BoneWeights[1] == 0
+                    && v.BoneWeights[2] == 0 && v.BoneWeights[3] == 0)) continue;
             var tri = faceSet.Triangulate(allowPrimitiveRestarts: mesh.Vertices.Count < ushort.MaxValue);
             int n = mesh.Vertices.Count;
             var pos = new float[n * 3];
@@ -275,6 +281,8 @@ public sealed class PartModel
             Scale(info.Albedo2, p => Has(p, "Diffuse", "AlbedoMap") && Second(p)),
             Scale(info.Normal, p => Has(p, "Bumpmap", "NormalMap") && !Second(p)),
             Scale(info.BlendMask, p => Has(p, "BlendMask", "BlendEdge")),
+            Scale(info.Reflectance, p => Has(p, "Specular", "ReflectanceMap") && !Second(p)),
+            Scale(info.Shininess, p => Has(p, "Shininess")),
         };
         if (s.All(x => x == (1f, 1f))) return info;
         return info with { Tiling = s.SelectMany(x => new[] { x.Item1, x.Item2 }).ToArray() };
