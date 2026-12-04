@@ -226,14 +226,17 @@ public static class CharacterAssets
                     if (id != null && (mine.Notes.Any(n => n.StartsWith(role + ":", StringComparison.Ordinal) && (n.Contains("not found") || n.Contains("no DS2")))
                                        // A DS3 character's own DS3 piece: no DS2 model, the DS3 route draws it.
                                        || draft.Game == Game.Ds3 && !mine.Parts.Any(p => p.Role == role && p.Meshes.Count > 0 && !PartFillIsBare(p)))) gaps.Add(role);
-                if (gaps.Count == 0) return mine with { Look = look };
+                if (gaps.Count == 0 && draft.Game != Game.Ds3) return mine with { Look = look };
                 // A DS3 character: DS3's whole figure fitted (its body under its own pieces), DS2's own models only where DS2 has one.
+                // Also when DS2 has every piece: drawn on DS2's own body, the empty slots showed DS2's loincloth, bare chest and
+                // stock bearded head, where the same character with one DS3-only piece showed DS3's trousers and the save's face.
                 if (draft.Game == Game.Ds3 && await WholeDs3(body, assembler, ids, bodyPose, look).ConfigureAwait(false) is { } fittedWhole)
                 {
                     var ds2Natives = new[] { "Head", "Chest", "Hands", "Legs", "RightWeapon", "LeftWeapon" }
                         .Where(r => !gaps.Contains(r) && mine.Parts.Any(p => p.Role == r && p.Meshes.Count > 0 && !PartFillIsBare(p))).ToHashSet();
                     return ds2Natives.Count == 0 ? fittedWhole : PartFill.Replace(fittedWhole, mine, ds2Natives, fittedWhole.Notes, look);
                 }
+                if (gaps.Count == 0) return mine with { Look = look };
                 var routed = await AssembleOtherBody(body, assembler, ids, bodyPose, look, head, ds3Draft: draft.Game == Game.Ds3).ConfigureAwait(false);
                 if (routed != null)
                     return PartFill.Replace(mine, routed, gaps, mine.Notes.Concat(routed.Notes.Where(n => gaps.Any(r => n.StartsWith(r + ":", StringComparison.Ordinal)))), look);

@@ -39,14 +39,12 @@ internal sealed class HelmCover
     /// <param name="share">The share of the points that must be covered.</param>
     /// <param name="inside">Whether a helmet just behind the skin counts (for a game's own mask rules only: a head fitted
     /// from another game sits inside the helmet, and would lose its face).</param>
-    public bool Covers(IReadOnlyCollection<(Vector3 P, Vector3 N)> points, float share = 0.6f, bool inside = false) =>
-        points.Count > 0 && CountCovered(points, inside) >= points.Count * share;
-
-    /// <summary>How many of <paramref name="points"/> the helmet covers (see <see cref="Covers"/>).</summary>
-    public int CountCovered(IEnumerable<(Vector3 P, Vector3 N)> points, bool inside) =>
-        points.Count(p => _tris.Any(t => Hit(p.P + p.N * 0.002f, p.N, t.A, t.B, t.C, 0.12f))
-                          || inside && _tris.Any(t => Vector3.Dot(t.N, p.N) > Facing * t.N.Length()
-                                                      && Hit(p.P - p.N * 0.002f, -p.N, t.A, t.B, t.C, Inside)));
+    /// <param name="facing">With <paramref name="inside"/>, whether that surface must face the way the skin does (see
+    /// <see cref="Facing"/>). A ported legging's surfaces face every way (Traveling Merchant Boots): there it need not.</param>
+    public bool Covers(IReadOnlyCollection<(Vector3 P, Vector3 N)> points, float share = 0.6f, bool inside = false, bool facing = true) =>
+        points.Count > 0 && points.Count(p => _tris.Any(t => Hit(p.P + p.N * 0.002f, p.N, t.A, t.B, t.C, 0.12f))
+                                              || inside && _tris.Any(t => (!facing || Vector3.Dot(t.N, p.N) > Facing * t.N.Length())
+                                                                          && Hit(p.P - p.N * 0.002f, -p.N, t.A, t.B, t.C, Inside))) >= points.Count * share;
 
     /// <summary>How far inside the skin a helmet's surface still counts as covering it.</summary>
     const float Inside = 0.06f;

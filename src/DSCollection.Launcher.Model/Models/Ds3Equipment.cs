@@ -231,6 +231,14 @@ public sealed class Ds3CharacterAssembler
         {
             var a = id is int v ? _table.Armor(v) : null;
             if (id is int missing && a == null) notes.Add($"{slot}: armor row {missing} is not in {_table.Source}");
+            // A piece whose part has no mesh hides only what the bare slot hides: DS3's Dragon Arms and Dragon Legs (am_m_0100,
+            // lg_m_0100) are empty, the whole dragon being in the Dragon Body's part, and their rows took the arms and legs away.
+            if (a is { ModelId: not 0 } && _table is Ds3ModelTable && Gendered(PrefixOf(slot), a.ModelId, female) is { Meshes.Count: 0 }
+                && _table.Bare(slot) is { } bareRow)
+            {
+                notes.Add($"{slot}: model {a.ModelId} has no mesh; the bare slot is shown");
+                a = a with { HiddenGroups = bareRow.HiddenGroups };
+            }
             if ((a ?? _table.Bare(slot)) is { } use) armor.Add(use);
         }
         // alsoHidden: groups another worn part hides (DSR's hairstyle row hides its own scalp group).
@@ -250,7 +258,7 @@ public sealed class Ds3CharacterAssembler
         if (_table is Ds3ModelTable)
             foreach (var a in armor.Where(a => a.ModelId != 0 && a.Slot != SlotKind.Head))
                 if (Gendered(PrefixOf(a.Slot), a.ModelId, female) is { } piece && MadeForOtherBody(piece))
-                    HideCovered(hidden, piece, bodyParts);
+                    HideCovered(hidden, piece, bodyParts, a.Slot == SlotKind.Legs ? HideCoveredLegShare : HideCoveredShare);
 
         var parts = new List<PlacedPart>();
         var shape = FaceShape(look);
@@ -442,7 +450,7 @@ public sealed class Ds3CharacterAssembler
     /// <see cref="HideCoveredShare"/> of its points), the skin baked into the piece left out of the cover: DS3's own skin
     /// stays where that is all the piece has there.
     /// </summary>
-    void HideCovered(HashSet<int> hidden, PartModel piece, IReadOnlyList<string> bodyParts)
+    void HideCovered(HashSet<int> hidden, PartModel piece, IReadOnlyList<string> bodyParts, float share)
     {
         var cover = new HelmCover(piece, m => GameDraws(piece, m) && !(m.Material < piece.Materials.Count
             && piece.Materials[m.Material].Albedo is string a && BakedSkin.IsAlbedo(a, onDs3Body: true)));
@@ -459,12 +467,16 @@ public sealed class Ds3CharacterAssembler
             }
         }
         foreach (var (group, points) in samples)
-            if (points.Count > 0 && cover.Covers(points, HideCoveredShare, inside: true)) hidden.Add(group);
+            if (points.Count > 0 && cover.Covers(points, share, inside: true, facing: false)) hidden.Add(group);
     }
 
     /// <summary>How much of a body group a ported piece must cover for the group to be hidden under it: nearly all, so no
     /// skin that shows beside the piece goes with it.</summary>
     const float HideCoveredShare = 0.85f;
+
+    /// <summary>The same for leg pieces, a little lower: trousers wrap the leg, and what the rays miss of a thigh group is the
+    /// crease between the legs, out of sight. Drakeblood Leggings cover 84% of the thigh skin, which drew through above the knee.</summary>
+    const float HideCoveredLegShare = 0.8f;
 
     /// <summary>The bare body's body-hair overlay (FC parts' ChrCustom_Hair meshes): an alpha layer drawn over the skin.</summary>
     internal static bool IsBodyHair(PartModel part, PartMesh mesh) =>
