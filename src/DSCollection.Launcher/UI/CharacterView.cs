@@ -106,23 +106,28 @@ public partial class CharacterView : SubViewportContainer
             DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBlur = 1.5f,
             RotationDegrees = new Vector3(-28, -35, 0),
         };
+        // The rim and the fill cast shadows too: unshadowed, the rim lit the chest's edge through the arm in a white
+        // streak, and the low fill lit the face inside closed helms (Black Knight Helm's mouth, bright in the opening).
         _rim = new DirectionalLight3D
         {
-            LightColor = Colors.White, LightEnergy = 1.4f,
+            LightColor = Colors.White, LightEnergy = 1.4f, ShadowEnabled = true, LightCullMask = 1,
+            DirectionalShadowMode = DirectionalLight3D.ShadowMode.Orthogonal, ShadowBlur = 1.5f,
             RotationDegrees = new Vector3(-15, 150, 0),
         };
         _fill = new OmniLight3D
         {
-            LightColor = Colors.White, LightEnergy = 0.5f, OmniRange = 3.5f,
+            LightColor = Colors.White, LightEnergy = 0.5f, OmniRange = 3.5f, ShadowEnabled = true, ShadowBlur = 1.5f, LightCullMask = 1,
             Position = new Vector3(0.7f, 0.2f, 1.0f),
         };
         _viewport.AddChild(_key);
         _viewport.AddChild(_rim);
         _viewport.AddChild(_fill);
 
-        // A floor that only shows the character's shadow, so the backdrop stays visible around it.
+        // A floor that only shows the character's shadow, so the backdrop stays visible around it. It is on a layer of its
+        // own that only the key light reaches: one shadow on the ground, not three.
         _viewport.AddChild(new MeshInstance3D
         {
+            Layers = 2,
             Mesh = new PlaneMesh { Size = new Vector2(6, 6) },
             MaterialOverride = new StandardMaterial3D
             {

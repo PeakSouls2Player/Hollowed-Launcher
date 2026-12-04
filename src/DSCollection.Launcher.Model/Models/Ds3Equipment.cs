@@ -259,6 +259,27 @@ public sealed class Ds3CharacterAssembler
             foreach (var a in armor.Where(a => a.ModelId != 0 && a.Slot != SlotKind.Head))
                 if (Gendered(PrefixOf(a.Slot), a.ModelId, female) is { } piece && MadeForOtherBody(piece))
                     HideCovered(hidden, piece, bodyParts, a.Slot == SlotKind.Legs ? HideCoveredLegShare : HideCoveredShare);
+        // Such a piece's row also hides DS3's skin where the piece carries its own baked skin instead (the Xanthous Overcoat:
+        // the elbows and the waist, drawn by its BD_body_M). That skin ended in a lighter, thicker cuff on DS3's forearm and
+        // a flat sheet over the belly. Those groups are shown again unless the piece's cloth covers them nearly whole
+        // (HideCovered), less the triangles the cloth covers (CutUnderPorts), and the baked skin on them goes (BakedSkin.Trim).
+        var reshown = new HashSet<int>();
+        if (_table is Ds3ModelTable)
+        {
+            var ports = armor.Where(a => a.ModelId != 0 && a.Slot != SlotKind.Head && BakedPort(a) != null).ToList();
+            var byOthers = armor.Except(ports).SelectMany(a => a.HiddenGroups).Concat(alsoHidden ?? []).ToHashSet();
+            foreach (var g in ports.SelectMany(a => a.HiddenGroups))
+                if (!byOthers.Contains(g) && hidden.Remove(g)) reshown.Add(g);
+            foreach (var a in ports)
+            {
+                var before = new HashSet<int>(hidden);
+                HideCovered(hidden, BakedPort(a)!, bodyParts, a.Slot == SlotKind.Legs ? HideCoveredLegShare : HideCoveredShare);
+                reshown.ExceptWith(hidden.Except(before));
+            }
+        }
+        PartModel? BakedPort(ArmorModel a) => Gendered(PrefixOf(a.Slot), a.ModelId, female) is { } p && MadeForOtherBody(p)
+            && p.Meshes.Any(m => m.Material < p.Materials.Count && p.Materials[m.Material].Albedo is string al && BakedSkin.IsAlbedo(al, onDs3Body: true))
+            ? p : null;
 
         var parts = new List<PlacedPart>();
         var shape = FaceShape(look);
@@ -342,6 +363,12 @@ public sealed class Ds3CharacterAssembler
             at = Pose.RestOnFloor(at, model);
             Add(role, model, at, skin: false);
         }
+        if (reshown.Count > 0) CutUnderPorts(parts, reshown);
+        // Ported baked skin lying on DS3's own shown skin goes, whichever way it faces (DropBakedNear).
+        if (_table is Ds3ModelTable && parts.Any(p => p.Role is "Chest" or "Hands" or "Legs" && MadeForOtherBody(p.Model) && p.Meshes.Any(m => IsBakedIn(p, m))))
+            DropBakedNear(parts, parts.Where(p => p.Role == "Face").SelectMany(p => p.Meshes
+                .Where(m => m.Material < p.Model.Materials.Count && p.Model.Materials[m.Material].Mtd.Contains("ChrCustom_Skin", StringComparison.OrdinalIgnoreCase))
+                .Select(m => (p.Transform, m))));
         // Ported armour's own bare skin only where the character's skin is not shown (BakedSkin).
         return new AssembledCharacter(BakedSkin.Trim(parts), notes, WithFaceMap(look));
     }
@@ -435,6 +462,106 @@ public sealed class Ds3CharacterAssembler
             if (skin.Count > 0 ? !cover.Covers(skin, inside: true) : other.Count > 0 && !cover.Covers(other))
                 hidden.Remove(group);
     }
+
+    /// <summary>
+    /// The body's meshes in <paramref name="groups"/> (shown again under a ported piece with baked skin) less the triangles
+    /// the ported pieces' cloth covers (<see cref="BakedSkin.HideUnder"/>): the skin shows where the piece leaves it bare and
+    /// doesn't poke through the cloth.
+    /// </summary>
+    static void CutUnderPorts(List<PlacedPart> parts, IReadOnlySet<int> groups)
+    {
+        bool Baked(PlacedPart p, PartMesh m) => m.Material < p.Model.Materials.Count
+            && p.Model.Materials[m.Material].Albedo is string a && BakedSkin.IsAlbedo(a, onDs3Body: true);
+        var cover = parts.Where(p => p.Role is "Chest" or "Hands" or "Legs" && MadeForOtherBody(p.Model))
+            .Select(p =>
+            {
+                var keep = Enumerable.Range(0, p.Meshes.Count).Where(k => !Baked(p, p.Meshes[k])).ToList();
+                return p with { VisibleMeshes = keep.Select(k => p.VisibleMeshes[k]).ToList(), Meshes = keep.Select(k => p.Meshes[k]).ToList() };
+            }).Where(p => p.Meshes.Count > 0).ToList();
+        if (cover.Count == 0) return;
+        for (int i = 0; i < parts.Count; i++)
+        {
+            var p = parts[i];
+            if (p.Role != "Face") continue;
+            var cut = Enumerable.Range(0, p.Meshes.Count).Where(k => groups.Contains(p.Meshes[k].MaskGroup)).ToList();
+            if (cut.Count == 0) continue;
+            var sub = p with { VisibleMeshes = cut.Select(k => p.VisibleMeshes[k]).ToList(), Meshes = cut.Select(k => p.Meshes[k]).ToList() };
+            var left = BakedSkin.HideUnder(sub, cover);
+            var after = new Dictionary<int, PartMesh>();
+            if (left != null) for (int j = 0; j < left.Meshes.Count; j++) after[left.VisibleMeshes[j]] = left.Meshes[j];
+            var visible = new List<int>();
+            var meshes = new List<PartMesh>();
+            for (int k = 0; k < p.Meshes.Count; k++)
+            {
+                if (!cut.Contains(k)) { visible.Add(p.VisibleMeshes[k]); meshes.Add(p.Meshes[k]); }
+                else if (after.TryGetValue(p.VisibleMeshes[k], out var m)) { visible.Add(p.VisibleMeshes[k]); meshes.Add(m); }
+            }
+            parts[i] = p with { VisibleMeshes = visible, Meshes = meshes };
+            // The piece's baked skin over those groups goes, under the cloth's edge too, where DS3's skin is cut away beneath
+            // (BakedSkin.Trim keeps it there): a salmon rim stood out round the elbow below the sleeve.
+            DropBakedNear(parts, sub.Meshes.Select(m => (p.Transform, m)));
+        }
+    }
+
+    /// <summary>
+    /// Takes out of the ported pieces' baked skin every triangle whose corners all lie within <see cref="BakedReach"/> of
+    /// <paramref name="skin"/> (DS3's own skin): there DS3's skin is the character's, and the baked copy only stood off it in
+    /// lighter patches (the Xanthous Overcoat's neck flaps beside the collar, which <see cref="BakedSkin.Trim"/>'s rays
+    /// along the normal missed: the collar lay between them and the neck).
+    /// </summary>
+    static void DropBakedNear(List<PlacedPart> parts, IEnumerable<(Matrix4x4 Transform, PartMesh Mesh)> skin)
+    {
+        var near = new Dictionary<(int, int, int), List<Vector3>>();
+        (int, int, int) Cell(Vector3 v) => ((int)MathF.Floor(v.X / BakedReach), (int)MathF.Floor(v.Y / BakedReach), (int)MathF.Floor(v.Z / BakedReach));
+        foreach (var (tr, m) in skin)
+            for (int v = 0; v < m.VertexCount; v++)
+            {
+                var at = Vector3.Transform(new Vector3(m.Positions[v * 3], m.Positions[v * 3 + 1], m.Positions[v * 3 + 2]), tr);
+                var c = Cell(at);
+                if (!near.TryGetValue(c, out var l)) near[c] = l = [];
+                l.Add(at);
+            }
+        if (near.Count == 0) return;
+        bool Over(Vector3 at)
+        {
+            var (x, y, z) = Cell(at);
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
+                if (near.TryGetValue((x + dx, y + dy, z + dz), out var l) && l.Any(q => Vector3.DistanceSquared(q, at) < BakedReach * BakedReach)) return true;
+            return false;
+        }
+        for (int j = 0; j < parts.Count; j++)
+        {
+            var q = parts[j];
+            if (q.Role is not ("Chest" or "Hands" or "Legs") || !MadeForOtherBody(q.Model)) continue;
+            var qv = new List<int>();
+            var qm = new List<PartMesh>();
+            for (int k = 0; k < q.Meshes.Count; k++)
+            {
+                var m = q.Meshes[k];
+                if (IsBakedIn(q, m))
+                {
+                    var kept = new List<int>(m.Indices.Length);
+                    for (int t = 0; t + 2 < m.Indices.Length; t += 3)
+                    {
+                        Vector3 Corner(int c) => Vector3.Transform(new Vector3(m.Positions[c * 3], m.Positions[c * 3 + 1], m.Positions[c * 3 + 2]), q.Transform);
+                        if (!(Over(Corner(m.Indices[t])) && Over(Corner(m.Indices[t + 1])) && Over(Corner(m.Indices[t + 2]))))
+                            kept.AddRange([m.Indices[t], m.Indices[t + 1], m.Indices[t + 2]]);
+                    }
+                    if (kept.Count == 0) continue;
+                    if (kept.Count < m.Indices.Length) m = m with { Indices = kept.ToArray() };
+                }
+                qv.Add(q.VisibleMeshes[k]);
+                qm.Add(m);
+            }
+            parts[j] = q with { VisibleMeshes = qv, Meshes = qm };
+        }
+    }
+
+    static bool IsBakedIn(PlacedPart p, PartMesh m) => m.Material < p.Model.Materials.Count
+        && p.Model.Materials[m.Material].Albedo is string a && BakedSkin.IsAlbedo(a, onDs3Body: true);
+
+    /// <summary>How near DS3's skin (of a group shown again under a port) the port's baked skin goes (CutUnderPorts).</summary>
+    const float BakedReach = 0.05f;
 
     static string PrefixOf(SlotKind slot) => slot switch { SlotKind.Head => "HD", SlotKind.Chest => "BD", SlotKind.Hands => "AM", _ => "LG" };
 

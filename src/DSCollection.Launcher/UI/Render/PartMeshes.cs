@@ -233,8 +233,15 @@ public sealed partial class PartMeshes
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, Image?> _decoded = new();
     readonly System.Collections.Concurrent.ConcurrentDictionary<string, float?> _preparedGrey = new();
 
-    static string TextureKey(PartModel model, string name, bool normalMap, bool keepAlpha) =>
-        model.Name + "/" + name + (normalMap ? "#n" : "") + (keepAlpha ? "#c" : "");
+    static string TextureKey(PartModel model, string name, bool normalMap, bool keepAlpha, string? padBy = null) =>
+        model.Name + "/" + name + (normalMap ? "#n" : "") + (keepAlpha ? "#c" : "") + (padBy != null ? "#p" + padBy : "");
+
+    /// <summary>
+    /// The albedo whose cut-out padding a material's reflectance map is evened under (<see cref="PadOutside"/>): its own,
+    /// when both maps share the UVs (no tiling).
+    /// </summary>
+    static string? PadAlbedo(PartModel model, PartMaterial? info) =>
+        info?.Albedo is string a && info.TilingOf(0) == info.TilingOf(4) && model.Textures.ContainsKey(a) ? a : null;
 
     /// <summary>
     /// Off the main thread: decodes the textures <see cref="Build"/> will ask for (DDS read, cut-outs decompressed,
@@ -260,21 +267,21 @@ public sealed partial class PartMeshes
                     if ((custom && keep || hair && IsDsrHair(info.Mtd ?? "")) && image != null && !_preparedGrey.ContainsKey(model.Name + "/" + a) && TakeBlank() is { } blank)
                         _preparedGrey.TryAdd(model.Name + "/" + a, MeanGreyOf(image, () => blank));
                 }
-                if (!hair && !eye && info.Reflectance is string r) Decoded(model, r, normalMap: false, keepAlpha: false);
+                if (!hair && !eye && info.Reflectance is string r) Decoded(model, r, normalMap: false, keepAlpha: false, skin ? null : PadAlbedo(model, info));
                 if (info.Shininess is string g) Decoded(model, g, normalMap: false, keepAlpha: false);
                 if (info.Normal is string n && HasTangents(m.Tangents)) Decoded(model, n, normalMap: true, keepAlpha: false);
             }
     }
 
-    Image? Decoded(PartModel model, string name, bool normalMap, bool keepAlpha)
+    Image? Decoded(PartModel model, string name, bool normalMap, bool keepAlpha, string? padBy = null)
     {
-        string key = TextureKey(model, name, normalMap, keepAlpha);
+        string key = TextureKey(model, name, normalMap, keepAlpha, padBy);
         // Already on the GPU (shown before): nothing to do; Texture takes it from its cache.
         if (_textures.ContainsKey(key)) return null;
         if (_decoded.TryGetValue(key, out var done)) return done;
         if (!model.Textures.TryGetValue(name, out var dds)) return null;
         if (TakeBlank() is not { } blank) return null;   // none left: the main thread decodes it when it is shown
-        var image = Decode(key, dds, normalMap, keepAlpha, blank);
+        var image = Decode(key, dds, normalMap, keepAlpha, blank, PadMask(model, padBy));
         // Bounded: images nobody took (a newer model shown first, a preload never opened) do not pile up.
         long size = image?.GetDataSize() ?? 0;
         if (Interlocked.Add(ref _decodedBytes, size) > MaxDecodedBytes || _decoded.Count > 96)
@@ -457,7 +464,7 @@ public sealed partial class PartMeshes
         // green. Taken as a metallic map, MIKE's DS2 robe and hat shone like satin and chrome.
         if (!skin && !hair && !eye && !veil && albedo != null && info?.Emissive == null && IsDs2Gear(mtd))
         {
-            var spec2 = info?.Reflectance is string s2 ? Texture(model, s2, normalMap: false) : null;
+            var spec2 = info?.Reflectance is string s2 ? Texture(model, s2, normalMap: false, padBy: PadAlbedo(model, info)) : null;
             var lit2 = LitMaterial(mat, spec2, spec2, skin: false, ds2Specular: true, glossDefault: Ds1Gloss(mtd));
             if (spec2 != null)
             {
@@ -470,14 +477,14 @@ public sealed partial class PartMeshes
         }
         if (!skin && !hair && !eye && !veil && albedo != null && info?.Emissive == null && IsDs1Gear(mtd))
         {
-            var spec = info?.Reflectance is string s1 ? Texture(model, s1, normalMap: false) : null;
+            var spec = info?.Reflectance is string s1 ? Texture(model, s1, normalMap: false, padBy: PadAlbedo(model, info)) : null;
             var lit1 = LitMaterial(mat, spec, null, skin: false, ds2Specular: true, glossDefault: Ds1Gloss(mtd));
             if (spec != null) lit1.SetShaderParameter("refl_channel", 1);
             return lit1;
         }
         // Reflectance (_r): FromSoftware's specular colour. Brighter means shinier, so it drives metal and gloss.
         Texture2D? ds3Reflectance = null;
-        if (!skin && !hair && !eye && info?.Reflectance is string r && Texture(model, r, normalMap: false) is { } refl)
+        if (!skin && !hair && !eye && info?.Reflectance is string r && Texture(model, r, normalMap: false, padBy: PadAlbedo(model, info)) is { } refl)
         {
             // DS3's reflectance maps (_r) are the specular colour of a specular workflow: steel is a dark albedo with a
             // bright _r. Drawn below with its own shader; DS1's and DS2's _s keep the metallic mapping here.
@@ -602,9 +609,9 @@ public sealed partial class PartMeshes
         return mat;
     }
 
-    Texture2D? Texture(PartModel model, string name, bool normalMap, bool keepAlpha = false)
+    Texture2D? Texture(PartModel model, string name, bool normalMap, bool keepAlpha = false, string? padBy = null)
     {
-        string key = TextureKey(model, name, normalMap, keepAlpha);
+        string key = TextureKey(model, name, normalMap, keepAlpha, padBy);
         if (_textures.TryGetValue(key, out var cached)) return cached;
         // Browsing many armor sets would keep every texture on the GPU; start over past two hundred (at five hundred, a run
         // through hundreds of Codex pages grew the launcher past 6 GB and Godot crashed allocating a DDS).
@@ -612,7 +619,7 @@ public sealed partial class PartMeshes
         var perfSw = System.Diagnostics.Stopwatch.StartNew();
         // Decoded ahead by Prepare (off the main thread) when it could be; otherwise here.
         var image = _decoded.TryRemove(key, out var prepared) ? prepared
-            : model.Textures.TryGetValue(name, out var dds) ? Decode(key, dds, normalMap, keepAlpha, new Image()) : null;
+            : model.Textures.TryGetValue(name, out var dds) ? Decode(key, dds, normalMap, keepAlpha, new Image(), PadMask(model, padBy)) : null;
         RefillBlanks();
         var tex = image != null ? ImageTexture.CreateFromImage(image) : null;
         _textures[key] = tex;
@@ -624,7 +631,7 @@ public sealed partial class PartMeshes
     /// A DDS made ready for upload in <paramref name="image"/> (an empty Image; off the main thread one made there): decoded,
     /// cut-outs kept, normal maps in Godot's layout, mipmaps. Creates no Godot object, so any thread may call it.
     /// </summary>
-    static Image? Decode(string key, byte[] dds, bool normalMap, bool keepAlpha, Image image)
+    static Image? Decode(string key, byte[] dds, bool normalMap, bool keepAlpha, Image image, byte[]? padBy = null)
     {
         var fitted = FitMips(dds);
         // Uncompressed layouts Godot does not read (BGRA8 sRGB, 5551 ...) go straight to our decoder: tried by Godot
@@ -664,9 +671,75 @@ public sealed partial class PartMeshes
                 image.GenerateMipmaps();
             }
         }
+        if (!normalMap && padBy != null) PadOutside(image, padBy);
         if (normalMap) ToGodotNormal(image);
         else if (!image.HasMipmaps() && !image.IsCompressed()) image.GenerateMipmaps();
         return image;
+    }
+
+    static byte[]? PadMask(PartModel model, string? albedo) =>
+        albedo != null && model.Textures.TryGetValue(albedo, out var dds) ? dds : null;
+
+    /// <summary>
+    /// A reflectance map evened out where its albedo is cut away (DXT1 punch-through padding): there it takes the mean of
+    /// the shown texels. DS1's ported armour (Bonfire Collection's _s_refl maps) keeps a bright blue-grey (0.47) in the
+    /// padding round dark islands (0.16); filtered at the islands' edges it drew a cold white line along every seam of
+    /// the Xanthous Overcoat's collar and chest, in any light. Maps whose albedo has no padding are left alone.
+    /// </summary>
+    static void PadOutside(Image image, byte[] albedoDds)
+    {
+        if (TransparentMask(albedoDds) is not var (mask, mw, mh)) return;
+        if (image.IsCompressed()) image.Decompress();
+        image.ClearMipmaps();
+        image.Convert(Image.Format.Rgba8);
+        int w = image.GetWidth(), h = image.GetHeight();
+        var data = image.GetData();
+        bool Cut(int x, int y) => mask[(long)y * mh / h * mw + (long)x * mw / w];
+        long r = 0, g = 0, b = 0, n = 0;
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                if (Cut(x, y)) continue;
+                int i = (y * w + x) * 4;
+                r += data[i]; g += data[i + 1]; b += data[i + 2]; n++;
+            }
+        if (n == 0) return;
+        byte mr = (byte)(r / n), mg = (byte)(g / n), mb = (byte)(b / n);
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                if (!Cut(x, y)) continue;
+                int i = (y * w + x) * 4;
+                data[i] = mr; data[i + 1] = mg; data[i + 2] = mb;
+            }
+        image.SetData(w, h, false, Image.Format.Rgba8, data);
+        image.GenerateMipmaps();
+        // Compressed again (BC1 or BC3): RGBA copies of every reflectance map would cost memory.
+        image.Compress(Image.CompressMode.S3Tc, Image.CompressSource.Generic);
+    }
+
+    /// <summary>A DXT1 file's top level as a mask of its transparent texels (punch-through), or null when it has none.</summary>
+    static (bool[] Mask, int Width, int Height)? TransparentMask(byte[] dds)
+    {
+        if (!UsesPunchThrough(dds) || System.Text.Encoding.ASCII.GetString(dds, 84, 4) != "DXT1") return null;
+        int height = BitConverter.ToInt32(dds, 12), width = BitConverter.ToInt32(dds, 16);
+        if (width < 4 || height < 4) return null;
+        var mask = new bool[width * height];
+        int bw = (width + 3) / 4, bh = (height + 3) / 4;
+        for (int by = 0; by < bh; by++)
+            for (int bx = 0; bx < bw; bx++)
+            {
+                int at = 128 + (by * bw + bx) * 8;
+                if (at + 8 > dds.Length) return (mask, width, height);
+                if (BitConverter.ToUInt16(dds, at) > BitConverter.ToUInt16(dds, at + 2)) continue;
+                uint bits = BitConverter.ToUInt32(dds, at + 4);
+                for (int k = 0; k < 16; k++)
+                {
+                    int x = bx * 4 + (k & 3), y = by * 4 + (k >> 2);
+                    if (((bits >> (k * 2)) & 3) == 3 && x < width && y < height) mask[y * width + x] = true;
+                }
+            }
+        return (mask, width, height);
     }
 
     /// <summary>Whether a DXT1 file's top level has any transparent texels (blocks in 3-colour mode using index 3).</summary>
