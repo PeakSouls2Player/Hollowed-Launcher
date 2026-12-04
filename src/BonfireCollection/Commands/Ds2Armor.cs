@@ -121,7 +121,7 @@ public static class Ds2Armor
                 BigEndian = false, Version = 0x20014, Unicode = true, Unk4A = tFlver.Header.Unk4A, Unk4C = tFlver.Header.Unk4C, Unk5C = tFlver.Header.Unk5C,
                 Unk5D = tFlver.Header.Unk5D, Unk68 = tFlver.Header.Unk68,
             },
-            Nodes = rig.Ds3Nodes, Dummies = new(), GXLists = tFlver.GXLists, Materials = new(), BufferLayouts = tFlver.BufferLayouts, Meshes = new(),
+            Nodes = rig.Ds3Nodes.Select(n => new FLVER.Node(n)).ToList(), Dummies = new(), GXLists = tFlver.GXLists, Materials = new(), BufferLayouts = tFlver.BufferLayouts, Meshes = new(),
         };
         // A bone of the part's own that the player skeleton lacks moves with its nearest ancestor in this part that the
         // skeleton has: DS2 helms skin to the face bones (Face_Eye_C, Face_Nose, Face_Lower_S, Face_Middle_S, children
