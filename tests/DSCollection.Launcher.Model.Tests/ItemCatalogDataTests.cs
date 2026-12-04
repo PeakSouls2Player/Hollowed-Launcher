@@ -16,7 +16,7 @@ public class ItemCatalogDataTests
         public Ds1DataFact()
         {
             var s = Settings.ResolveDs1ItemSources();
-            if (s.GameParams.Count == 0 || s.ParamdefBnd == null || s.MenuDir == null) Skip = "no DSR install found";
+            if (s.GameParams.Count == 0 || s.ParamdefBnd == null || Ds1IconFiles.Find(s.MenuDirs) == null) Skip = "no DSR install found";
         }
     }
 
@@ -24,7 +24,7 @@ public class ItemCatalogDataTests
     {
         public Ds2DataFact()
         {
-            if (Settings.ResolveDs2ItemSources().Regulations.Count == 0) Skip = "no unencrypted DS2 regulation (Echoes of Lordran / GearPort) found";
+            if (Settings.ResolveDs2ItemSources().Regulations.Count == 0) Skip = "no DS2 regulation (Echoes of Lordran / GearPort) found";
         }
     }
 
@@ -85,7 +85,7 @@ public class ItemCatalogDataTests
     [Ds1DataFact]
     public void Ds1_icons_are_found_in_the_menu_layout()
     {
-        var layout = new Ds1IconLayout(Settings.ResolveDs1ItemSources().MenuDir!);
+        var layout = new Ds1IconLayout(Ds1IconFiles.Find(Settings.ResolveDs1ItemSources().MenuDirs)!);
         Assert.True(layout.Sprites.Count > 900);
         var longsword = layout.Find(7);
         Assert.NotNull(longsword);
@@ -115,5 +115,42 @@ public class ItemCatalogDataTests
         Assert.Equal(14, chest.Stats.Single(s => s is { Group: "Defense", Name: "Magic" }).Value);  // 1.4 x menuResistanceScale 10
 
         Assert.Equal("Raises maximum HP", c.Details(new InventoryItem(ItemCategory.Ring, 40010000, 1))!.Effect);
+    }
+
+    /// <summary>
+    /// The DS1 pieces Echoes of Lordran adds to DS2 (ItemParam 24xxxxxx) live only in the pack's encrypted
+    /// enc_regulation.bnd.dcx: read decrypted, they have their own icon (ic_0024001100.tpf), not a blank tile (2026-12-03).
+    /// </summary>
+    [Ds2DataFact]
+    public void Ds2_ported_ds1_armor_has_its_icon_from_the_encrypted_pack_regulation()
+    {
+        var s = Settings.ResolveDs2ItemSources();
+        var c = Ds2();
+        int icon = c.IconId(ItemCategory.Armor, 24001100);  // Catarina Helm
+        if (!s.Regulations.Any(r => r.EndsWith("enc_regulation.bnd.dcx", StringComparison.OrdinalIgnoreCase))) return;
+        Assert.True(icon > 0, "Catarina Helm (24001100) has no iconId");
+        Assert.Contains(s.IconDirs, d => File.Exists(Path.Combine(d, $"ic_{icon:D10}.tpf")));
+    }
+
+    /// <summary>
+    /// GearPort's DSR menu folder (out\dsr\menu) comes before the install's, so the ported items' icons it adds to the DLC
+    /// layout and menu_5 are found (2026-12-03: the DS1 world showed them blank or as 3D renders).
+    /// </summary>
+    [Ds1DataFact]
+    public void Ds1_ported_icons_come_from_the_mod_menu_folder()
+    {
+        var s = Settings.ResolveDs1ItemSources();
+        var files = Ds1IconFiles.Find(s.MenuDirs)!;
+        string mod = Path.Combine(Settings.ModSourceRoots().DsrSource, "menu");
+        if (!File.Exists(Path.Combine(mod, "menu.drb.dcx"))) return;   // no GearPort output on this PC
+        Assert.Equal(Path.Combine(mod, "menu.drb.dcx"), files.Dlc, ignoreCase: true);
+        Assert.Contains(files.Atlases, a => a.StartsWith(mod, StringComparison.OrdinalIgnoreCase) && a.EndsWith("menu_5.tpf.dcx", StringComparison.OrdinalIgnoreCase));
+        Assert.Single(files.Atlases, a => a.EndsWith("menu_5.tpf.dcx", StringComparison.OrdinalIgnoreCase));
+        var layout = new Ds1IconLayout(files);
+        var catalog = Ds1();
+        int icon = catalog.IconId(ItemCategory.Armor, 9710000);  // Catarina Helm, the DS2 piece ported to DSR
+        Assert.True(icon > 0);
+        Assert.NotNull(layout.Find(icon));
+        Assert.NotNull(layout.Find(7));   // the stock icons are still there
     }
 }

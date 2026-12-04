@@ -67,6 +67,42 @@ public static class ThemeAssets
         (ChosenArt(game) is { Length: > 0 } chosen ? Cached(First(WallpaperFolder(game), chosen)) : null)
         ?? Cached(First(FolderOf(game), KeyArtNames)) ?? Cached(First(FolderOf(game), "background.png", "background.jpg", "background.jpeg", "background.webp"));
 
+    /// <summary>
+    /// <see cref="KeyArt"/> without decoding on the main thread (a 3840 px key art and its mipmaps take ~150 ms): answers at
+    /// once from the cache, else decodes on a worker and answers on the main thread with the same cached texture.
+    /// Call on the main thread.
+    /// </summary>
+    public static void KeyArtLater(Game game, Action<Texture2D?> done)
+    {
+        var candidates = new List<string?>();
+        if (ChosenArt(game) is { Length: > 0 } chosen) candidates.Add(First(WallpaperFolder(game), chosen));
+        candidates.Add(First(FolderOf(game), KeyArtNames));
+        candidates.Add(First(FolderOf(game), "background.png", "background.jpg", "background.jpeg", "background.webp"));
+        var paths = candidates.OfType<string>().ToList();
+        void Next(int i)
+        {
+            if (i >= paths.Count) { done(null); return; }
+            var path = paths[i];
+            DateTime stamp;
+            try { stamp = File.GetLastWriteTimeUtc(path); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Next(i + 1); return; }
+            if (Textures.TryGetValue(path, out var hit) && hit.Stamp == stamp) { done(hit.Texture); return; }
+            _ = Task.Run(() =>
+            {
+                var img = LoadSniffed(path);
+                if (img == null || img.IsEmpty()) return null;
+                img.GenerateMipmaps();
+                return img;
+            }).ContinueWith(t => Callable.From(() =>
+            {
+                if (t.Status != TaskStatus.RanToCompletion || t.Result is not { } img) { Next(i + 1); return; }
+                // A synchronous KeyArt may have decoded the same version meanwhile: keep one texture.
+                if (!(Textures.TryGetValue(path, out var now) && now.Stamp == stamp)) Textures[path] = (stamp, ImageTexture.CreateFromImage(img));
+                done(Textures[path].Texture);
+            }).CallDeferred());
+        }
+        Next(0);
+    }
+
     /// <summary>The wallpaper the player chose for a world (a file name in its wallpapers folder), or null for the official art.</summary>
     public static Func<Game, string?> ChosenArt { get; set; } = _ => null;
 

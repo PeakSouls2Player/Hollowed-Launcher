@@ -12,7 +12,7 @@ public sealed class Ds3ParamTablesFactAttribute : FactAttribute
 {
     public Ds3ParamTablesFactAttribute()
     {
-        if (!File.Exists(Ds3ParamTables.DefaultRegulations[0])) Skip = "the Collection's DS3 build (BonfireCollection\\data\\ds3-build\\Data0.bdt) is not present";
+        if (!File.Exists(Ds3ParamTables.DevRegulation)) Skip = "the Collection's DS3 build (BonfireCollection\\data\\ds3-build\\Data0.bdt) is not present";
     }
 }
 
@@ -20,7 +20,7 @@ public sealed class Ds2ParamTablesFactAttribute : FactAttribute
 {
     public Ds2ParamTablesFactAttribute()
     {
-        if (!File.Exists(Ds2ParamTables.DefaultRegulations[0])) Skip = "the Collection's DS2 pack (Ds2Collection\\pack\\title\\enc_regulation.bnd.dcx) is not present";
+        if (!File.Exists(Ds2ParamTables.DevRegulation)) Skip = "the Collection's DS2 pack (Ds2Collection\\pack\\title\\enc_regulation.bnd.dcx) is not present";
     }
 }
 
@@ -57,7 +57,7 @@ public class ParamTablesTests
             string? defs = null;
             for (var d = new DirectoryInfo(AppContext.BaseDirectory); d != null && defs == null; d = d.Parent)
                 if (Directory.Exists(Path.Combine(d.FullName, "data", "ref", "paramdefs", "DS2S"))) defs = Path.Combine(d.FullName, "data", "ref", "paramdefs", "DS2S");
-            Ds2ParamTables.Load(Ds2ParamTables.DefaultRegulations[0], defs ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "ref", "paramdefs", "DS2S"), out var why);
+            Ds2ParamTables.Load(Ds2ParamTables.DevRegulation, defs ?? Path.Combine(Directory.GetCurrentDirectory(), "data", "ref", "paramdefs", "DS2S"), out var why);
             Assert.Fail($"no DS2 table: {why}");
         }
         Assert.True(t!.Durability.Count > 1000, $"{t.Durability.Count} rows");

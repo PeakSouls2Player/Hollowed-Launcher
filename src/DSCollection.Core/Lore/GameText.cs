@@ -82,10 +82,22 @@ public static class GameText
     }
 
     /// <summary>DS2 SotFS: menu\text\english\ itemname.fmg, detailedexplanation.fmg (lore), simpleexplanation.fmg.</summary>
-    public static List<LoreEntry> ReadDs2(string englishTextDir)
+    public static List<LoreEntry> ReadDs2(string englishTextDir) =>
+        ReadDs2(f => File.Exists(Path.Combine(englishTextDir, f)) ? FMG.Read(Path.Combine(englishTextDir, f)) : null, englishTextDir);
+
+    /// <summary>
+    /// DS2 SotFS from the player's own install: the same files packed in GameDataEbl (Game\GameDataEbl.bhd/.bdt), read
+    /// in place and never copied. A Steam install has no unpacked menu\text, so this is what a player's PC uses.
+    /// </summary>
+    public static List<LoreEntry> ReadDs2Install(string gameDir)
     {
-        FMG? Load(string f) => File.Exists(Path.Combine(englishTextDir, f)) ? FMG.Read(Path.Combine(englishTextDir, f)) : null;
-        var nameFmg = Load("itemname.fmg") ?? throw new FileNotFoundException("itemname.fmg not found", englishTextDir);
+        var archive = Difficulty.Ds2GameArchive.OpenGameData(gameDir) ?? throw new FileNotFoundException("GameDataEbl not found", gameDir);
+        return ReadDs2(f => archive.Read("/menu/text/english/" + f) is { } bytes ? FMG.Read(bytes) : null, gameDir);
+    }
+
+    static List<LoreEntry> ReadDs2(Func<string, FMG?> Load, string where)
+    {
+        var nameFmg = Load("itemname.fmg") ?? throw new FileNotFoundException("itemname.fmg not found", where);
         var names = new Dictionary<ItemCategory, Dictionary<int, string>>();
         var effects = new Dictionary<ItemCategory, Dictionary<int, string>>();
         var lore = new Dictionary<ItemCategory, Dictionary<int, string>>();

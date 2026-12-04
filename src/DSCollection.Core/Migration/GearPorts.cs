@@ -95,7 +95,21 @@ public static class GearPorts
         {
             if (!index.TryGetValue(p.Key, out int i)) { notes.Add($"gear port {p.Game} {p.Id} '{p.Name}': no catalog row ({p.Key})"); continue; }
             var it = items[i];
-            if (it.For(p.Game).Present || it.ModFor(p.Game).Present) { notes.Add($"gear port {p.Game} {p.Id} '{p.Name}': {p.Key} already has an id there"); continue; }
+            if (it.For(p.Game).Present || it.ModFor(p.Game).Present)
+            {
+                // A second port of the same item (DS1's and DS3's Astora Straight Sword both ported into DS2): the item
+                // keeps its id, and this port's id still reads as it, as an alternative mod id. Saves written before a
+                // manual link merged the two rows (2026-11-09, db1925d) hold the other id: without this they read as
+                // no item, so DS2 slot 6 looked as if four weapons had vanished and Travel refused (2026-12-03).
+                var had = it.ModFor(p.Game);
+                if (had.Id != p.Id && it.For(p.Game).Id != p.Id && !had.AltIds.Contains(p.Id))
+                {
+                    var alt = (had.Present ? had : new GameMapping(null, MappingSource.ModGearPort, [], null, "")) with { AltIds = [.. had.AltIds, p.Id] };
+                    items[i] = p.Game switch { Game.Dsr => it with { DsrMod = alt }, Game.Ds2 => it with { Ds2Mod = alt }, _ => it with { Ds3Mod = alt } };
+                }
+                notes.Add($"gear port {p.Game} {p.Id} '{p.Name}': {p.Key} already has an id there (read as it, not written)");
+                continue;
+            }
             var m = new GameMapping(p.Id, MappingSource.ModGearPort, [], null, p.Template == 0 ? "" : $"gearport-template:{p.Template}");
             items[i] = p.Game switch
             {

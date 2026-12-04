@@ -25,12 +25,12 @@ public partial class InventoryScreen : IPadHints, IPadActions, IPadTabs
     {
         if (FocusedSlot(focus) is EquipSlot slot)
         {
-            hints.Add(PadButton.A, OwnView ? "Look" : "Change");
-            if (_draft?[slot] != null && !OwnView) hints.Add(PadButton.X, "Remove");
+            hints.Add(PadButton.A, ReadOnly ? "Look" : "Change");
+            if (_draft?[slot] != null && !ReadOnly) hints.Add(PadButton.X, "Remove");
         }
         else if (focus is ItemTile && _itemGrid.IsAncestorOf(focus))
         {
-            hints.Add(PadButton.A, _selectedSlot != null && !OwnView ? "Equip" : "Select");
+            hints.Add(PadButton.A, _selectedSlot != null && !ReadOnly ? "Equip" : "Select");
             if (!_inspect.Disabled) hints.Add(PadButton.Y, "Inspect");
         }
         if (_tab == Tab.Status && _live == null) hints.Add(PadButton.Y, _mode == PlayMode.Classic ? "Next game" : "Change body");
@@ -40,9 +40,9 @@ public partial class InventoryScreen : IPadHints, IPadActions, IPadTabs
     public bool PadAction(PadButton button)
     {
         var focus = GetViewport().GuiGetFocusOwner();
-        if (button == PadButton.X && !OwnView && FocusedSlot(focus) is EquipSlot slot && _draft?[slot] != null)
+        if (button == PadButton.X && !ReadOnly && FocusedSlot(focus) is EquipSlot slot && _draft?[slot] != null)
         {
-            _draft.Unequip(slot);
+            RemoveFrom(slot);
             return true;
         }
         if (button != PadButton.Y) return false;

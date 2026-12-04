@@ -228,7 +228,11 @@ public sealed class LauncherSettings
         .. DevDs3DataDirs,
     ];
     static readonly string[] DevDs3DataDirs = [@"C:\Modding\BonfireCollection\data\ds3-build", @"C:\Modding\BonfireCollection\data\ds3"];
-    public static readonly string[] DefaultDs3Regulations = [@"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt"];
+    public static string[] DefaultDs3Regulations =>
+    [
+        .. (IEnumerable<string>?)Core.Launch.BundledMods.Ds3Packages?.Reverse().Select(p => Path.Combine(p, "Data0.bdt")) ?? [],
+        @"C:\Modding\BonfireCollection\data\ds3-build\Data0.bdt",
+    ];
 
     /// <summary>
     /// The game's folder: its InstallDir when set, else the first Steam library holding it (<see cref="SteamRoot"/>, Steam's
@@ -262,8 +266,12 @@ public sealed class LauncherSettings
 
     // 2026-11-18: the Collection's live DS2 pack first (what the game loads). Its DS1 gear ports (e.g. Eastern Leggings
     // 24028103, 326 rows) drew blank in the preview: only GearPort's DS2 output and vanilla data were searched.
-    public static readonly string[] DefaultDs2ModelDirs =
-        [@"C:\Modding\Ds2Collection\pack\gamedata\model", @"C:\Modding\GearPort\out\ds2\pack\gamedata\model", @"C:\Modding\BonfireCollection\data\ds2\model"];
+    // A player's PC: the shipped pack (mods\ds2\pack) first.
+    public static string[] DefaultDs2ModelDirs =>
+    [
+        .. Core.Launch.BundledMods.Ds2Pack is { } shipped ? [Path.Combine(shipped, "gamedata", "model")] : Array.Empty<string>(),
+        @"C:\Modding\Ds2Collection\pack\gamedata\model", @"C:\Modding\GearPort\out\ds2\pack\gamedata\model", @"C:\Modding\BonfireCollection\data\ds2\model",
+    ];
     public const string DefaultGearPortOut = @"C:\Modding\GearPort\out";
 
     public IReadOnlyList<string> ResolveDs2ModelDirs() =>
@@ -293,24 +301,24 @@ public sealed class LauncherSettings
 
     /// <summary>
     /// DS1's item data for the Inventory, read-only: GameParam (the Collection's DSR mod output first, so its ported rows
-    /// are known, then the install), the install's paramdefs, the item texts (same order) and the menu folder (icons).
+    /// are known, then the install), the install's paramdefs, the item texts (same order) and the menu folders, same order
+    /// (icons: GearPort's out\dsr\menu adds the ported items' icons to the DLC layout and menu_5, see <see cref="Items.Ds1IconFiles"/>).
     /// </summary>
     public Items.Ds1ItemSources ResolveDs1ItemSources()
     {
         string install = InstallDirOf(Game.Dsr), mod = ModSourceRoots().DsrSource;
         string[] roots = [mod, install];
         string paramdef = Path.Combine(install, "paramdef", "paramdef.paramdefbnd.dcx");
-        string menu = Path.Combine(install, "menu");
         return new(
             roots.Select(r => Path.Combine(r, "param", "GameParam", "GameParam.parambnd.dcx")).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
             File.Exists(paramdef) ? paramdef : null,
             roots.Select(r => Path.Combine(r, "msg", "ENGLISH", "item.msgbnd.dcx")).Where(File.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
-            File.Exists(Path.Combine(menu, "menu.drb")) ? menu : null);
+            roots.Select(r => Path.Combine(r, "menu")).Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToList());
     }
 
     /// <summary>
-    /// DS2's item data for the Inventory, read-only. The install's regulation is encrypted, so the params come from the
-    /// mods' unencrypted ones: Echoes of Lordran's pack, GearPort's output, the regulation the Echoes loader last loaded.
+    /// DS2's item data for the Inventory, read-only. The params come from the mods' regulations: Echoes of Lordran's pack
+    /// (encrypted like the game's; <see cref="Items.Ds2ItemCatalog"/> decrypts it), GearPort's output, the regulation the Echoes loader last loaded.
     /// Texts and icons: the pack's menu folder, then the unpacked DS2 menu folders (<see cref="ResolveDs2MenuDirs"/>).
     /// </summary>
     public Items.Ds2ItemSources ResolveDs2ItemSources()

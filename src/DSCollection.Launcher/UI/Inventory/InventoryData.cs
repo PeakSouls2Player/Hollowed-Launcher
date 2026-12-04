@@ -10,8 +10,9 @@ namespace DSCollection.Launcher.UI.Inventory;
 /// <summary>
 /// The inventory's game data, loaded once in the background, per game: the item catalog (numbers and texts) and the
 /// game's own item icons. DS3: Data0.bdt and menu\knowledge\menu_knowledge_NNNNN.tpf.dcx in the unpacked data. DS1:
-/// DSR's GameParam and item texts (<see cref="Ds1ItemCatalog"/>); its icons are cut out of the menu atlases once
-/// (<see cref="Ds1IconLayout"/>) into %LocalAppData%\DSCollection\icons\dsr-v1. DS2: the mods' regulation and the
+/// DSR's GameParam and item texts (<see cref="Ds1ItemCatalog"/>); its icons are cut out of the menu atlases (the mod's
+/// menu folder first: ported items' icons) once per change of those files (<see cref="Ds1IconLayout"/>,
+/// <see cref="IconCacheMarker"/>) into %LocalAppData%\DSCollection\icons\dsr-v1. DS2: the mods' regulation and the
 /// unpacked menu texts (<see cref="Ds2ItemCatalog"/>); its icons are menu\tex\icon\ic_NNNNNNNNNN.tpf. Items without a
 /// game icon fall back to the 3D-rendered icon from <see cref="ItemIcons"/>. Never writes to an install.
 /// </summary>
@@ -22,8 +23,8 @@ public static class InventoryData
     static Task<Ds2ItemCatalog?> _ds2 = Task.FromResult<Ds2ItemCatalog?>(null);
     static readonly System.Collections.Concurrent.ConcurrentDictionary<Game, string> Problems = new();
     static readonly List<string> IconDirs = [], Ds2IconDirs = [];
-    static string? _ds1Menu;
-    static Task<Ds1IconLayout?>? _ds1Icons;
+    static IReadOnlyList<string> _ds1MenuDirs = [];
+    static Task<bool>? _ds1Icons;
     static readonly Dictionary<(Game, int), Texture2D?> Icons = new();
     static readonly Dictionary<(Game, int), List<Action<Texture2D>>> Waiting = new();
     static bool _configured;
@@ -94,7 +95,7 @@ public static class InventoryData
         else _catalog = Load(Game.Ds3, () => new Ds3ItemCatalog(regulation, msg));
 
         var ds1 = settings.ResolveDs1ItemSources();
-        _ds1Menu = ds1.MenuDir;
+        _ds1MenuDirs = ds1.MenuDirs;
         if (ds1.GameParams.Count == 0 || ds1.ParamdefBnd == null) Problems[Game.Dsr] = "No DSR GameParam or paramdefs found in the install, so DS1 item numbers are not shown.";
         else _ds1 = Load(Game.Dsr, () => new Ds1ItemCatalog(ds1.GameParams, ds1.ParamdefBnd, ds1.Msgbnds));
 
@@ -112,7 +113,7 @@ public static class InventoryData
     public static void Icon(Game game, InventoryItem item, Action<Texture2D> done)
     {
         int iconId = ReadyFor(game)?.IconId(item.Category, item.Id) ?? -1;
-        bool source = game switch { Game.Dsr => _ds1Menu != null, Game.Ds2 => Ds2IconDirs.Count > 0, _ => IconDirs.Count > 0 };
+        bool source = game switch { Game.Dsr => _ds1MenuDirs.Count > 0, Game.Ds2 => Ds2IconDirs.Count > 0, _ => IconDirs.Count > 0 };
         if (iconId <= 0 || !source)
         {
             ItemIcons.Instance?.Request(game, item, done);
@@ -140,6 +141,7 @@ public static class InventoryData
         load.ContinueWith(t => Callable.From(() =>
         {
             Texture2D? tex = t.IsCompletedSuccessfully && t.Result is { } img ? ImageTexture.CreateFromImage(img) : null;
+            if (tex != null) tex.ResourceName = $"game:{iconId}";   // where the picture came from (DSC_ICON_AUDIT)
             Icons[key] = tex;
             var callbacks = Waiting[key];
             Waiting.Remove(key);
@@ -181,29 +183,31 @@ public static class InventoryData
     static async Task<Image?> LoadDs1Icon(int iconId)
     {
         string file = Path.Combine(Ds1IconCache, $"EquIcon_{iconId:D4}.png");
-        if (!File.Exists(file))
-        {
-            _ds1Icons ??= Task.Run(BuildDs1Icons);
-            await _ds1Icons;
-        }
+        // Always once per run: the cache may predate the menu files it was cut from (a mod's ported icons added since).
+        _ds1Icons ??= Task.Run(BuildDs1Icons);
+        await _ds1Icons;
         return await Task.Run(() => File.Exists(file) ? Image.LoadFromFile(file) is { } img && !img.IsEmpty() ? img : null : null);
     }
 
     /// <summary>
-    /// One time: every DS1 item icon cut out of DSR's menu atlases into the icon cache (one atlas decoded at a time),
-    /// then a "done" marker. Later runs only read the PNGs.
+    /// Every DS1 item icon cut out of DSR's menu atlases (the mod's menu folder first, then the install's) into the icon
+    /// cache, one atlas decoded at a time, then a "done" marker holding the source files' signature. Later runs only read
+    /// the PNGs while the signature still matches; a changed, added or removed source file rebuilds the whole cache.
     /// </summary>
-    static Ds1IconLayout? BuildDs1Icons()
+    static bool BuildDs1Icons()
     {
-        if (_ds1Menu == null) return null;
+        if (Ds1IconFiles.Find(_ds1MenuDirs) is not { } files) return false;
         string marker = Path.Combine(Ds1IconCache, "done");
+        string signature = IconCacheMarker.Signature(files.All);
+        if (IconCacheMarker.IsCurrent(marker, signature)) return true;
         try
         {
-            var layout = new Ds1IconLayout(_ds1Menu);
-            if (File.Exists(marker)) return layout;
+            var layout = new Ds1IconLayout(files);
             Directory.CreateDirectory(Ds1IconCache);
+            File.Delete(marker);
+            foreach (var old in Directory.GetFiles(Ds1IconCache, "EquIcon_*.png")) File.Delete(old);
             var atlases = new Dictionary<string, TPF.Texture>(StringComparer.OrdinalIgnoreCase);
-            foreach (string tpf in Directory.GetFiles(_ds1Menu, "menu_*.tpf.dcx"))
+            foreach (string tpf in files.Atlases)
                 foreach (var t in TPF.Read(tpf).Textures)
                     atlases.TryAdd(t.Name, t);
             var groups = layout.Sprites.GroupBy(kv => kv.Value.Texture).ToList();
@@ -218,13 +222,13 @@ public static class InventoryData
                     image.GetRegion(rect).SavePng(Path.Combine(Ds1IconCache, $"EquIcon_{id:D4}.png"));
                 }
             }
-            File.WriteAllText(marker, $"{layout.Sprites.Count} icons from {_ds1Menu}");
-            return layout;
+            IconCacheMarker.Write(marker, signature, $"{layout.Sprites.Count} icons from {string.Join(", ", _ds1MenuDirs)}");
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
             GD.PushWarning($"DS1 icons: {ex.Message}");
-            return null;
+            return false;
         }
         finally { SetStatus(null); }
     }

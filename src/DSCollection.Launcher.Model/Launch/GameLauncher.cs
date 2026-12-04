@@ -13,6 +13,9 @@ public sealed record LaunchRequest(Game Game, string? SavePath, int? Slot, Loado
 
 public sealed record StepResult(bool Ok, string Message)
 {
+    /// <summary>What the player sees when the step refused, where <see cref="Message"/> is meant for the log (null: the message).</summary>
+    public string? Shown { get; init; }
+
     public static StepResult Done(string message) => new(true, message);
     public static StepResult Abort(string message) => new(false, message);
 }
@@ -222,7 +225,7 @@ public sealed class GameLauncher
                 Note($"{step.Name}: {r.Message}");
                 if (!r.Ok)
                 {
-                    Refused(step.Name, r.Message);
+                    Refused(step.Name, r.Shown ?? r.Message);
                     Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
                     return await Aborted().ConfigureAwait(false);
                 }
@@ -236,7 +239,7 @@ public sealed class GameLauncher
                 if (!r.Ok || r.Message.Length > 0) Note($"{step.Name}: {r.Message}");
                 if (!r.Ok)
                 {
-                    Refused(step.Name, r.Message);
+                    Refused(step.Name, r.Shown ?? r.Message);
                     Note($"Launch of {GameInfo.Of(request.Game).Name} aborted.");
                     return await Aborted().ConfigureAwait(false);
                 }

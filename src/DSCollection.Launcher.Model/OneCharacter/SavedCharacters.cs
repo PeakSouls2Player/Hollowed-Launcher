@@ -57,6 +57,9 @@ public sealed class SavedCharacters
     ];
 
     /// <summary>The active character first (when there is one), then the ones set aside, by name.</summary>
+    /// <summary>The character in play alone (<see cref="List"/>'s first entry), without reading the ones set aside.</summary>
+    public SavedCharacter? Active() => Describe(_store.Directory, ActiveId(), active: true);
+
     public IReadOnlyList<SavedCharacter> List()
     {
         var list = new List<SavedCharacter>();

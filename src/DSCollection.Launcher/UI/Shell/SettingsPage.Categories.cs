@@ -95,6 +95,14 @@ public partial class SettingsPage : Pad.IPadPage
         int start = wanted == null ? -1 : _categories.FindIndex(c => c.Row.Text.Equals(wanted, StringComparison.OrdinalIgnoreCase));
         if (start < 0 && wanted != null && sectionGroup.TryGetValue(wanted, out int of)) start = of;
         ShowCategory(start >= 0 ? start : Math.Max(0, _categories.FindIndex(c => c.Row.Visible)));
+        // A section title also scrolls down to that section once the page is laid out.
+        if (wanted != null && cards.FirstOrDefault(c => c.FindChildren("*", nameof(Label), true, false).OfType<Label>()
+                .Any(l => l.ThemeTypeVariation == "SectionTitle" && l.Text.Equals(wanted, StringComparison.OrdinalIgnoreCase))) is { } section)
+            GetTree().CreateTimer(1.5).Timeout += () =>
+            {
+                for (Node? n = section.GetParent(); n != null; n = n.GetParent())
+                    if (n is ScrollContainer scroll && scroll.GetChild(0) is Control content) { scroll.ScrollVertical = Math.Max(0, (int)(section.GlobalPosition.Y - content.GlobalPosition.Y) - 20); break; }
+            };
     }
 
     /// <summary>
