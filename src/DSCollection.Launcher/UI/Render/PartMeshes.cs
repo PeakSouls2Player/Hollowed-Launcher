@@ -615,6 +615,9 @@ public sealed partial class PartMeshes
     /// A DDS made ready for upload in <paramref name="image"/> (an empty Image; off the main thread one made there): decoded,
     /// cut-outs kept, normal maps in Godot's layout, mipmaps. Creates no Godot object, so any thread may call it.
     /// </summary>
+    /// <summary>Whether Image.Compress can make BC textures here: in the editor (and dev runs) only, not in an exported build.</summary>
+    static readonly bool CanCompress = OS.HasFeature("editor");
+
     static Image? Decode(string key, byte[] dds, bool normalMap, bool keepAlpha, Image image)
     {
         var fitted = FitMips(dds);
@@ -645,7 +648,9 @@ public sealed partial class PartMeshes
             image.ClearMipmaps();
             image.Convert(Image.Format.Rgba8);
             image.GenerateMipmaps();
-            if (image.Compress(Image.CompressMode.S3Tc, Image.CompressSource.Generic) != Error.Ok)
+            // An exported build has no BC compressor (it is an editor module; asking logged an engine ERROR with a
+            // backtrace for every such texture): it goes straight to the capped copy, as it already ended up doing.
+            if (!CanCompress || image.Compress(Image.CompressMode.S3Tc, Image.CompressSource.Generic) != Error.Ok)
             {
                 // No compressor: the old cap, so memory stays bounded.
                 image.Decompress();
