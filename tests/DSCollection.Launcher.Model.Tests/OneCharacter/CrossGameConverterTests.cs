@@ -164,7 +164,7 @@ public sealed class CrossGameConverterTests(ITestOutputHelper output) : IDisposa
         output.WriteLine(yes.Message);
         Assert.True(yes.Ok, yes.Message);
         Assert.Equal("Plato", _f.Store.Load()!.Name);
-        Assert.Contains("MWP waits in Settings > Characters", yes.Message);
+        Assert.Contains("MWP waits in Options > Characters", yes.Message);
         Assert.Contains(MigrationSaves.Read(Game.Ds3, _f.Ds3), c => c.Name == "MWP");   // the old one's slot stays
 
         // MWP is set aside with its own links, and switching back puts it in play as it was.

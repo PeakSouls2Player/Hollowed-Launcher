@@ -42,12 +42,13 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
 
     /// <summary>LT / RT: Status' other page (Covenants).</summary>
     public void StepTab(int dir) => StatusSwitch.Step("Respec");
+    public string TabsLabel => "View";
 
     public override void _Ready()
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var col = Ui.VBox(14);
-        var margin = Ui.Margin(col, 96, 36, 96, 28);
+        var margin = Ui.Margin(col, 96, 30, 96, 28);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 
@@ -116,11 +117,11 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
     Control StatsColumn()
     {
         var card = new PanelContainer { ThemeTypeVariation = "Card", CustomMinimumSize = new Vector2(380, 0) };
-        var v = Ui.VBox(6);
+        var v = Ui.VBox(2);
         card.AddChild(v);
         v.AddChild(Ui.Label("LAUNCHER STATS", "Caption"));
         _pool = Ui.Label("", "HeaderSmall");
-        v.AddChild(_pool);
+        v.AddChild(Ui.Margin(_pool, 0, 0, 0, 6));
         foreach (var stat in Enum.GetValues<LauncherStat>())
         {
             var s = stat;
@@ -142,7 +143,7 @@ public partial class RespecPage : Control, IPadPage, IPadHints, IPadActions, IPa
             row.AddChild(StepButton("+", () => Step(s, +1), "Place a point from the pool (Shift: 5)"));
             v.AddChild(row);
         }
-        v.AddChild(Wrap("Points spent per stat. Hover a stat to see what it becomes in each world.", "DimLabel"));
+        v.AddChild(Wrap("Hover a stat to see what it becomes in each world.", "DimLabel"));
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         card.RemoveChild(v);
         v.SizeFlagsHorizontal = SizeFlags.ExpandFill;

@@ -161,7 +161,7 @@ public partial class BringInCard : Control
         string? shared = list.SharedName;
         _sub.Text = shared == null
             ? "Any of your characters can become the one who travels between Lothric, Drangleic and Lordran. They keep their own world and everything they carry."
-            : $"MERGE gives {shared} another character's gear, spells and souls; {shared} keeps their own level and look. MAKE SHARED lets that character travel instead, and {shared} waits in Settings > Characters to switch back to.";
+            : $"Merge gives {shared} another character's gear, spells and souls; {shared} keeps their own level and look. Make Shared lets that character travel instead, and {shared} waits in Options > Characters to switch back to.";
         _blocked.Text = list.Problem ?? list.Blocked ?? "";
         _blocked.Visible = _blocked.Text.Length > 0;
         if (list.Characters.Count == 0)
@@ -210,6 +210,7 @@ public partial class BringInCard : Control
         text.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         text.Alignment = BoxContainer.AlignmentMode.Center;
         var name = Ui.Label(c.Name.Length > 0 ? c.Name : "Unnamed", "HeaderSmall");
+        name.SetMeta("keep_caps", true);
         name.AddThemeFontSizeOverride("font_size", 21);
         name.AddThemeColorOverride("font_color", c.Problem == null ? LauncherTheme.Bone : LauncherTheme.TextDim);
         text.AddChild(name);
@@ -233,7 +234,7 @@ public partial class BringInCard : Control
                 row.AddChild(merge);
                 first = merge;
             }
-            var make = Action("MAKE SHARED", $"{c.Name} travels between all three worlds{(shared != null ? $"; {shared} waits in Settings > Characters" : "")}", blocked);
+            var make = Action("MAKE SHARED", $"{c.Name} travels between all three worlds{(shared != null ? $"; {shared} waits in Options > Characters" : "")}", blocked);
             make.Pressed += () => Ask(c, merge: false);
             row.AddChild(make);
             first ??= make;
@@ -253,7 +254,7 @@ public partial class BringInCard : Control
         if (merge)
             return $"Add {c.Name}'s weapons, armour, rings, spells, items and souls to {shared}? {shared} keeps their own level, stats and look. " +
                 $"{c.Name}'s keys and world items stay in their own save, and {c.Name} stays there as they are.";
-        string replaced = shared != null ? $" {shared} stops travelling and waits in Settings > Characters with their slots, so you can switch back." : "";
+        string replaced = shared != null ? $" {shared} stops travelling and waits in Options > Characters with their slots, so you can switch back." : "";
         return (c.Game, c.Kind) switch
         {
             (Game.Ds3, ConvertSaveKind.Classic) =>

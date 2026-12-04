@@ -210,7 +210,7 @@ public sealed class CrossGameConverter
         catch (Exception ex) when (ex is InvalidDataException or System.Text.Json.JsonException or IOException or UnauthorizedAccessException)
         { master = null; if (!replace) return new(false, $"The character file can't be read ({ex.Message}). Restore it on the Saves page, or choose replace."); }
         if (master != null && !replace)
-            return new(false, $"{master.Name} is your shared character. Making {c.Name} the shared character replaces {master.Name}, who waits in Settings > Characters to switch back to.");
+            return new(false, $"{master.Name} is your shared character. Making {c.Name} the shared character replaces {master.Name}, who waits in Options > Characters to switch back to.");
         if (Blocked(master) is { } why) return new(false, why);
         if (c.Kind == ConvertSaveKind.Collection && SaveWriteStep.ClassicProblem(ClassicInPlace, Dir, c.Game) is { } classic)
             return new(false, $"Nothing was changed: {classic}.");
@@ -237,7 +237,7 @@ public sealed class CrossGameConverter
         };
         if (keptAside == null) return outcome;
         if (!outcome.Ok) { saved.Forget(keptAside); return outcome; }
-        return outcome with { Message = outcome.Message + $" {master!.Name} waits in Settings > Characters; switch back there any time." };
+        return outcome with { Message = outcome.Message + $" {master!.Name} waits in Options > Characters; switch back there any time." };
     }
 
     static ConvertOutcome FromCreate(CreateResult r, string? backup, int? slot) =>

@@ -27,7 +27,7 @@ public static class PlayModeGuide
         new("Save", "The character is written into the game's save before it starts and read back after you quit.", "The game's own save, a copy kept apart. Cross never writes to it."),
         new("Game files", "The Collection's mods and patches in place.", "The game as it ships: the Collection's mods are only loaded for Cross Mode sessions."),
         new("Start", "Through the launcher, straight to your last bonfire when Skip logos is on.", "Through Steam, at the game's own title screen."),
-        new("Online", "The Online tab's modes.", "The game's own online play."),
+        new("Online", "The Multiplayer modes.", "The game's own online play."),
         new("Journey", "Lords, deaths and play time are recorded.", "Not recorded."),
     ];
 

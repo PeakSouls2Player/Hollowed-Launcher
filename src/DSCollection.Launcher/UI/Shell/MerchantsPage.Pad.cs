@@ -24,7 +24,7 @@ public partial class MerchantsPage : IPadPage, IPadHints, IPadActions, IPadOwnTa
         if (_detail.Visible)
         {
             hints.Add(PadButton.LB, "Merchant").Add(PadButton.RB, "Merchant");
-            hints.Add(PadButton.LT, "Game").Add(PadButton.RT, "Game");
+            hints.Add(PadButton.LT, "World").Add(PadButton.RT, "World");
             return;
         }
         if (_drawerOpen)
@@ -43,7 +43,7 @@ public partial class MerchantsPage : IPadPage, IPadHints, IPadActions, IPadOwnTa
             hints.Add(PadButton.Y, "Filter");
             if (FiltersActive) hints.Add(PadButton.X, "Clear");
         }
-        hints.Add(PadButton.LT, "Game").Add(PadButton.RT, "Game");
+        hints.Add(PadButton.LT, "World").Add(PadButton.RT, "World");
     }
 
     public bool PadAction(PadButton button)

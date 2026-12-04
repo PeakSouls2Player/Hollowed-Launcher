@@ -218,7 +218,7 @@ public partial class CharacterCreator : Control
     {
         _step = step;
         int at = Array.IndexOf(Steps, step) + 1;
-        _caption.Text = $"NEW CHARACTER  ·  STEP {at} OF {Steps.Length}  ·  {Name(step)}";
+        _caption.Text = $"New Character  ·  Step {at} of {Steps.Length}  ·  {Name(step)}";
         _body.QueueFreeChildren();
         _pinned.QueueFreeChildren();
         _statsHost = null;

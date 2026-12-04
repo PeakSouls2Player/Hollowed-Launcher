@@ -189,7 +189,7 @@ public sealed record SteamOnlineState(SteamMode Mode, string Summary, IReadOnlyL
         if (inputs.LoginUsersVdf == null)
         {
             signals.Add(new SteamSignal(vdfPath, "missing", "unknown: wrong Steam folder, or Steam never signed in here"));
-            return Unknown($"{vdfPath} was not found (is the Steam folder in Settings right?)");
+            return Unknown($"{vdfPath} was not found (is the Steam folder in Options right?)");
         }
         List<LoginUser> users;
         try { users = LoginUser.Parse(inputs.LoginUsersVdf); }

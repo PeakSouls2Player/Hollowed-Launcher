@@ -112,8 +112,8 @@ public partial class LoreView : HBoxContainer
         int found = codex.UnlockedCount(game);
         int felled = codex.Bosses.Count(b => (game == null || b.Boss.Game == game) && b.Boss.Felled);
         _count.Text = total == 0
-            ? "No game texts found. The Codex reads them from your installs and unpacked data (see Settings)."
-            : $"{found:N0} of {total:N0} descriptions found · {felled} lords felled";
+            ? "No game texts found. The Codex reads them from your installs and unpacked data (see Options)."
+            : $"{found:N0} of {total:N0} descriptions found · {(felled == 1 ? "1 lord" : $"{felled} lords")} felled";
         if (_rows.Count == 0) ShowEmpty(total == 0);
     }
 

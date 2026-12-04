@@ -51,7 +51,7 @@ public partial class GalleryPage : Control, IPadPage, IPadHints, IPadActions, IP
     {
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var col = Ui.VBox(18);
-        var margin = Ui.Margin(col, 96, 36, 96, 28);
+        var margin = Ui.Margin(col, 96, 30, 96, 28);
         margin.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(margin);
 

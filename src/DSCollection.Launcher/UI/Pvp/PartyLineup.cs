@@ -59,9 +59,24 @@ public partial class PartyLineup : VBoxContainer
     /// <summary>Your own seat: your shared character from the save, no phantom glow (you are the host of your world).</summary>
     public Seat You(string sub) => new("local", _roster?.Home?.Character.Name is { Length: > 0 } n ? n : "Ashen One", sub, null, true, null, true);
 
+    // The roster reads the saves on a worker: a line-up drawn before it finished named you "Ashen One" until the page
+    // was built again. When the read lands, your own seat takes the character's name (and its model).
+    IReadOnlyList<Group>? _groups;
+
+    public override void _EnterTree() { if (_roster != null) _roster.Changed += OnRoster; }
+    public override void _ExitTree() { if (_roster != null) _roster.Changed -= OnRoster; }
+
+    void OnRoster() => Callable.From(() =>
+    {
+        if (!IsInsideTree() || _groups == null || _roster?.Home?.Character.Name is not { Length: > 0 } name) return;
+        if (!_groups.Any(g => g.Seats.Any(s => s is { Id: "local", Local: true } && s.Name != name))) return;
+        Show(_groups.Select(g => g with { Seats = g.Seats.Select(s => s is { Id: "local", Local: true } ? s with { Name = name } : s).ToList() }).ToList());
+    }).CallDeferred();
+
     /// <summary>Draws the groups. Models of players still here are reused; those who left are let go.</summary>
     public void Show(IReadOnlyList<Group> groups)
     {
+        _groups = groups;
         // Keep the live models out of the old layout before it is freed.
         foreach (var (view, _) in _views.Values) view.GetParent()?.RemoveChild(view);
         foreach (var child in _row.GetChildren()) { _row.RemoveChild(child); child.QueueFree(); }
@@ -136,6 +151,7 @@ public partial class PartyLineup : VBoxContainer
         _lights[seat.Id] = light;
         plate.AddChild(light);
         var name = Ui.Label(seat.Name, "Caption");
+        name.SetMeta("keep_caps", true);   // a character's name is shown as it was written
         name.AddThemeFontOverride("font", LauncherTheme.Display);
         name.AddThemeFontSizeOverride("font_size", 14);
         name.AddThemeColorOverride("font_color", seat.Local ? new Color("f4e2b8") : LauncherTheme.Bone);

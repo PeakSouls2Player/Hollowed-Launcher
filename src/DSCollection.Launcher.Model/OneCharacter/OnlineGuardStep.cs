@@ -57,7 +57,7 @@ public sealed class OnlineGuardStep(CharacterStore store, Func<Game, LaunchRoute
         if (offline) return Task.FromResult(StepResult.Done("offline confirmed: FromSoftware's servers are not reached"));
         return Task.FromResult(StepResult.Abort(
             $"{GameInfo.Of(game).Name} would start online on FromSoftware's servers, and {why}. Modded characters must never go there " +
-            "(ban risk): put Steam in offline mode, or start it with Seamless Co-op or the private server in the Online tab. Nothing was written."));
+            "(ban risk): put Steam in offline mode, or start it with Seamless Co-op or the private server under Multiplayer. Nothing was written."));
     }
 }
 

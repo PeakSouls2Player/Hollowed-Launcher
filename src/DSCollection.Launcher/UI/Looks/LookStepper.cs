@@ -14,6 +14,7 @@ public partial class LookStepper : Button
 
     readonly Label _name, _value, _left, _right, _hint;
     readonly ColorRect _chip;
+    readonly ReferenceRect _chipEdge;
     IReadOnlyList<Choice> _choices = [];
     int _index;
     Color _accent = LauncherTheme.Accent;
@@ -58,6 +59,10 @@ public partial class LookStepper : Button
         _left = Chevron("‹");
         row.AddChild(_left);
         _chip = new ColorRect { CustomMinimumSize = new Vector2(22, 22), SizeFlagsVertical = SizeFlags.ShrinkCenter, MouseFilter = MouseFilterEnum.Ignore };
+        // A thin edge, so a dark shade (black hair) still reads as a swatch on the dark panel.
+        _chipEdge = new ReferenceRect { BorderColor = new Color(LauncherTheme.Bone, 0.4f), BorderWidth = 1, EditorOnly = false, MouseFilter = MouseFilterEnum.Ignore };
+        _chipEdge.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _chip.AddChild(_chipEdge);
         // Always takes its room, clear when the line has no colour, so chevrons line up.
         row.AddChild(_chip);
         _value = Ui.Label("", "HeaderMedium", HorizontalAlignment.Center);
@@ -140,6 +145,7 @@ public partial class LookStepper : Button
         var choice = _choices.Count > 0 ? _choices[_index] : null;
         _value.Text = choice?.Label ?? "—";
         _chip.Color = choice?.Chip ?? new Color(0, 0, 0, 0);
+        _chipEdge.Visible = choice?.Chip != null;
         bool many = _choices.Count > 1;
         _left.Modulate = _right.Modulate = new Color(1, 1, 1, many ? (lit ? 1f : 0.35f) : 0f);
         _left.AddThemeColorOverride("font_color", lit ? _accent : LauncherTheme.TextDim);

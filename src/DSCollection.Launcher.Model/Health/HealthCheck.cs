@@ -145,7 +145,7 @@ public static class HealthCheck
         string exe = s.ExePathOf(info.Game);
         if (!File.Exists(exe))
             return new("", null, "", HealthStatus.Fail, $"{info.Name} is not at {exe}.",
-                $"Settings > Games > Install folder: pick the folder that holds {info.ExeRelative}, or install the game through Steam.",
+                $"Options > Games > Install folder: pick the folder that holds {info.ExeRelative}, or install the game through Steam.",
                 Directory.Exists(s.InstallDirOf(info.Game)) ? s.InstallDirOf(info.Game) : null);
         string folder = s.ExeDirOf(info.Game);
         if (isRunning)
@@ -256,14 +256,14 @@ public static class HealthCheck
         var g = info.Game;
         string? configured = s.For(g).SavePath;
         if (configured is { Length: > 0 } && !File.Exists(configured))
-            return new("", null, "", HealthStatus.Fail, $"The save picked in Settings is gone: {configured}.",
-                "Settings > Games > Save: pick the save again.", Path.GetDirectoryName(configured) is { } d && Directory.Exists(d) ? d : null);
+            return new("", null, "", HealthStatus.Fail, $"The save picked in Options is gone: {configured}.",
+                "Options > Games > Save: pick the save again.", Path.GetDirectoryName(configured) is { } d && Directory.Exists(d) ? d : null);
         if (g == Game.Ds3 && cross)
         {
             if (configured is { Length: > 0 } && string.Equals(Path.GetFileName(configured), SaveLocations.GameFileName(Game.Ds3), StringComparison.OrdinalIgnoreCase))
                 return new("", null, "", HealthStatus.Fail,
                     $"DS3's save is set to {configured}, Classic's save. Cross Mode refuses it so your own characters stay safe.",
-                    $"Settings > Games > Dark Souls III > Save: pick {s.Me3Options().Savefile} beside it.", Path.GetDirectoryName(configured));
+                    $"Options > Games > Dark Souls III > Save: pick {s.Me3Options().Savefile} beside it.", Path.GetDirectoryName(configured));
             var me3 = new Me3Launch(new ModSources(s.ModSourceRoots(), data), s.Me3Options() with { SaveRoot = SaveLocations.Root(Game.Ds3, roots) });
             if (me3.SavefileProblem() is { } p)
                 return new("", null, "", HealthStatus.Fail, $"{s.Me3Options().Savefile} is missing.", p, SaveLocations.Root(Game.Ds3, roots));

@@ -53,7 +53,7 @@ public partial class MapPage
         Task.Run(() =>
         {
             if (MapSolid.Load(cache) is { } kept) return kept;
-            if (dataDir == null) throw new InvalidDataException("the game's map folder was not found; check the game folder in Settings");
+            if (dataDir == null) throw new InvalidDataException("the game's map folder was not found; check the game folder in Options");
             float? clip = tsv == null ? null : MapAtlas.Entries(tsv).FirstOrDefault(e => e.Id == map.Id)?.ClipMaxX;
             var solid = MapPieces.ReadDsrSolid(dataDir, map.Id, clip);
             if (solid.TriangleCount == 0) throw new InvalidDataException("no level model was found for this area");

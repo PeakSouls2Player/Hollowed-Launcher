@@ -62,7 +62,7 @@ public partial class PlayModeGuidePanel : Control
         close.Pressed += Close;
         head.AddChild(close);
         col.AddChild(head);
-        col.AddChild(Wrapped("The switch on Home decides how the next Travel starts. Nothing moves until you travel, and whatever a Classic launch moves goes back as soon as the game closes.", "ItalicLabel"));
+        col.AddChild(Wrapped("The mode chosen on Home decides how the next Travel starts. Nothing moves until you travel, and whatever a Classic launch moves goes back as soon as the game closes.", "ItalicLabel"));
         col.AddChild(Ui.Margin(Ui.Rule(1080, jewel: true), 0, 2, 0, 4));
 
         var columns = Ui.HBox(20);
@@ -159,7 +159,7 @@ public partial class PlayModeGuidePanel : Control
         var g = _guideFor(_world);
         if (g == null)
         {
-            _status.Text = "The files for this world could not be read. Check the install and save folders in Settings.";
+            _status.Text = "The files for this world could not be read. Check the install and save folders in Options.";
             return;
         }
         _status.Text = g.Status;
