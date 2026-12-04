@@ -88,9 +88,14 @@ public sealed partial class PartMeshes
             uniform float chroma = 1.0;
             uniform sampler2D face_map : hint_default_white, filter_linear_mipmap;
             uniform bool has_face_map = false;
+            // How many times each map repeats across the UVs (the material's tiling scale: DS3's chainmail tiles 50 by 40).
+            uniform vec2 albedo_tile = vec2(1.0);
+            uniform vec2 refl_tile = vec2(1.0);
+            uniform vec2 gloss_tile = vec2(1.0);
+            uniform vec2 normal_tile = vec2(1.0);
             varying vec3 f0;
             void fragment() {
-                vec4 a = has_albedo ? texture(albedo_tex, albedo_uv2 ? UV2 : UV) : vec4(1.0);
+                vec4 a = has_albedo ? texture(albedo_tex, (albedo_uv2 ? UV2 : UV) * albedo_tile) : vec4(1.0);
                 vec3 base = (albedo_grey ? vec3(dot(a.rgb, vec3(0.2126, 0.7152, 0.0722))) : a.rgb) * tint.rgb;
                 if (chroma < 1.0) { float cl = dot(base, vec3(0.2126, 0.7152, 0.0722)); base = mix(vec3(cl), base, chroma); }
                 if (has_face_map) { base *= mix(texture(face_map, UV).rgb * 2.0, vec3(1.0), clamp(COLOR.a, 0.0, 1.0)); }
@@ -101,10 +106,10 @@ public sealed partial class PartMeshes
                     base = mix(base, mix(dried, base * 0.55, 0.15), hollow);
                 }
                 ALBEDO = base;
-                vec3 rs = has_refl ? texture(refl_tex, UV).rgb : vec3(0.0);
+                vec3 rs = has_refl ? texture(refl_tex, UV * refl_tile).rgb : vec3(0.0);
                 if (refl_channel == 1) { rs = vec3(dot(rs, vec3(0.2126, 0.7152, 0.0722))); } else if (refl_channel == 2) { rs = vec3(rs.r); }
                 f0 = has_refl ? rs * refl_gain : f0_default;
-                vec4 gs = texture(gloss_tex, UV);
+                vec4 gs = texture(gloss_tex, UV * gloss_tile);
                 float g = has_gloss ? (gloss_channel == 2 ? gs.b : gloss_channel == 1 ? gs.g : gs.r) * gloss_scale : gloss_default;
                 if (hollow > 0.0) { g *= 1.0 - 0.6 * hollow; f0 *= 1.0 - 0.5 * hollow; }
                 ROUGHNESS = clamp(1.0 - g, 0.08, 1.0);
@@ -112,7 +117,7 @@ public sealed partial class PartMeshes
                 METALLIC = 0.0;
                 SPECULAR = clamp(sqrt(max(max(f0.r, f0.g), f0.b) / 0.16), 0.0, 1.0);
                 if (has_normal) {
-                    vec3 nm = texture(normal_tex, UV).rgb;
+                    vec3 nm = texture(normal_tex, UV * normal_tile).rgb;
                     if (has_normal2) { nm = mix(nm, texture(normal2_tex, UV2).rgb, clamp(COLOR.a, 0.0, 1.0)); }
                     NORMAL_MAP = nm;
                 }

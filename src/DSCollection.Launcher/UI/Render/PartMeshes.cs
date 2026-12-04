@@ -534,6 +534,15 @@ public sealed partial class PartMeshes
             var inNormal = gloss == null ? NormalGloss(model, info) : null;
             var ds3 = LitMaterial(mat, ds3Reflectance, gloss ?? inNormal, skin: false, ds2Specular: false);
             if (inNormal != null) ds3.SetShaderParameter("gloss_channel", 2);
+            // Tiled maps (DS3's chain set: its mail 50 by 40 across the UVs); read once, the mail drew as a few big swirls.
+            if (info?.Tiling != null)
+            {
+                static Vector2 V((float U, float V) t) => new(t.U, t.V);
+                ds3.SetShaderParameter("albedo_tile", V(info.TilingOf(0)));
+                ds3.SetShaderParameter("normal_tile", V(info.TilingOf(2)));
+                ds3.SetShaderParameter("refl_tile", V(info.TilingOf(4)));
+                ds3.SetShaderParameter("gloss_tile", V(info.TilingOf(inNormal != null ? 2 : 5)));
+            }
             return ds3;
         }
         return Tagged(mat, skin ? "skin" : hair ? "hair" : eye ? "eye" : null);
