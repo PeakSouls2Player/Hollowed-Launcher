@@ -5,7 +5,7 @@ using SoulsFormats;
 namespace BonfireCollection.Commands;
 
 /// <summary>
-/// ds2-armor [--probe] [--only NNNN ...] [--refresh]: every DS2 armour part as a DS3 armour part.
+/// ds2-armor [--probe] [--only NNNN ...] [--slot HD|BD|AM|LG] [--refresh]: every DS2 armour part as a DS3 armour part.
 /// Source: DS2 model\parts\{head,body,arm,leg}\{hd,bd,am,lg}_NNNN_{m,f}.bnd (BND4: NAME.flv, NAME_n_d/_n/_s .tpf, cloth
 /// hkx/clm, FB_NNNN_M.acb). Target: data\ds3-build\parts\{HD,BD,AM,LG}_{M,F}_MMMM.partsbnd.dcx (+ _l, same content),
 /// laid out like the slot's vanilla set-1000 part (100 = TPF, 200 = FLVER, its two vertex layouts). Model ids: DS3 leaves 1300-1899 free; every DS2 model id
@@ -27,11 +27,12 @@ public static class Ds2Armor
 
     public static int Run(string[] args)
     {
-        string data = Ds2Collision.DefaultData; bool probe = false, refresh = false;
+        string data = Ds2Collision.DefaultData; bool probe = false, refresh = false; string? slot = null;
         var only = new HashSet<string>();
         for (int i = 1; i < args.Length; i++)
         {
             if (args[i] == "--data") data = args[++i]; else if (args[i] == "--probe") probe = true; else if (args[i] == "--refresh") refresh = true;
+            else if (args[i] == "--slot") slot = args[++i].ToUpperInvariant();
             else if (args[i] == "--only") while (i + 1 < args.Length && !args[i + 1].StartsWith("--")) only.Add(args[++i]);
         }
         var ds3Skel = FLVER2.Read(BND4.Read(Path.Combine(Program.DataDir, "chr", "c0000.chrbnd.dcx")).Files.First(f => f.Name.EndsWith(".flver", StringComparison.OrdinalIgnoreCase)).Bytes);
@@ -69,7 +70,7 @@ public static class Ds2Armor
         File.WriteAllLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds2-armor-models.tsv"), map);
         File.WriteAllLines(@"C:\Modding\BonfireCollection\src\BonfireCollection\Rules\ds2-armor-models.tsv", map);
 
-        var jobs = files.Where(f => only.Count == 0 || only.Contains(f.Id)).ToList();
+        var jobs = files.Where(f => (only.Count == 0 || only.Contains(f.Id)) && (slot == null || f.Ds3Prefix == slot)).ToList();
         int ok = 0, failed = 0, skipped = 0;
         var problems = new System.Collections.Concurrent.ConcurrentBag<string>();
         Parallel.ForEach(jobs, j =>
@@ -122,8 +123,12 @@ public static class Ds2Armor
             },
             Nodes = rig.Ds3Nodes, Dummies = new(), GXLists = tFlver.GXLists, Materials = new(), BufferLayouts = tFlver.BufferLayouts, Meshes = new(),
         };
-        var rebind = src.Nodes.Select(n => rig.Rebind(n.Name)).ToArray();
-        var target = src.Nodes.Select(n => rig.Map(n.Name)).ToArray();
+        // A bone of the part's own that the player skeleton lacks moves with its nearest ancestor in this part that the
+        // skeleton has: DS2 helms skin to the face bones (Face_Eye_C, Face_Nose, Face_Lower_S, Face_Middle_S, children
+        // of Head), and by name alone they fell to Pelvis, so a helm's visor, cheeks and chin stayed with the hips.
+        var known = src.Nodes.Select((n, i) => { int j = i; while (j >= 0 && !rig.Knows(src.Nodes[j].Name)) j = src.Nodes[j].ParentIndex; return j >= 0 ? src.Nodes[j].Name : n.Name; }).ToArray();
+        var rebind = known.Select(rig.Rebind).ToArray();
+        var target = known.Select(rig.Map).ToArray();
         var min = new Vector3(float.MaxValue); var max = new Vector3(float.MinValue);
         int unweighted = 0;
         foreach (var sm in src.Meshes)
@@ -408,6 +413,9 @@ public static class Ds2Armor
             ["lcalftwist"] = ("l_calftwist", "l_calf"), ["rcalftwist"] = ("r_calftwist", "r_calf"),
             ["character"] = ("master", "master"),
         };
+
+        /// <summary>Whether the DS2 player skeleton has this bone (or it is one of the aliased ones).</summary>
+        public bool Knows(string bone) => Alias.ContainsKey(ChrCompare.Norm(bone)) || by2.ContainsKey(ChrCompare.Norm(bone));
 
         public int Map(string bone) => Alias.TryGetValue(ChrCompare.Norm(bone), out var a) && by3.TryGetValue(a.Ds3, out int t) ? t : Anchor(bone).Ds3;
 
