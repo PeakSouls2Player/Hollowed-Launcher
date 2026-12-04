@@ -187,6 +187,7 @@ public static class Program
             "port-dsr-tags" => MovesetsDsr.DsrSpecials.Tags(),           // description lines on weapon families (Rules/dsr-tags.tsv)
             "merge-ds2-text" => MergeDs2Text.Run(),                     // an add-only install's own item text entries into the DS2 pack FMG (--from --into --ids [--check 1])
             "port-tags" => CantCarryTags.Run(),                          // can't-carry description lines in DS3 / DS2 (--game ds3|ds2 --file COPY; Rules/ds3-tags.tsv, ds2-tags.tsv)
+            "fix-text" => TextFixes.Run(),                               // item text a port left on a placeholder entry (--file FMG_COPY [--check 1]; Rules/text-fixes.tsv)
             "verify-dsr-movesets" => MovesetsDsr.DsrMovesetVerify.Command(),
             "port-ds3-fx-from-dsr" => Fx.DsrToDs3Fx.Run(args),   // DSR effects (FXR1) → DS3 (FXR3), prototype: src/Fx
             "port-ds3-fx-from-ds2" => Fx.Ds2ToDs3Fx.Run(args),   // DS2 effects (FFXDLSE) → DS3 (FXR3) through the DSR converter
