@@ -68,11 +68,22 @@ public static class IconCheck
             return sheets[n] = t == null ? null : Dds.Read(t.Bytes).DecodeTop();
         }
         var vanillaIcons = new HashSet<int>(before["EquipParamWeapon"].Rows.Select(r => I(r, "iconId"))
-            .Concat(before["EquipParamProtector"].Rows.Select(r => I(r, "iconIdM"))));
-        foreach (var (param, field, kind) in new[] { ("EquipParamWeapon", "iconId", "weapon"), ("EquipParamProtector", "iconIdM", "armour") })
+            .Concat(before["EquipParamProtector"].Rows.Select(r => I(r, "iconIdM")))
+            .Concat(before["EquipParamGoods"].Rows.Select(r => I(r, "iconId")))
+            .Concat(before["EquipParamAccessory"].Rows.Select(r => I(r, "iconId"))));
+        // 2026-12-03: every icon sheet at most Ds3Icons.ExtHeight (3072) tall; a 4096-tall sheet draws its stock cells squashed
+        // (half height, the cell below in the other half: the red "Dummy" under the Estus Flask)
+        foreach (var t in common.Textures.Where(t => t.Name.StartsWith("MENU_Icon_")))
+        {
+            var img = Sheet(t.Name);
+            if (img != null && img.Height > Ds3Icons.ExtHeight)
+                rows.Add(Row("ds3", 0, t.Name, "sheet", 0, $"SHEET TALLER THAN {Ds3Icons.ExtHeight}", $"{img.Width}x{img.Height}: its stock cells draw squashed"));
+        }
+        foreach (var (param, field, kind) in new[] { ("EquipParamWeapon", "iconId", "weapon"), ("EquipParamProtector", "iconIdM", "armour"),
+                                                     ("EquipParamGoods", "iconId", "goods"), ("EquipParamAccessory", "iconId", "ring") })
         {
             var old = new HashSet<int>(before[param].Rows.Select(r => r.ID));
-            foreach (var r in live[param].Rows.Where(r => !old.Contains(r.ID) && (kind == "armour" || r.ID % 10000 == 0)))
+            foreach (var r in live[param].Rows.Where(r => !old.Contains(r.ID) && (kind != "weapon" || r.ID % 10000 == 0)))
             {
                 int icon = I(r, field); string name = r.Name ?? "";
                 string know = File.Exists(Path.Combine(build, "menu", "knowledge", $"menu_knowledge_{icon:00000}.tpf.dcx")) ? "picture ds3-build"
@@ -83,7 +94,9 @@ public static class IconCheck
                     string sheetName = $"MENU_Icon_{key:00000}";
                     var img = Sheet(sheetName);
                     bool ok = img != null && img.Height > y && Drawn(img, x, y, 160, 160);
-                    rows.Add(Row("ds3", r.ID, name, kind, icon, ok ? "ok (needs [ds3_icons] hook)" : "EMPTY extension cell", $"{sheetName} {x},{y}; {know}"));
+                    string res = !Ds3Icons.IsUsableExt(icon) ? $"OVER the {Ds3Icons.ExtHeight} cap (extension id k % 156 >= {Ds3Icons.ExtUsable})"
+                        : ok ? "ok (needs [ds3_icons] hook)" : "EMPTY extension cell";
+                    rows.Add(Row("ds3", r.ID, name, kind, icon, res, $"{sheetName} {x},{y}; {know}"));
                     hook.Add($"{r.ID}\t{name}\t{kind}\t{icon}\t{sheetName}\t{x}\t{y}");
                 }
                 else if (icon is >= 0 and < 10000)
