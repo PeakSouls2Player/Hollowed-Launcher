@@ -13,6 +13,8 @@ namespace GearPort;
 /// data\ds2\menu\tex\icon\ic_NNNNNNNNNN.tpf (the DS2 item id; armour = ArmorParam id + 10,000,000).</item>
 /// <item>GearPort's DS1 gear (out\ds3\ds1-to-ds3-weapons.tsv / -armor.tsv, result "new"): the DSR icon, sprite
 /// "EquIcon_NNNN" of menu\menu.drb's "Icon" dialog on one of the Icon* atlases in menu\menu_N.tpf.dcx.</item>
+/// <item>Vanilla DS3 rows with no icon (iconIdM 0, the TEST DATA cell) named "ds3:armour" in Rules\ds3-icon-overrides.tsv: the
+/// unused vanilla DS3 picture made for them (stock 01_common cell + menu_knowledge file), in a cell of their own.</item>
 /// </list>
 /// DS3 draws an icon in two places, both found from the iconId alone:
 /// <list type="bullet">
@@ -135,6 +137,13 @@ public static class Ds3Icons
             foreach (var c in lines.Skip(1).Where(c => c.Length > C("result") && c[C("to")] == "ds3" && c[C("result")] == "ok" && (c[C("from")] is "ds2" or "dsr")))
                 if (int.TryParse(c[C("fromId")], out int a) && int.TryParse(c[C("toId")], out int b)) jobs.Add(new(c[C("from")], a, b, false, c[C("name")], Kind: kind));
         }
+        // vanilla DS3 rows with no icon of their own (2026-12-04, Man Serpent's Mask 59500000: iconIdM 0 = the TEST DATA cell):
+        // Rules\ds3-icon-overrides.tsv lines "ds3:armour ROW VANILLA_ICON" name the unused vanilla picture made for them. Last in
+        // the order, so every earlier item keeps its id.
+        string ovFile = Path.Combine(AppContext.BaseDirectory, "Rules", "ds3-icon-overrides.tsv");
+        if (File.Exists(ovFile))
+            foreach (var c in File.ReadLines(ovFile).Where(l => l.StartsWith("ds3:armour\t")).Select(l => l.Split('\t')))
+                if (c.Length >= 3 && int.TryParse(c[1], out int row)) jobs.Add(new("ds3", row, row, true, c.Length > 3 ? c[3] : ""));
         if (Program.Paths.GetValueOrDefault("only") == "spells") jobs.RemoveAll(j => !j.Spell);
 
         // ---- DSR sources: the "Icon" sprites and their atlases
@@ -163,9 +172,32 @@ public static class Ds3Icons
                 if (c.Length >= 3 && int.TryParse(c[1], out int a) && int.TryParse(c[2], out int b)) overrides[(c[0], a)] = b;
         // key: the source plus the row kind (a DSR weapon and a DSR armour piece can share an id: 1002000)
         static string OvKey(Job j) => j.Source + (j.Spell ? ":spell" : j.Kind != "" ? ":" + j.Kind : j.Armor ? ":armour" : ":weapon");
+        // vanilla DS3 sources (Source "ds3"): the stock 01_common (not --common-base: its free cells may hold ports by now) and the
+        // stock knowledge files
+        TPF? vanillaCommon = null;
+        Image? VanillaCell(int icon)
+        {
+            vanillaCommon ??= TPF.Read(DCX.Decompress(File.ReadAllBytes(Path.Combine(ds3Menu, "01_common.tpf.dcx"))).ToArray());
+            int cat = icon / 1000, idx = icon % 1000, c = idx % PerSheet;
+            var tex = vanillaCommon.Textures.FirstOrDefault(t => t.Name == $"MENU_Icon_{cat:D2}{idx / PerSheet:D3}");
+            if (tex == null) return null;
+            var s = Dds.Read(tex.Bytes).DecodeTop();
+            int ox = c % Cols * Cell, oy = c / Cols * Cell;
+            if (s.Height < oy + Cell) return null;
+            var im = new Image(Cell, Cell);
+            for (int y = 0; y < Cell; y++) for (int x = 0; x < Cell; x++) im[x, y] = s[ox + x, oy + y];
+            return im.Pixels.Any(p => p.A >= 8) ? im : null;
+        }
         Image? Source(Job j, out string why)
         {
             why = "";
+            if (j.Source == "ds3")
+            {
+                int icon = overrides.GetValueOrDefault((OvKey(j), j.SrcId), -1);
+                string kf = Path.Combine(ds3Menu, "knowledge", $"menu_knowledge_{icon:D5}.tpf.dcx");
+                if (icon <= 0 || !File.Exists(kf) || VanillaCell(icon) == null) { why = $"no vanilla DS3 picture {icon}"; return null; }
+                return Dds.Read(TPF.Read(kf).Textures[0].Bytes).DecodeTop();
+            }
             if (j.Source == "ds2")
             {
                 string src = Path.Combine(ds2Icons, $"ic_{(j.Armor ? j.SrcId + 10_000_000 : j.SrcId):D10}.tpf");
@@ -317,7 +349,8 @@ public static class Ds3Icons
             if (!hasRow) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno DS3 row"; continue; }
             var img = Source(j, out var why);
             if (img == null) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\t{why}: template's kept"; continue; }
-            var fitted = Fit(img, Cell);
+            // a vanilla DS3 picture is used as made: its stock grid cell and its stock 512 px detail picture
+            var fitted = j.Source == "ds3" ? VanillaCell(overrides[(OvKey(j), j.SrcId)])! : Fit(img, Cell);
             // the same picture twice (DS2 / DS1 reuse one icon file, or two rows of one item) shares one cell
             string key = Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(fitted.Pixels.SelectMany(p => new[] { p.R, p.G, p.B, p.A }).ToArray()));
             if (seen.TryGetValue(key, out int shared))
@@ -337,7 +370,7 @@ public static class Ds3Icons
             else { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno free icon cell left: template's kept"; continue; }
             seen[key] = ids[k];
             cells[k] = fitted;
-            var know = Fit(img, 512);
+            var know = j.Source == "ds3" && img.Width == 512 && img.Height == 512 ? img : Fit(img, 512);
             var tpf = new TPF { Platform = shell.Platform, Encoding = shell.Encoding, Flag2 = shell.Flag2 };
             tpf.Textures.Add(new TPF.Texture($"MENU_Knowledge_{ids[k]:D5}", 102, shell.Textures[0].Flags1, Dds.Encode(know, BcFormat.BC7, mipmaps: false), shell.Platform) { Type = shell.Textures[0].Type, Mipmaps = 1 });
             File.WriteAllBytes(Path.Combine(outDir, "menu", "knowledge", $"menu_knowledge_{ids[k]:D5}.tpf.dcx"), DCX.Compress(tpf.Write(), shellComp));
