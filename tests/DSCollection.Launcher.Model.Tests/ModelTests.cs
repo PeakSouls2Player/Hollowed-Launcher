@@ -45,6 +45,19 @@ public class Ds3AssemblyTests
         return data != null && reg != null && Directory.Exists(data) && File.Exists(reg) ? (data, reg) : null;
     }
 
+    [Theory]
+    [InlineData(54000000)]   // Black Knight Helm: open below the brow guard, its row hides the mouth and chin (group 1)
+    [InlineData(85000000)]   // Silver Knight Helm: its row hides the lower face (group 0)
+    public void A_ds3_helm_hides_every_face_group_its_row_hides(int helm)
+    {
+        if (Files() is not var (data, reg)) return;
+        var table = new Ds3ModelTable(reg);
+        var c = new Ds3CharacterAssembler([data], table).Assemble(helm, null, null, null, null, null, null, Appearance.Default);
+        var hidden = table.Armor(helm)!.HiddenGroups.ToHashSet();
+        foreach (var p in c.Parts.Where(p => p.Role == "Face" || p.Role.StartsWith("FG_")))
+            Assert.DoesNotContain(p.VisibleMeshes, i => hidden.Contains(p.Model.Meshes[i].MaskGroup));
+    }
+
     [Fact]
     public void Knight_set_assembles_with_masks_and_hand_bones()
     {

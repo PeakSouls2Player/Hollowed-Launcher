@@ -244,7 +244,9 @@ public sealed class Ds3CharacterAssembler
         // alsoHidden: groups another worn part hides (DSR's hairstyle row hides its own scalp group).
         var hidden = new HashSet<int>(armor.SelectMany(a => a.HiddenGroups).Concat(alsoHidden ?? []));
         var helm = armor.FirstOrDefault(a => a.Slot == SlotKind.Head && a.ModelId != 0) is { } h ? LoadHelm(h, female) : null;
-        if (helm != null) UncoverFace(hidden, armor, helm, bodyParts);
+        // DS3's own helms keep their rows as the game has them: under Black Knight Helm (open below the brow guard) and
+        // Silver Knight Helm the game hides the mouth and chin, and shows the shell's dark inside where the preview drew skin.
+        if (helm != null && !(_table is Ds3ModelTable && !MadeForOtherBody(helm))) UncoverFace(hidden, armor, helm, bodyParts);
         // The same for a chest piece that leaves skin bare where its row hides it (DS3's Desert Pyromancer Garb, a short
         // top whose row hides the whole torso: the midriff drew as a see-through gap). DS3's own rows only.
         if (_table is Ds3ModelTable && armor.FirstOrDefault(a => a.Slot == SlotKind.Chest && a.ModelId != 0) is { } chestRow
