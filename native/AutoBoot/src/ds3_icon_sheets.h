@@ -91,6 +91,25 @@ inline bool StockSpec(int iconId, IconSpec& s) {
     return true;
 }
 
+// [ds3_icons] stock_spec (2026-12-06, on with the hook unless stock_spec = 0): the spec of a STOCK cats 0-7 icon is written
+// the way MapExtended writes an extension cell's, i.e. into a fresh zeroed IconSpec with the game's own values. MakeIconSpec
+// never stores +0x14 / +0x34 (its stores: +0 +4 +8 +0xC +0x10 +0x18 +0x20 +0x28 +0x30), so they keep what its caller put
+// there, while this hook's specs carry 0. In game (boots ic4 11-16, isf1b 12-06) hook-written cells draw at the texture's
+// own pixels on 3072 / 4096-tall sheets, but the game's stock cells on the same sheets draw as if the sheet were 2048 tall
+// (squashed, the red "Dummy" placeholder cell under the Estus Flask). True when `s` is to replace the game's result: a
+// cats 0-7 id whose game spec equals the model (frame, rect, zero knowledge fields); false leaves the game's spec as it is.
+inline bool SameIconFields(const IconSpec& a, const IconSpec& b) {
+    return a.frame == b.frame && a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1 && a.q18 == b.q18 &&
+           a.q20 == b.q20 && a.q28 == b.q28 && a.d30 == b.d30;
+}
+inline bool RewriteStock(int iconId, const IconSpec& game, IconSpec& s) {
+    if (iconId < 0 || iconId >= 8000) return false;
+    IconSpec model;
+    if (!StockSpec(iconId, model) || !SameIconFields(game, model)) return false;
+    s = model;  // StockSpec starts from IconSpec{}: +0x14 / +0x34 are 0
+    return true;
+}
+
 // MakeIconSpec's start, unique in DS3 1.15.2 (0x140A45CB0): push rdi; mov r9d,edx; mov rdi,rcx; test edx,edx; js;
 // cat = id / 1000 (magic 0x10624DD3); js; cmp esi,7; jle <cats 0-7>; cmp esi,9; jg.
 constexpr const char* kMakeIconSpec =
@@ -108,6 +127,9 @@ void Start(GameId game);
 
 // The checks and the hook on a given MakeIconSpec (tests call this on a copy of the real bytes). Returns true when hooked.
 bool InstallAt(uint8_t* makeIconSpec);
+
+// stock_spec on / off (Start reads [ds3_icons] stock_spec, default 1; tests call this).
+void SetStockSpec(bool on);
 
 }  // namespace ds3_icon_sheets
 }  // namespace autoboot

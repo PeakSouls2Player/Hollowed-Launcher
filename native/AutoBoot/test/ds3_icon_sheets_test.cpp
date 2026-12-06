@@ -10,6 +10,8 @@
 //  4. InstallAt() on that copy: refuses (and does not hook) when a pattern byte or a layout static differs; then hooks;
 //     afterwards reserved ids give the extension cells and every other id still gives the game's own spec (the MinHook
 //     trampoline runs the relocated original).
+//  5. stock_spec: the real bytes never store +0x14 / +0x34; RewriteStock takes exactly ids 0-7999 with the model's values and
+//     zero padding; hooked, cats 0-7 specs come back zero-padded, cats 8-9 and stock_spec = 0 keep the game's spec.
 // Build (from native/AutoBoot), llvm-mingw or MinGW-w64:
 //   x86_64-w64-mingw32-g++ -std=c++17 -O2 -static -Isrc -Ivendor/minhook/include -o ds3_icon_sheets_test.exe
 //     test/ds3_icon_sheets_test.cpp src/ds3_icon_sheets.cpp src/memory.cpp vendor/minhook/src/buffer.c
@@ -173,6 +175,28 @@ int main() {
     }
     CHECK(mismatches == 0);
     for (int id : {12345, 20000, 22339, 65535, -1000}) CHECK(SameWritten(Call(make, id), IconSpec{}));
+    // the game's own function never stores +0x14 / +0x34: the caller's bytes (here 0xCD) stay (stock_spec, header)
+    for (int id : {0, 7, 1001, 3521, 8074}) {
+        IconSpec r = Call(make, id);
+        CHECK(static_cast<uint32_t>(r.pad14) == 0xCDCDCDCDu && static_cast<uint32_t>(r.pad34) == 0xCDCDCDCDu);
+    }
+    // RewriteStock: exactly the cats 0-7 ids, the model's values, +0x14 / +0x34 zero; anything else is left alone
+    {
+        int bad = 0;
+        for (int id = -1; id <= 10000; ++id) {
+            IconSpec game = Call(make, id), s;
+            std::memset(&s, 0xEE, sizeof(s));
+            bool rw = RewriteStock(id, game, s);
+            IconSpec model{};
+            StockSpec(id, model);
+            bool want = id >= 0 && id < 8000;
+            if (rw != want || (rw && std::memcmp(&s, &model, sizeof(s)) != 0) || (rw && (s.pad14 != 0 || s.pad34 != 0))) ++bad;
+        }
+        CHECK(bad == 0);
+        IconSpec game = Call(make, 7), s{};
+        game.q18 = 0x1234;   // a spec that is not the model's (e.g. a knowledge picture): not rewritten
+        CHECK(!RewriteStock(7, game, s));
+    }
 
     // 4. InstallAt: fail-safe refusals first (nothing may be hooked by them)
     code[0x20] ^= 0xFF;  // a pattern byte (the idiv by 1000)
@@ -205,6 +229,22 @@ int main() {
     }
     CHECK(mismatches == 0);   // every stock id still goes through the game's own code
     for (int id : {12345, 19999, 22340, 65535}) CHECK(SameWritten(Call(make, id), IconSpec{}));
+    // stock_spec on (the default): cats 0-7 specs come back with +0x14 / +0x34 = 0 and the game's values; cats 8-9 and
+    // ids without an icon are the game's (caller's 0xCD kept); stock_spec off: the game's spec untouched
+    for (int id : {0, 7, 143, 1001, 2011, 3521, 7999}) {
+        IconSpec r = Call(make, id), model{};
+        StockSpec(id, model);
+        CHECK(std::memcmp(&r, &model, sizeof(r)) == 0 && r.pad14 == 0 && r.pad34 == 0);
+    }
+    for (int id : {8000, 8074, 9001}) CHECK(static_cast<uint32_t>(Call(make, id).pad14) == 0xCDCDCDCDu);
+    SetStockSpec(false);
+    for (int id : {0, 7, 3521}) {
+        IconSpec r = Call(make, id), model{};
+        StockSpec(id, model);
+        CHECK(SameWritten(r, model) && static_cast<uint32_t>(r.pad14) == 0xCDCDCDCDu);
+    }
+    CHECK(SameRect(Call(make, 20000), 1, 0, 1920, 160, 2080));   // extension cells unchanged by the switch
+    SetStockSpec(true);
 
     std::printf("ds3_icon_sheets_test: %d passed, %d failed\n", g_pass, g_fail);
     return g_fail ? 1 : 0;

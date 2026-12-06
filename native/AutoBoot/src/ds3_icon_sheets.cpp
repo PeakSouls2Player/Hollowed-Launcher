@@ -18,6 +18,8 @@ using MakeFn = IconSpec* (*)(IconSpec*, int32_t);
 MakeFn g_original = nullptr;
 std::atomic<bool> g_hooked{false};
 std::atomic<int> g_logged{0};
+std::atomic<bool> g_stockSpec{true};
+std::atomic<int> g_stockLogged{0};
 
 // Runs on the game's menu thread for every icon the menus build: no allocation, no locks; a few log lines only.
 IconSpec* MakeDetour(IconSpec* out, int32_t iconId) {
@@ -29,7 +31,15 @@ IconSpec* MakeDetour(IconSpec* out, int32_t iconId) {
                 (s.frame - 1) / 10 * 1000 + (s.frame - 1) % 10, s.x0, s.y0, s.x1, s.y1);
         return out;
     }
-    return g_original(out, iconId);
+    IconSpec* r = g_original(out, iconId);
+    // stock_spec: a stock cats 0-7 icon gets the same values in a zeroed spec, as the extension cells do (header)
+    if (out && g_stockSpec.load(std::memory_order_relaxed) && RewriteStock(iconId, *out, s)) {
+        if (g_stockLogged.fetch_add(1) < 6)
+            Log("ds3_icons: stock icon %d -> frame %d rect %d,%d-%d,%d; the game left +0x14 = 0x%08X, +0x34 = 0x%08X: written 0",
+                iconId, s.frame, s.x0, s.y0, s.x1, s.y1, static_cast<uint32_t>(out->pad14), static_cast<uint32_t>(out->pad34));
+        *out = s;
+    }
+    return r;
 }
 
 bool BytesMatch(const uint8_t* at, const char* pattern) {
@@ -106,6 +116,8 @@ bool InstallAt(uint8_t* fn) {
     return true;
 }
 
+void SetStockSpec(bool on) { g_stockSpec = on; }
+
 void Start(GameId game) {
     if (game != GameId::Ds3) return;
     UINT on = GetPrivateProfileIntW(L"ds3_icons", L"enabled", 1, SiblingPath(L"dscboot.ini").c_str());
@@ -113,6 +125,8 @@ void Start(GameId game) {
         Log("ds3_icons: off ([ds3_icons] enabled = 0)");
         return;
     }
+    SetStockSpec(GetPrivateProfileIntW(L"ds3_icons", L"stock_spec", 1, SiblingPath(L"dscboot.ini").c_str()) != 0);
+    Log("ds3_icons: stock_spec %s", g_stockSpec.load() ? "on (stock cats 0-7 specs written zeroed, as extension cells)" : "off");
     if (HANDLE t = CreateThread(nullptr, 0, HookThread, nullptr, 0, nullptr)) CloseHandle(t);
 }
 
