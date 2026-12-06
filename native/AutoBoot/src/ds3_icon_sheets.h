@@ -62,10 +62,28 @@ inline bool LocateExtended(int iconId, ExtCell& out) {
     return true;
 }
 
+// STRIP range (2026-12-06, test): in game a stock sheet taller than 2048 draws its own cells squashed in the menus (boots ic4,
+// isf1b, isf2), so the stock sheets stay 2048. Instead, MENU_Icon_08000 / 09000 (vanilla 2048 x 32: the 26 px status strip
+// in rows 0-31) become 2048 x 2048 sheets: the strip stays in rows 0-31 and ported icons fill 160 px rows 1-11 (y 160-1920).
+// Their menu gfx import records are patched from 32 x 32 to 160 x 160 (GearPort ds3-gfx-icon-size). Icon ids 23000-23263:
+// k = id - 23000, sheet 08000 (frame 81) for k < 132 else 09000 (frame 91), row 1 + (k % 132) / 12, column k % 12.
+constexpr int kStripFirst = 23000;
+constexpr int kStripKeys[] = {8000, 9000};
+constexpr int kStripFirstRow = 1, kStripRows = 11;
+constexpr int kStripPerSheet = kStripRows * kCols;  // 132
+constexpr int kStripCount = 2 * kStripPerSheet;     // 264
+constexpr int kStripLast = kStripFirst + kStripCount - 1;  // 23263
+inline bool LocateStrip(int iconId, ExtCell& out) {
+    if (iconId < kStripFirst || iconId > kStripLast) return false;
+    int k = iconId - kStripFirst, h = k / kStripPerSheet, c = k % kStripPerSheet;
+    out = {kStripKeys[h], kStripFirstRow + c / kCols, c % kCols};
+    return true;
+}
+
 // The spec this hook writes for a reserved id (false = not ours: the game's own function decides).
 inline bool MapExtended(int iconId, IconSpec& s) {
     ExtCell e{};
-    if (!LocateExtended(iconId, e)) return false;
+    if (!LocateExtended(iconId, e) && !LocateStrip(iconId, e)) return false;
     s = IconSpec{};
     s.frame = FrameOfKey(e.key);
     s.x0 = e.col * kCell;

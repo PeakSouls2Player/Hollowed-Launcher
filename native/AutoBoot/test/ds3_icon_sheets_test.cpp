@@ -117,6 +117,26 @@ int main() {
     CHECK(MapExtended(20156, s) && SameRect(s, 2, 0, 1920, 160, 2080));     // 00001
     CHECK(MapExtended(20000 + 2 * 156, s) && SameRect(s, 11, 0, 1920, 160, 2080));  // 01000
     CHECK(MapExtended(22339, s) && SameRect(s, 71, 1760, 3840, 1920, 4000));      // 07000, last
+    // strip range 23000-23263: rows 1-11 of MENU_Icon_08000 (frame 81) then 09000 (frame 91), clear of the 32 px status strip
+    CHECK(kStripCount == 264 && kStripLast == 23263 && kStripFirst > kRangeLast);
+    CHECK(MapExtended(23000, s) && SameRect(s, 81, 0, 160, 160, 320));
+    CHECK(MapExtended(23011, s) && SameRect(s, 81, 1760, 160, 1920, 320));
+    CHECK(MapExtended(23131, s) && SameRect(s, 81, 1760, 1760, 1920, 1920));
+    CHECK(MapExtended(23132, s) && SameRect(s, 91, 0, 160, 160, 320));
+    CHECK(MapExtended(23263, s) && SameRect(s, 91, 1760, 1760, 1920, 1920));
+    CHECK(!MapExtended(22999, s) && !MapExtended(23264, s) && !MapExtended(22340, s));
+    {
+        std::set<long long> strip;
+        bool ok = true;
+        for (int id = kStripFirst; id <= kStripLast; ++id) {
+            IconSpec t{}, st{};
+            ok = ok && MapExtended(id, t) && (t.frame == 81 || t.frame == 91) && t.y0 >= 160 && t.y1 <= 1920 && t.x1 <= 1920 &&
+                 t.x1 - t.x0 == 160 && t.y1 - t.y0 == 160 && !StockSpec(id, st);
+            strip.insert(static_cast<long long>(t.frame) * 100000000LL + t.y0 * 10000LL + t.x0);
+        }
+        CHECK(ok);
+        CHECK(strip.size() == static_cast<size_t>(kStripCount));  // every strip id its own cell
+    }
     bool allGood = true;
     std::set<long long> cells;
     for (int id = kRangeFirst; id <= kRangeLast; ++id) {
@@ -193,6 +213,8 @@ int main() {
     CHECK(InstallAt(code));    // a second call is a no-op
     CHECK(SameRect(Call(make, 20000), 1, 0, 1920, 160, 2080));
     CHECK(SameRect(Call(make, 22339), 71, 1760, 3840, 1920, 4000));
+    CHECK(SameRect(Call(make, 23000), 81, 0, 160, 160, 320));        // strip range through the hook
+    CHECK(SameRect(Call(make, 23263), 91, 1760, 1760, 1920, 1920));
     IconSpec ext = Call(make, 21000);
     IconSpec want{};
     MapExtended(21000, want);
