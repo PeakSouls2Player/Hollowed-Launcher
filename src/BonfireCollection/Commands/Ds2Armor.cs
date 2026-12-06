@@ -296,7 +296,10 @@ public static class Ds2Armor
         fl.Header.Unk5C = t.Header.Unk5C; fl.Header.Unk5D = t.Header.Unk5D; fl.Header.Unk68 = t.Header.Unk68;
 
         // the bones (DS3's c0000 nodes) plus one model node the meshes hang off, as shipping parts do
-        int bones = fl.Nodes.FindIndex(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        // Any model node goes, not only this part's: a unisex DS2 part's _F file is a copy of the _M one and kept HD_M_NNNN
+        // beside the new HD_F_NNNN (24 female helms had 138 nodes).
+        int bones = fl.Nodes.FindIndex(x => x.Name.Equals(name, StringComparison.OrdinalIgnoreCase)
+            || System.Text.RegularExpressions.Regex.IsMatch(x.Name, @"^(HD|BD|AM|LG)_[MFA]_\d{4}$", System.Text.RegularExpressions.RegexOptions.IgnoreCase));
         if (bones >= 0) fl.Nodes.RemoveRange(bones, fl.Nodes.Count - bones);
         var world = ChrCompare.World(fl);
         var inv = world.Select(w => { Matrix4x4.Invert(w, out var i); return i; }).ToArray();
