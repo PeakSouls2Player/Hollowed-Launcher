@@ -58,6 +58,21 @@ public static class Ds3Icons
     }
     static bool IsExt(int id) => id >= ExtBase && id < ExtBase + ExtCount;
 
+    // ---- strips (2026-12-06, boot isf3; DSCollection dscboot [ds3_icons] strip range): in the menus a stock sheet taller than
+    // 2048 px draws its own cells squashed (the cell below in the other half: the red "Dummy" placeholder under the Estus
+    // Flask), so the extension rows above are retired: an installed extension id is moved (installed picture kept) and new
+    // ports go to spare cells or strips. Icon id 23000 + k: MENU_Icon_08000 (k < 132) or 09000, row 1 + (k % 132) / 12,
+    // column k % 12. Those two sheets (vanilla 2048 x 32: the 26 px status strip in rows 0-31) become 2048 x 2048, and their
+    // menu gfx import records 160 x 160 (Ds3GfxIconSize, written to OUT\menu with every run).
+    public const int StripBase = 23000, StripPerSheet = 132, StripCount = 264;
+    static readonly int[] StripKeys = [8000, 9000];
+    public static bool IsStrip(int id) => id >= StripBase && id < StripBase + StripCount;
+    public static (int Key, int X, int Y) StripCell(int id)
+    {
+        int k = id - StripBase, c = k % StripPerSheet;
+        return (StripKeys[k / StripPerSheet], c % Cols * Cell, (1 + c / Cols) * Cell);
+    }
+
     /// <summary>Copies into BC7 DDS <paramref name="enc"/> (encW x encH) every 4 x 4 block of BC7 DDS <paramref name="base"/>
     /// (baseW x baseH, same width) that lies outside the given 160 px cells; returns the blocks copied (0 = formats differ).
     /// BC7 blocks are independent, so the kept area decodes to exactly the base's pixels.</summary>
@@ -311,7 +326,6 @@ public static class Ds3Icons
             else foreach (var r in wep.Rows.Where(r => r.ID >= j.Ds3 && r.ID < j.Ds3 + 10000)) Set(r, "iconId", id);
         }
         // --ext-rows 1 (default; 0 = off): items left without a free stock cell get extension ids (see ExtCell)
-        bool extOn = Program.Paths.GetValueOrDefault("ext-rows") != "0";
         // with --common-base (an installed 01_common whose cells match the params), a port whose row already holds its own
         // icon id (one no row of the pre-port regulation uses, so not its template's) keeps it: the cell is in the base
         // sheet already. Reruns therefore only add; ids never move.
@@ -325,26 +339,89 @@ public static class Ds3Icons
                     foreach (var c in r.Cells.Where(c => c.Def.InternalName.Contains("icon", StringComparison.OrdinalIgnoreCase)))
                         if (c.Value is IConvertible v && v is not float && v is not double && v is not string) templateIds.Add(Convert.ToInt32(v));
         }
-        var keptExt = new HashSet<int>(); int nextExt = ExtBase; int extUsed = 0;
+        int extUsed = 0;
         var kept = new bool[jobs.Count];
+        var moved = new Dictionary<int, int>();   // job -> its installed extension id (20000-22339, the old taller-sheet layout)
+        var keptStrip = new HashSet<int>(); var keptStock = new HashSet<int>();
         if (incremental)
             for (int k = 0; k < jobs.Count; k++)
             {
                 var j = jobs[k]; var row = RowOf(j);
-                if (overrides.ContainsKey((OvKey(j), j.SrcId))) continue;
                 if (row == null) continue;
                 int cur = j.Armor && j.Kind == "" && !j.Spell ? I(row, "iconIdM") : I(row, "iconId");
-                if (cur > 0 && !templateIds.Contains(cur) && (cur < 10000 || IsExt(cur)))
+                bool isOverride = overrides.ContainsKey((OvKey(j), j.SrcId));
+                if (cur > 0 && IsExt(cur) && !templateIds.Contains(cur)) { moved[k] = cur; continue; }
+                if (isOverride) continue;
+                if (cur > 0 && !templateIds.Contains(cur) && (cur < 10000 || IsStrip(cur)))
                 {
                     kept[k] = true; ids[k] = cur;
-                    if (IsExt(cur)) keptExt.Add(cur);
+                    if (IsStrip(cur)) keptStrip.Add(cur); else keptStock.Add(cur);
                     log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{cur}\t{j.Name}\tok (kept: its own icon is installed)";
                 }
             }
+        // 2026-12-06 (queue\ds3-iconsheet-fix3, boot isf3): no stock sheet grows past 2048 px (in the menus a taller sheet's
+        // stock cells draw squashed with the cell below, the red "Dummy" under the Estus Flask). A port without a free stock
+        // cell gets, in order, a spare cell (Rules\ds3-icon-strips.tsv "spare": vanilla placeholder art only cut rows name)
+        // or a strip id 23000-23263 (rows 1-11 of MENU_Icon_08000 / 09000, see StripCell; dscboot [ds3_icons] draws them).
+        var stripRules = File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds3-icon-strips.tsv")).Where(l => l.Length > 0 && !l.StartsWith('#')).Select(l => l.Split('\t')).ToList();
+        var spares = stripRules.Where(c => c[0] == "spare").Select(c => int.Parse(c[1])).Where(id => !keptStock.Contains(id)).ToList();
+        var spareSet = new HashSet<int>(stripRules.Where(c => c[0] == "spare").Select(c => int.Parse(c[1])));
+        var shares = stripRules.Where(c => c[0] == "share").ToDictionary(c => int.Parse(c[1]), c => int.Parse(c[2]));
+        int spareAt = 0, nextStrip = StripBase;
+        int NextCell()
+        {
+            if (spareAt < spares.Count) return spares[spareAt++];
+            while (nextStrip < StripBase + StripCount && keptStrip.Contains(nextStrip)) nextStrip++;
+            return nextStrip < StripBase + StripCount ? nextStrip++ : -1;
+        }
+        // the installed cells of moved items (old layout: host sheets taller than 2048), read before any sheet is rewritten
+        var baseSheets = new Dictionary<int, Image>();
+        Image? InstalledCell(int id)
+        {
+            var (hk, hx, hy) = ExtCell(id);
+            if (!baseSheets.TryGetValue(hk, out var s))
+            {
+                var t = common.Textures.FirstOrDefault(t => t.Name == $"MENU_Icon_{hk:D5}");
+                if (t == null) return null;
+                baseSheets[hk] = s = Dds.Read(t.Bytes).DecodeTop();
+            }
+            if (s.Height < hy + Cell) return null;
+            var c = new Image(Cell, Cell);
+            for (int y = 0; y < Cell; y++) for (int x = 0; x < Cell; x++) c[x, y] = s[hx + x, hy + y];
+            return c;
+        }
+        string knowledgeBase = Program.Paths.TryGetValue("knowledge-base", out var kb) ? kb
+            : Path.Combine(Path.GetDirectoryName(Program.Paths.GetValueOrDefault("common-base", "")) ?? "", "knowledge");
+        string Hash(Image im) => Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(im.Pixels.SelectMany(p => new[] { p.R, p.G, p.B, p.A }).ToArray()));
+        // moved items first, by installed id; a "share" rule's item (a near-identical picture) after the others, on its partner's cell
+        var handled = new bool[jobs.Count];
+        foreach (int k in moved.Keys.OrderBy(k => shares.ContainsKey(moved[k]) ? 1 : 0).ThenBy(k => moved[k]).ThenBy(k => k))
+        {
+            var j = jobs[k]; int oldId = moved[k], src = shares.GetValueOrDefault(oldId, oldId);
+            var pic = InstalledCell(src);
+            string oldKnow = Path.Combine(knowledgeBase, $"menu_knowledge_{src:D5}.tpf.dcx");
+            if (pic == null || !File.Exists(oldKnow)) continue;   // left to the loop below (picture from the source)
+            handled[k] = true;
+            string key = Hash(pic);
+            if (seen.TryGetValue(key, out int shared))
+            {
+                ids[k] = shared; SetIcon(j, shared);
+                log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{shared}\t{j.Name}\tok (shares an identical picture; moved from {oldId})";
+                continue;
+            }
+            int id = NextCell();
+            if (id < 0) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno free icon cell left (spare cells and strips full): moved from {oldId}, NO ICON"; continue; }
+            seen[key] = id; ids[k] = id; cells[k] = pic; extUsed++;
+            var old = TPF.Read(DCX.Decompress(File.ReadAllBytes(oldKnow), out var oldComp).ToArray());
+            foreach (var t in old.Textures) t.Name = $"MENU_Knowledge_{id:D5}";
+            File.WriteAllBytes(Path.Combine(outDir, "menu", "knowledge", $"menu_knowledge_{id:D5}.tpf.dcx"), DCX.Compress(old.Write(), oldComp));
+            SetIcon(j, id);
+            log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{id}\t{j.Name}\tok ({(IsStrip(id) ? "strip" : "spare cell")}; moved from {oldId}, installed picture kept)";
+        }
         for (int k = 0; k < jobs.Count; k++)
         {
             var j = jobs[k];
-            if (kept[k]) continue;
+            if (kept[k] || handled[k]) continue;
             bool hasRow = RowOf(j) != null;
             if (!hasRow) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno DS3 row"; continue; }
             var img = Source(j, out var why);
@@ -361,13 +438,8 @@ public static class Ds3Icons
                 continue;
             }
             if (n < freeIds.Count) ids[k] = freeIds[n++];
-            else if (extOn)
-            {
-                while (nextExt < ExtBase + ExtCount && keptExt.Contains(nextExt)) nextExt++;
-                if (nextExt >= ExtBase + ExtCount) { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno free icon cell left (extension rows full too): template's kept"; continue; }
-                ids[k] = nextExt++; extUsed++;
-            }
-            else { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno free icon cell left: template's kept"; continue; }
+            else if (NextCell() is int nc && nc >= 0) { ids[k] = nc; extUsed++; }
+            else { log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t-\t{j.Name}\tno free icon cell left (spare cells and strips full): template's kept"; continue; }
             seen[key] = ids[k];
             cells[k] = fitted;
             var know = j.Source == "ds3" && img.Width == 512 && img.Height == 512 ? img : Fit(img, 512);
@@ -375,11 +447,24 @@ public static class Ds3Icons
             tpf.Textures.Add(new TPF.Texture($"MENU_Knowledge_{ids[k]:D5}", 102, shell.Textures[0].Flags1, Dds.Encode(know, BcFormat.BC7, mipmaps: false), shell.Platform) { Type = shell.Textures[0].Type, Mipmaps = 1 });
             File.WriteAllBytes(Path.Combine(outDir, "menu", "knowledge", $"menu_knowledge_{ids[k]:D5}.tpf.dcx"), DCX.Compress(tpf.Write(), shellComp));
             SetIcon(j, ids[k]);
-            log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{ids[k]}\t{j.Name}\tok{(IsExt(ids[k]) ? " (extension row)" : "")}";
+            log[k] = $"{j.Source}\t{j.SrcId}\t{j.Ds3}\t{ids[k]}\t{j.Name}\tok{(IsStrip(ids[k]) ? " (strip)" : spareSet.Contains(ids[k]) ? " (spare cell)" : "")}";
         }
 
+        // ---- every stock sheet taller than 2048 (an earlier run's extension rows) is cut to 2048: its first 512 BC7 block rows
+        // (rows 0-11 of 160 px cells and the 128 px below) are kept byte for byte, in place in the binder
+        foreach (var t in common.Textures.Where(t => t.Name.StartsWith("MENU_Icon_") && BitConverter.ToInt32(t.Bytes, 12) > 2048).ToList())
+        {
+            int h0 = BitConverter.ToInt32(t.Bytes, 12), w0 = BitConverter.ToInt32(t.Bytes, 16), hdr = BcHeader(t.Bytes, w0, h0);
+            if (hdr == 0) throw new InvalidDataException($"{t.Name}: not one BC7 level, cannot cut");
+            long keep = (long)(w0 / 4) * (2048 / 4) * 16;
+            var nb = new byte[hdr + keep];
+            Buffer.BlockCopy(t.Bytes, 0, nb, 0, (int)(hdr + keep));
+            BitConverter.GetBytes(2048).CopyTo(nb, 12); BitConverter.GetBytes((int)keep).CopyTo(nb, 20);
+            t.Bytes = nb;
+            Console.WriteLine($"sheet cut: {t.Name} {w0}x{h0} -> {w0}x2048");
+        }
         // ---- the cells, drawn into the vanilla sheets (a short sheet is extended downwards, its vanilla rows unchanged)
-        var bySheet = Enumerable.Range(0, jobs.Count).Where(k => cells[k] != null && !IsExt(ids[k])).GroupBy(k => (ids[k] / 1000) * 1000 + (ids[k] % 1000) / PerSheet);
+        var bySheet = Enumerable.Range(0, jobs.Count).Where(k => cells[k] != null && ids[k] < 10000 && !spareSet.Contains(ids[k])).GroupBy(k => (ids[k] / 1000) * 1000 + (ids[k] % 1000) / PerSheet);
         var t0 = common.Textures.First(t => t.Name == "MENU_Icon_01000");
         int sheets = 0;
         foreach (var g in bySheet.OrderBy(g => g.Key))
@@ -413,47 +498,63 @@ public static class Ds3Icons
             common.Textures.Add(new TPF.Texture(name, 102, t0.Flags1, encS, common.Platform) { Type = t0.Type, Mipmaps = 1 });
             sheets++;
         }
-        // ---- extension rows: each host sheet with an extension cell becomes 2048 x 4096. Rows 0-11 (y < 1920) keep the base
-        // texture's BC7 blocks byte for byte (copied, not re-encoded); rows 12-24 hold the new cells.
+        // ---- spare cells (2048-tall stock sheets, in place): only their BC7 blocks are re-encoded, every other block is kept
         var extLog = new List<string>();
-        foreach (var g in Enumerable.Range(0, jobs.Count).Where(k => cells[k] != null && IsExt(ids[k])).GroupBy(k => ExtCell(ids[k]).Key).OrderBy(g => g.Key))
+        foreach (var g in Enumerable.Range(0, jobs.Count).Where(k => cells[k] != null && spareSet.Contains(ids[k])).OrderBy(k => ids[k])
+                     .GroupBy(k => ids[k] / 1000 * 1000 + ids[k] % 1000 / PerSheet))
         {
-            string name = $"MENU_Icon_{g.Key:D5}";
-            var baseTex = common.Textures.First(t => t.Name == name);
-            byte[] baseBytes = baseTex.Bytes;
-            var baseImg = Dds.Read(baseBytes).DecodeTop();
-            var sheet = new Image(2048, ExtHeight);
-            for (int y = 0; y < Math.Min(baseImg.Height, ExtFirstRow * Cell); y++) for (int x = 0; x < Math.Min(2048, baseImg.Width); x++) sheet[x, y] = baseImg[x, y];
-            // a kept extension cell of an earlier run (base already 4096 tall): keep its pixels too
-            if (baseImg.Height >= ExtHeight && baseImg.Width == 2048)
-                for (int y = ExtFirstRow * Cell; y < ExtHeight; y++) for (int x = 0; x < 2048; x++) sheet[x, y] = baseImg[x, y];
+            var t = common.Textures.First(t => t.Name == $"MENU_Icon_{g.Key:D5}");
+            var img = Dds.Read(t.Bytes).DecodeTop();
+            var rects = new List<(int, int)>();
             foreach (int k in g)
             {
-                var (_, ox, oy) = ExtCell(ids[k]);
-                for (int y = 0; y < Cell; y++) for (int x = 0; x < Cell; x++) sheet[ox + x, oy + y] = cells[k]![x, y];
+                int c = ids[k] % 1000 % PerSheet, ox = c % Cols * Cell, oy = c / Cols * Cell; rects.Add((ox, oy));
+                for (int y = 0; y < Cell; y++) for (int x = 0; x < Cell; x++) img[ox + x, oy + y] = cells[k]![x, y];
             }
-            byte[] enc = Dds.Encode(sheet, BcFormat.BC7, mipmaps: false);
-            // splice: every base block outside the new cells (rows 0-11, and a kept extension cell of an earlier run)
-            var extRects = g.Select(k => { var (_, ox, oy) = ExtCell(ids[k]); return (ox, oy); }).ToList();
-            bool spliced = SpliceBlocks(enc, 2048, ExtHeight, baseBytes, baseImg.Width, baseImg.Height, extRects) > 0;
-            common.Textures.Remove(baseTex);
-            common.Textures.Add(new TPF.Texture(name, baseTex.Format, baseTex.Flags1, enc, common.Platform) { Type = baseTex.Type, Mipmaps = 1 });
-            // check: rows 0-11 decode to exactly the base's pixels
-            var back = Dds.Read(enc).DecodeTop();
-            long diff = 0;
-            for (int y = 0; y < Math.Min(baseImg.Height, ExtFirstRow * Cell); y++) for (int x = 0; x < Math.Min(2048, baseImg.Width); x++)
-            { var p = back[x, y]; var q = baseImg[x, y]; if (p.R != q.R || p.G != q.G || p.B != q.B || p.A != q.A) diff++; }
-            extLog.Add($"{name}\t{baseImg.Width}x{baseImg.Height} -> 2048x{ExtHeight}\t{g.Count()} new cells\trows 0-11 {(spliced ? "blocks copied" : "RE-ENCODED")}, {diff} pixels differ");
-            Console.WriteLine($"extension: {extLog[^1]}");
-            sheets++;
+            byte[] enc = Dds.Encode(img, BcFormat.BC7, mipmaps: false);
+            SpliceBlocks(enc, img.Width, img.Height, t.Bytes, img.Width, img.Height, rects);
+            t.Bytes = enc;
+            extLog.Add($"MENU_Icon_{g.Key:D5}\t{img.Width}x{img.Height}\t{g.Count()} spare cells");
+            Console.WriteLine($"spare cells: {extLog[^1]}"); sheets++;
+        }
+        // ---- strips: MENU_Icon_08000 / 09000 (vanilla 2048 x 32, the 26 px status strip) become 2048 x 2048: the strip's BC7
+        // blocks stay byte for byte in rows 0-31, ported icons fill rows 1-11 (a later run keeps the cells already there)
+        foreach (int skey in StripKeys)
+        {
+            var t = common.Textures.First(t => t.Name == $"MENU_Icon_{skey:D5}");
+            var ks = Enumerable.Range(0, jobs.Count).Where(k => cells[k] != null && IsStrip(ids[k]) && StripCell(ids[k]).Key == skey).ToList();
+            if (ks.Count == 0) continue;
+            var baseImg = Dds.Read(t.Bytes).DecodeTop();
+            var img = new Image(2048, 2048);
+            for (int y = 0; y < baseImg.Height; y++) for (int x = 0; x < 2048; x++) img[x, y] = baseImg[x, y];
+            var rects = new List<(int, int)>();
+            foreach (int k in ks)
+            {
+                var (_, ox, oy) = StripCell(ids[k]); rects.Add((ox, oy));
+                for (int y = 0; y < Cell; y++) for (int x = 0; x < Cell; x++) img[ox + x, oy + y] = cells[k]![x, y];
+            }
+            byte[] enc = Dds.Encode(img, BcFormat.BC7, mipmaps: false);
+            SpliceBlocks(enc, 2048, 2048, t.Bytes, baseImg.Width, baseImg.Height, rects);
+            t.Bytes = enc;
+            extLog.Add($"MENU_Icon_{skey:D5}\t{baseImg.Width}x{baseImg.Height} -> 2048x2048\t{ks.Count} strip cells");
+            Console.WriteLine($"strip: {extLog[^1]}"); sheets++;
         }
         File.WriteAllBytes(Path.Combine(outDir, "menu", "01_common.tpf.dcx"), DCX.Compress(common.Write(), commonComp));
-        if (extLog.Count > 0) File.WriteAllLines(Path.Combine(outDir, "ds3-icons-ext.tsv"), new[] { "sheet\tsize\tcells\trows 0-11" }.Concat(extLog));
+        if (extLog.Count > 0) File.WriteAllLines(Path.Combine(outDir, "ds3-icons-ext.tsv"), new[] { "sheet\tsize\tcells" }.Concat(extLog));
+        // the strip sheets draw only with their menu gfx import records at 160 x 160 (vanilla 32 x 32): OUT\menu\*.gfx (30 movies)
+        if (common.Textures.Any(t => t.Name == "MENU_Icon_08000" && BitConverter.ToInt32(t.Bytes, 12) == 2048))
+        {
+            string? had = Program.Paths.GetValueOrDefault("out-stage");
+            Program.Paths["out-stage"] = outDir;
+            int rc = Ds3GfxIconSize.Run([]);
+            if (had == null) Program.Paths.Remove("out-stage"); else Program.Paths["out-stage"] = had;
+            if (rc != 0) return rc;
+        }
 
         reg.Save("EquipParamWeapon"); reg.Save("EquipParamProtector"); reg.Save("EquipParamGoods"); reg.Save("EquipParamAccessory");
         File.WriteAllLines(Path.Combine(outDir, "ds3-icons.tsv"), new[] { "source\tsrcItem\tds3Row\ticonId\tname\tresult" }.Concat(log.Where(l => l != null).Select(l => l!)));
         int ok = log.Count(l => l != null && l.Contains("\tok")), sharedN = log.Count(l => l != null && l.Contains("identical picture"));
-        Console.WriteLine($"extension rows: {extUsed} new cells, {keptExt.Count} kept; {kept.Count(x => x)} items kept their installed icon");
+        Console.WriteLine($"spare / strip cells: {extUsed} new, {keptStrip.Count} strip kept, {moved.Count} moved from extension ids; {kept.Count(x => x)} items kept their installed icon");
         Console.WriteLine($"DS3 icons: {ok} of {jobs.Count} items ({jobs.Count(j => j.Source == "ds2")} DS2, {jobs.Count(j => j.Source == "dsr")} DS1), {sheets} grid sheets changed, {sharedN} sharing an identical picture, {n} of {freeIds.Count} free cells used ({free.Count(x => x.Rank < 2)} inside the sheets' current heights) -> {outDir}");
         return 0;
     }

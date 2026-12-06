@@ -68,22 +68,41 @@ public static class IconCheck
             return sheets[n] = t == null ? null : Dds.Read(t.Bytes).DecodeTop();
         }
         var vanillaIcons = new HashSet<int>(before["EquipParamWeapon"].Rows.Select(r => I(r, "iconId"))
-            .Concat(before["EquipParamProtector"].Rows.Select(r => I(r, "iconIdM"))));
-        foreach (var (param, field, kind) in new[] { ("EquipParamWeapon", "iconId", "weapon"), ("EquipParamProtector", "iconIdM", "armour") })
+            .Concat(before["EquipParamProtector"].Rows.Select(r => I(r, "iconIdM")))
+            .Concat(before["EquipParamGoods"].Rows.Select(r => I(r, "iconId")))
+            .Concat(before["EquipParamAccessory"].Rows.Select(r => I(r, "iconId"))));
+        // 2026-12-06: the spare cells port-ds3-icons repaints (vanilla placeholder art only cut rows name): a port there is ok
+        var spareCells = new HashSet<int>(File.ReadLines(Path.Combine(AppContext.BaseDirectory, "Rules", "ds3-icon-strips.tsv"))
+            .Select(l => l.Split('\t')).Where(c => c[0] == "spare").Select(c => int.Parse(c[1])));
+        // every icon sheet exactly 2048 tall (a taller stock sheet draws its own cells squashed in the menus, boot isf1b)
+        foreach (var t in common.Textures.Where(t => t.Name.StartsWith("MENU_Icon_")))
+            if (Sheet(t.Name) is { } si && si.Height > 2048)
+                rows.Add(Row("ds3", 0, t.Name, "sheet", 0, "SHEET TALLER THAN 2048", $"{si.Width}x{si.Height}: its stock cells draw squashed in the menus"));
+        foreach (var (param, field, kind) in new[] { ("EquipParamWeapon", "iconId", "weapon"), ("EquipParamProtector", "iconIdM", "armour"),
+                                                     ("EquipParamGoods", "iconId", "goods"), ("EquipParamAccessory", "iconId", "ring") })
         {
             var old = new HashSet<int>(before[param].Rows.Select(r => r.ID));
-            foreach (var r in live[param].Rows.Where(r => !old.Contains(r.ID) && (kind == "armour" || r.ID % 10000 == 0)))
+            foreach (var r in live[param].Rows.Where(r => !old.Contains(r.ID) && (kind != "weapon" || r.ID % 10000 == 0)))
             {
                 int icon = I(r, field); string name = r.Name ?? "";
                 string know = File.Exists(Path.Combine(build, "menu", "knowledge", $"menu_knowledge_{icon:00000}.tpf.dcx")) ? "picture ds3-build"
                     : File.Exists(Path.Combine(vanillaData, "menu", "knowledge", $"menu_knowledge_{icon:00000}.tpf.dcx")) ? "picture vanilla" : "NO detail picture";
-                if (icon >= Ds3Icons.ExtBase && icon < Ds3Icons.ExtBase + Ds3Icons.ExtCount)
+                if (Ds3Icons.IsStrip(icon))
+                {
+                    var (key, x, y) = Ds3Icons.StripCell(icon);
+                    string sheetName = $"MENU_Icon_{key:00000}";
+                    var img = Sheet(sheetName);
+                    bool ok = img != null && img.Height >= y + 160 && Drawn(img, x, y, 160, 160);
+                    rows.Add(Row("ds3", r.ID, name, kind, icon, ok ? "ok (strip; needs [ds3_icons] strips)" : "EMPTY strip cell", $"{sheetName} {x},{y}; {know}"));
+                    hook.Add($"{r.ID}\t{name}\t{kind}\t{icon}\t{sheetName}\t{x}\t{y}");
+                }
+                else if (icon >= Ds3Icons.ExtBase && icon < Ds3Icons.ExtBase + Ds3Icons.ExtCount)
                 {
                     var (key, x, y) = Ds3Icons.ExtCell(icon);
                     string sheetName = $"MENU_Icon_{key:00000}";
                     var img = Sheet(sheetName);
                     bool ok = img != null && img.Height > y && Drawn(img, x, y, 160, 160);
-                    rows.Add(Row("ds3", r.ID, name, kind, icon, ok ? "ok (needs [ds3_icons] hook)" : "EMPTY extension cell", $"{sheetName} {x},{y}; {know}"));
+                    rows.Add(Row("ds3", r.ID, name, kind, icon, ok ? "EXTENSION id (retired: needs a sheet taller than 2048)" : "EMPTY extension cell", $"{sheetName} {x},{y}; {know}"));
                     hook.Add($"{r.ID}\t{name}\t{kind}\t{icon}\t{sheetName}\t{x}\t{y}");
                 }
                 else if (icon is >= 0 and < 10000)
@@ -94,7 +113,7 @@ public static class IconCheck
                     int x = cell % 12 * 160, y = cell / 12 * 160;
                     if (img == null) rows.Add(Row("ds3", r.ID, name, kind, icon, "NO sheet", $"{sheetName} missing; {know}"));
                     else if (!Drawn(img, x, y, 160, 160)) rows.Add(Row("ds3", r.ID, name, kind, icon, "EMPTY cell", $"{sheetName} {x},{y}; {know}"));
-                    else rows.Add(Row("ds3", r.ID, name, kind, icon, vanillaIcons.Contains(icon) ? "template icon" : "ok", $"{sheetName} {x},{y}; {know}"));
+                    else rows.Add(Row("ds3", r.ID, name, kind, icon, spareCells.Contains(icon) ? "ok (spare cell)" : vanillaIcons.Contains(icon) ? "template icon" : "ok", $"{sheetName} {x},{y}; {know}"));
                 }
                 else rows.Add(Row("ds3", r.ID, name, kind, icon, "NO grid icon", $"id outside 0-9999 and the extension range; {know}"));
             }
