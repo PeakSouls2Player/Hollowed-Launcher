@@ -106,9 +106,10 @@ public static class ArmorMasks
                 // drew no face behind it; a DS2 helm: the helm's geometry
                 double lowerHit = HitFront(mesh, face), frontHit = HitFront(mesh, front);
                 bool sourceHides = !FaceOverlay.Contains(r.ID) && ds1FaceHidden.TryGetValue(r.ID, out bool ds1Hides) && ds1Hides
-                    // DS2 groups 11/14-15: only where the helm stands in front of half the face (a visor: Drangleic, Throne
-                    // Watcher, Sanctum Knight), see Ds2FaceHidden
-                    || ds2Visor.Contains(r.ID) && frontHit >= 0.5;
+                    // DS2 groups 11/14-15: only where the helm stands in front of about half the face (a visor: Drangleic,
+                    // Throne Watcher, Sanctum Knight; Leydia Black Hood's veil, 0.48: open, the face showed through its slit in
+                    // the launcher sweep of 2026-12-06; Bell Keeper Helmet's grille, 0.45, stays open), see Ds2FaceHidden
+                    || ds2Visor.Contains(r.ID) && frontHit >= 0.46;
                 closed = sourceHides || (face.Count > 0 && lowerHit >= 0.5);
                 diag[r.ID] = $"lower {lowerHit:0.00} front {frontHit:0.00}";
                 // #4 is the chin and beard (fg_a_0100 y 1.50-1.53): hidden too where the source game hides the whole face, as 8
