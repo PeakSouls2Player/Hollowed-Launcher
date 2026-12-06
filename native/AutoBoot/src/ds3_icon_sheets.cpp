@@ -103,6 +103,8 @@ bool InstallAt(uint8_t* fn) {
     g_hooked = true;
     Log("ds3_icons: on: MakeIconSpec at %p (layout %d columns of %d px at %p); icon ids %d-%d -> rows %d-%d of %d sheets",
         fn, cols, cellW, colsAt, kRangeFirst, kRangeLast, kFirstExtRow, kFirstExtRow + kExtRows - 1, kHostCount);
+    Log("ds3_icons: strips: icon ids %d-%d -> rows %d-%d of MENU_Icon_08000/09000 (frames 81 / 91)", kStripFirst, kStripLast,
+        kStripFirstRow, kStripFirstRow + kStripRows - 1);
     return true;
 }
 
