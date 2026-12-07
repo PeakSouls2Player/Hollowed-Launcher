@@ -1,0 +1,6 @@
+# fix-text (src/TextFixes.cs): item text a port left on the game's own placeholder entry. file<TAB>id<TAB>when<TAB>text; \n = line break.
+# when = the entry's text (without the From DSx origin line and can't-carry lines) that is replaced; anything else is left alone.
+# 2026-12-03 text cleanup: DS2 52700000 = GearPort goods port boss-soul.ds1.soul-of-quelaag (Ds2Collection ds2goods, DS1 goods 700); DS2's
+# unused placeholder entry 52700000 'no text' stayed on it. Text = DS1 (DSR) goods 700 name / long description, as Soul of Sif 52701000.
+itemname.fmg	52700000	no text	Soul of Quelaag
+detailedexplanation.fmg	52700000	no text\nno text	Soul of Quelaag, once daughter of the\nWitch of Izalith, but now a chaos demon.\n\nSpecial beings have special souls, and\nQuelaag's soul contains all aspects of Chaos.\nUse it to acquire a huge amount of souls,\nor to create a unique weapon.

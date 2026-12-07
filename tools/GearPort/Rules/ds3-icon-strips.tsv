@@ -1,0 +1,37 @@
+# port-ds3-icons strip layout (2026-12-06, queue\ds3-iconsheet-fix3, boot isf3). spare<TAB>id = a stock cell with vanilla placeholder
+# art (the red "Dummy") that only unnamed cut rows name (queue\ds3-iconsheet-fix3\work\cells.tsv): ports may take it.
+# share<TAB>a<TAB>b = the item on installed extension id a shows b's picture (near-identical DS1 boss souls, mean difference
+# < 0.6 / 255, tools\neardup): 1361 Core of an Iron Golem and 1358 Soul of Quelaag -> 1364 Soul of Smough, 1363 Soul of the
+# Moonlight Butterfly -> 1362 Soul of Ornstein. With them every port fits (29 spare + 264 strip cells).
+spare	20
+spare	21
+spare	24
+spare	46
+spare	50
+spare	51
+spare	52
+spare	53
+spare	55
+spare	56
+spare	57
+spare	58
+spare	59
+spare	60
+spare	63
+spare	65
+spare	69
+spare	70
+spare	71
+spare	79
+spare	80
+spare	81
+spare	82
+spare	110
+spare	134
+spare	136
+spare	137
+spare	1178
+spare	1179
+share	20207	20210
+share	20204	20210
+share	20209	20208

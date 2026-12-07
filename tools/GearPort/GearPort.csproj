@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- Michael's PC: Bonfire Collection's SoulsFormatsNEXT; the cloud build vendors a copy. -->
+    <ProjectReference Include="vendor\SoulsFormatsNEXT\SoulsFormats\SoulsFormats.csproj" Condition="Exists('vendor\SoulsFormatsNEXT')" />
+    <ProjectReference Include="..\BonfireCollection\tools\SoulsFormatsNEXT\SoulsFormats\SoulsFormats.csproj" Condition="!Exists('vendor\SoulsFormatsNEXT')" />
+  </ItemGroup>
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>GearPort</RootNamespace>
+    <!-- no .resx in GearPort; the default **/*.resx scan failed on the tree (2026-11-05, MSB3552) -->
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <!-- the default globs walked _transfer (kits with mount / data folders) and failed; nothing there is a project item -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);_transfer\**;_old\**;_linux\**;out\**;data\**;vendor\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Pfim (MIT), shipped with Smithbox: BC7 decoding (src/Textures is Echoes of Lordran's texture code). -->
+    <Reference Include="Pfim"><HintPath>..\BonfireCollection\tools\smithbox\Pfim.dll</HintPath></Reference>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Remove="vendor\**;_old\**;_transfer\**;_linux\**;out\**;data\**" />
+    <None Update="Rules\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

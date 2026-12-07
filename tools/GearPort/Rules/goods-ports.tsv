@@ -1,0 +1,284 @@
+# Cross-game consumables (GearPort port-goods, 2026-11-10). to_id: DSR goods 1200+, DS3 goods 1300+.
+# template: the target game's goods row cloned (use animation, effect); sets: sp.field (its SpEffect copy), g.field (the goods row).
+# std_id	name	from	from_id	to	to_id	template	sets	why
+heal.lifegem	Lifegem	ds2	60010000	dsr	1200	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=11.1	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
+heal.lifegem	Lifegem	ds2	60010000	ds3	1300	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=11.1	500 HP over 11 s (DS2 SpEffectActiveItem 100050:0), 45 HP a second.
+heal.radiant-lifegem	Radiant Lifegem	ds2	60020000	dsr	1201	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=18.8	850 HP over 19 s (DS2 100050:0).
+heal.radiant-lifegem	Radiant Lifegem	ds2	60020000	ds3	1301	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=18.8	850 HP over 19 s (DS2 100050:0).
+heal.old-radiant-lifegem	Old Radiant Lifegem	ds2	60030000	dsr	1202	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=28.8	1300 HP over 29 s (DS2 100050:0).
+heal.old-radiant-lifegem	Old Radiant Lifegem	ds2	60030000	ds3	1302	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=28.8	1300 HP over 29 s (DS2 100050:0).
+buff.ds2.rouge-water	Rouge Water	ds2	60110000	dsr	1203	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=18.8	850 HP over 19 s; its spell-use refill has no counterpart.
+buff.ds2.rouge-water	Rouge Water	ds2	60110000	ds3	1303	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=18.8	850 HP over 19 s; its spell-use refill has no counterpart.
+buff.ds2.crimson-water	Crimson Water	ds2	60120000	dsr	1204	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=33.3	1500 HP over 33 s; its spell-use refill has no counterpart.
+buff.ds2.crimson-water	Crimson Water	ds2	60120000	ds3	1304	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-9;sp.motionInterval=0.2;sp.effectEndurance=33.3	1500 HP over 33 s; its spell-use refill has no counterpart.
+heal.dried-root	Dried Root	ds2	60036000	dsr	1205	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-1;sp.motionInterval=0.5;sp.effectEndurance=500	1000 HP slowly over 500 s (DS2 100050:0).
+heal.dried-root	Dried Root	ds2	60036000	ds3	1305	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-1;sp.motionInterval=0.5;sp.effectEndurance=500	1000 HP slowly over 500 s (DS2 100050:0).
+buff.ds2.common-fruit	Common Fruit	ds2	60200000	dsr	1206	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=90;sp.registPoizonChangeRate=5;sp.registIllnessChangeRate=5	poison resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+buff.ds2.common-fruit	Common Fruit	ds2	60200000	ds3	1306	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=90;sp.changePoisonResistPoint=200	poison resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+buff.ds2.red-leech	Red Leech Troches	ds2	60210000	dsr	1207	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=90;sp.registBloodChangeRate=5	bleed resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+buff.ds2.red-leech	Red Leech Troches	ds2	60210000	ds3	1307	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=90;sp.changeBloodResistPoint=200	bleed resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+buff.ds2.triclops	Triclops Snake Troches	ds2	60230000	dsr	1208	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=90;sp.registCurseChangeRate=5	petrification (DS1/DS3 curse) resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+buff.ds2.triclops	Triclops Snake Troches	ds2	60230000	ds3	1308	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=90;sp.changeCurseResistPoint=200	petrification (DS1/DS3 curse) resistance +20 for 90 s (DS2 100090:4): DS1 bite-ring scale x5, DS3 +200.
+buff.ds2.old-growth-balm	Old Growth Balm	ds2	60235000	ds3	1309	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=45;sp.addStrengthStatus=5	STR +5 for 45 s (DS2 1000:0).
+buff.ds2.vine-balm	Vine Balm	ds2	60236000	ds3	1310	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=45;sp.addDexterityStatus=5	DEX +5 for 45 s (DS2 1000:0).
+buff.ds2.blackweed-balm	Blackweed Balm	ds2	60237000	ds3	1311	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=45;sp.addMagicStatus=5	INT +5 for 45 s (DS2 1000:0).
+buff.ds2.goldenfruit-balm	Goldenfruit Balm	ds2	60238000	ds3	1312	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=45;sp.addFaithStatus=5	FTH +5 for 45 s (DS2 1000:0).
+heal.elizabeth-mushroom	Elizabeth's Mushroom	dsr	230	ds3	1313	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-3;sp.motionInterval=0.03;sp.effectEndurance=30	100 HP a second for 30 s, as in DS1 (SpEffect 3041).
+throw.rope-firebomb	Rope Firebomb	ds3	299	dsr	1209	292		Thrown fire bomb: DS1 Firebomb's blast (DS3's rope bomb is a heavier Firebomb).
+throw.rope-black-firebomb	Rope Black Firebomb	ds3	302	dsr	1210	297		Thrown fire bomb: DS1 Black Firebomb's blast.
+throw.stalk-dung-pie	Stalk Dung Pie	ds3	303	dsr	1211	293		Thrown toxic: DS1 Dung Pie's throw.
+throw.church-shiv	Church Guardian Shiv	ds3	315	dsr	1212	290		Thrown knife: DS1 Throwing Knife's throw.
+buff.budding-green-blossom	Budding Green Blossom	ds3	261	dsr	1213	260	sp.staminaRecoverChangeSpeed=60	Stamina recovery 1.5x Green Blossom's for 60 s (DS3 9 vs 6).
+buff.mossfruit	Mossfruit	ds3	452	dsr	1214	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=120;sp.registPoizonChangeRate=2.6;sp.registIllnessChangeRate=2.6	Poison and toxic resistance up for 120 s (DS3 +80; DS1 bite x4 = DS3 +150).
+buff.bundle.fire	Charcoal Pine Bundle	ds3	340	dsr	1215	310		Fire on the right-hand weapon: DS1 Charcoal Pine Resin's buff.
+buff.bundle.lightning	Gold Pine Bundle	ds3	341	dsr	1216	311		Lightning on the right-hand weapon: DS1 Gold Pine Resin's buff.
+boss-soul.ds2.soul-of-the-pursuer	Soul of the Pursuer	ds2	64000000	dsr	1217	700	sp.soul=8000	Use for 8000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-last-giant	Soul of the Last Giant	ds2	64010000	dsr	1218	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.dragonrider-soul	Dragonrider Soul	ds2	64020000	dsr	1219	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.old-dragonslayer-soul	Old Dragonslayer Soul	ds2	64030000	dsr	1220	700	sp.soul=10000	Use for 10000 souls, its DS2 value.
+boss-soul.ds2.flexile-sentry-soul	Flexile Sentry Soul	ds2	64040000	dsr	1221	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.ruin-sentinel-soul	Ruin Sentinel Soul	ds2	64050000	dsr	1222	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-lost-sinner	Soul of the Lost Sinner	ds2	64060000	dsr	1223	700	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.executioner-s-chariot-soul	Executioner's Chariot Soul	ds2	64070000	dsr	1224	700	sp.soul=8000	Use for 8000 souls, its DS2 value.
+boss-soul.ds2.skeleton-lord-s-soul	Skeleton Lord's Soul	ds2	64080000	dsr	1225	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.covetous-demon-soul	Covetous Demon Soul	ds2	64090000	dsr	1226	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.mytha-the-baneful-queen-soul	Mytha, the Baneful Queen Soul	ds2	64100000	dsr	1227	700	sp.soul=10000	Use for 10000 souls, its DS2 value.
+boss-soul.ds2.smelter-demon-soul	Smelter Demon Soul	ds2	64110000	dsr	1228	700	sp.soul=8000	Use for 8000 souls, its DS2 value.
+boss-soul.ds2.old-iron-king-soul	Old Iron King Soul	ds2	64120000	dsr	1229	700	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.royal-rat-vanguard-soul	Royal Rat Vanguard Soul	ds2	64130000	dsr	1230	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-rotten	Soul of the Rotten	ds2	64140000	dsr	1231	700	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.scorpioness-najka-soul	Scorpioness Najka Soul	ds2	64150000	dsr	1232	700	sp.soul=8000	Use for 8000 souls, its DS2 value.
+boss-soul.ds2.royal-rat-authority-soul	Royal Rat Authority Soul	ds2	64160000	dsr	1233	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-duke-s-dear-freja	Soul of the Duke's Dear Freja	ds2	64170000	dsr	1234	700	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.looking-glass-knight-soul	Looking Glass Knight Soul	ds2	64180000	dsr	1235	700	sp.soul=18000	Use for 18000 souls, its DS2 value.
+boss-soul.ds2.demon-of-song-soul	Demon of Song Soul	ds2	64190000	dsr	1236	700	sp.soul=12000	Use for 12000 souls, its DS2 value.
+boss-soul.ds2.soul-of-velstadt	Soul of Velstadt	ds2	64200000	dsr	1237	700	sp.soul=15000	Use for 15000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-king	Soul of the King	ds2	64210000	dsr	1238	700	sp.soul=50000	Use for 50000 souls, its DS2 value.
+boss-soul.ds2.guardian-dragon-soul	Guardian Dragon Soul	ds2	64220000	dsr	1239	700	sp.soul=14000	Use for 14000 souls, its DS2 value.
+boss-soul.ds2.ancient-dragon-soul	Ancient Dragon Soul	ds2	64230000	dsr	1240	700	sp.soul=75000	Use for 75000 souls, its DS2 value.
+boss-soul.ds2.giant-lord-soul	Giant Lord Soul	ds2	64240000	dsr	1241	700	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.soul-of-nashandra	Soul of Nashandra	ds2	64250000	dsr	1242	700	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.throne-defender-soul	Throne Defender Soul	ds2	64260000	dsr	1243	700	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.throne-watcher-soul	Throne Watcher Soul	ds2	64270000	dsr	1244	700	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.darklurker-soul	Darklurker Soul	ds2	64280000	dsr	1245	700	sp.soul=22000	Use for 22000 souls, its DS2 value.
+boss-soul.ds2.belfry-gargoyle-soul	Belfry Gargoyle Soul	ds2	64290000	dsr	1246	700	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.old-witch-soul	Old Witch Soul	ds2	64300000	dsr	1247	700	sp.soul=60000	Use for 60000 souls, its DS2 value.
+boss-soul.ds2.old-king-soul	Old King Soul	ds2	64310000	dsr	1248	700	sp.soul=75000	Use for 75000 souls, its DS2 value.
+boss-soul.ds2.old-dead-one-soul	Old Dead One Soul	ds2	64320000	dsr	1249	700	sp.soul=60000	Use for 60000 souls, its DS2 value.
+boss-soul.ds2.old-paledrake-soul	Old Paledrake Soul	ds2	64330000	dsr	1250	700	sp.soul=60000	Use for 60000 souls, its DS2 value.
+boss-soul.ds2.soul-of-sinh-the-slumbering-dragon	Soul of Sinh, the Slumbering Dragon	ds2	64500000	dsr	1251	700	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-fume-knight	Soul of the Fume Knight	ds2	64510000	dsr	1252	700	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-aava-the-king-s-pet	Soul of Aava, the King's Pet	ds2	64520000	dsr	1253	700	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-elana-squalid-queen	Soul of Elana, Squalid Queen	ds2	64530000	dsr	1254	700	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	ds2	64540000	dsr	1255	700	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.soul-of-alsanna-silent-oracle	Soul of Alsanna, Silent Oracle	ds2	64550000	dsr	1256	700	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.soul-of-sir-alonne	Soul of Sir Alonne	ds2	64560000	dsr	1257	700	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-ivory-king	Soul of the Ivory King	ds2	64580000	dsr	1258	700	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.soul-of-zallen-the-king-s-pet	Soul of Zallen, the King's Pet	ds2	64590000	dsr	1259	700	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-lud-the-king-s-pet	Soul of Lud, the King's Pet	ds2	64610000	dsr	1260	700	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds3.soul-of-champion-gundyr	Soul of Champion Gundyr	ds3	712	dsr	1261	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-dancer	Soul of the Dancer	ds3	714	dsr	1262	700	sp.soul=10000	Use for 10000 souls, its DS3 value.
+boss-soul.ds3.soul-of-a-crystal-sage	Soul of a Crystal Sage	ds3	715	dsr	1263	700	sp.soul=3000	Use for 3000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-blood-of-the-wolf	Soul of the Blood of the Wolf	ds3	717	dsr	1264	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-consumed-oceiros	Soul of Consumed Oceiros	ds3	718	dsr	1265	700	sp.soul=12000	Use for 12000 souls, its DS3 value.
+boss-soul.ds3.soul-of-boreal-valley-vordt	Soul of Boreal Valley Vordt	ds3	719	dsr	1266	700	sp.soul=2000	Use for 2000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-old-demon-king	Soul of the Old Demon King	ds3	720	dsr	1267	700	sp.soul=10000	Use for 10000 souls, its DS3 value.
+boss-soul.ds3.soul-of-dragonslayer-armour	Soul of Dragonslayer Armour	ds3	721	dsr	1268	700	sp.soul=15000	Use for 15000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-nameless-king	Soul of the Nameless King	ds3	722	dsr	1269	700	sp.soul=16000	Use for 16000 souls, its DS3 value.
+boss-soul.ds3.soul-of-pontiff-sulyvahn	Soul of Pontiff Sulyvahn	ds3	724	dsr	1270	700	sp.soul=12000	Use for 12000 souls, its DS3 value.
+boss-soul.ds3.soul-of-aldrich	Soul of Aldrich	ds3	725	dsr	1271	700	sp.soul=15000	Use for 15000 souls, its DS3 value.
+boss-soul.ds3.soul-of-high-lord-wolnir	Soul of High Lord Wolnir	ds3	726	dsr	1272	700	sp.soul=10000	Use for 10000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-rotted-greatwood	Soul of the Rotted Greatwood	ds3	727	dsr	1273	700	sp.soul=3000	Use for 3000 souls, its DS3 value.
+boss-soul.ds3.soul-of-rosaria	Soul of Rosaria	ds3	728	dsr	1274	700	sp.soul=5000	Use for 5000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-deacons-of-the-deep	Soul of the Deacons of the Deep	ds3	729	dsr	1275	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-twin-princes	Soul of the Twin Princes	ds3	731	dsr	1276	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-yhorm-the-giant	Soul of Yhorm the Giant	ds3	732	dsr	1277	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-lords	Soul of the Lords	ds3	733	dsr	1278	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-a-demon	Soul of a Demon	ds3	739	dsr	1279	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-a-stray-demon	Soul of a Stray Demon	ds3	743	dsr	1280	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-sister-friede	Soul of Sister Friede	ds3	744	dsr	1281	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-slave-knight-gael	Soul of Slave Knight Gael	ds3	745	dsr	1282	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-the-demon-prince	Soul of the Demon Prince	ds3	746	dsr	1283	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds3.soul-of-darkeater-midir	Soul of Darkeater Midir	ds3	747	dsr	1284	700	sp.soul=20000	Use for 20000 souls, its DS3 value.
+boss-soul.ds2.soul-of-the-pursuer	Soul of the Pursuer	ds2	64000000	ds3	1314	712	sp.soul=8000	Use for 8000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-last-giant	Soul of the Last Giant	ds2	64010000	ds3	1315	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.dragonrider-soul	Dragonrider Soul	ds2	64020000	ds3	1316	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.old-dragonslayer-soul	Old Dragonslayer Soul	ds2	64030000	ds3	1317	712	sp.soul=10000	Use for 10000 souls, its DS2 value.
+boss-soul.ds2.flexile-sentry-soul	Flexile Sentry Soul	ds2	64040000	ds3	1318	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.ruin-sentinel-soul	Ruin Sentinel Soul	ds2	64050000	ds3	1319	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-lost-sinner	Soul of the Lost Sinner	ds2	64060000	ds3	1320	712	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.executioner-s-chariot-soul	Executioner's Chariot Soul	ds2	64070000	ds3	1321	712	sp.soul=8000	Use for 8000 souls, its DS2 value.
+boss-soul.ds2.skeleton-lord-s-soul	Skeleton Lord's Soul	ds2	64080000	ds3	1322	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.covetous-demon-soul	Covetous Demon Soul	ds2	64090000	ds3	1323	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.mytha-the-baneful-queen-soul	Mytha, the Baneful Queen Soul	ds2	64100000	ds3	1324	712	sp.soul=10000	Use for 10000 souls, its DS2 value.
+boss-soul.ds2.smelter-demon-soul	Smelter Demon Soul	ds2	64110000	ds3	1325	712	sp.soul=8000	Use for 8000 souls, its DS2 value.
+boss-soul.ds2.old-iron-king-soul	Old Iron King Soul	ds2	64120000	ds3	1326	712	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.royal-rat-vanguard-soul	Royal Rat Vanguard Soul	ds2	64130000	ds3	1327	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-rotten	Soul of the Rotten	ds2	64140000	ds3	1328	712	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.scorpioness-najka-soul	Scorpioness Najka Soul	ds2	64150000	ds3	1329	712	sp.soul=8000	Use for 8000 souls, its DS2 value.
+boss-soul.ds2.royal-rat-authority-soul	Royal Rat Authority Soul	ds2	64160000	ds3	1330	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-duke-s-dear-freja	Soul of the Duke's Dear Freja	ds2	64170000	ds3	1331	712	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.looking-glass-knight-soul	Looking Glass Knight Soul	ds2	64180000	ds3	1332	712	sp.soul=18000	Use for 18000 souls, its DS2 value.
+boss-soul.ds2.demon-of-song-soul	Demon of Song Soul	ds2	64190000	ds3	1333	712	sp.soul=12000	Use for 12000 souls, its DS2 value.
+boss-soul.ds2.soul-of-velstadt	Soul of Velstadt	ds2	64200000	ds3	1334	712	sp.soul=15000	Use for 15000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-king	Soul of the King	ds2	64210000	ds3	1335	712	sp.soul=50000	Use for 50000 souls, its DS2 value.
+boss-soul.ds2.guardian-dragon-soul	Guardian Dragon Soul	ds2	64220000	ds3	1336	712	sp.soul=14000	Use for 14000 souls, its DS2 value.
+boss-soul.ds2.ancient-dragon-soul	Ancient Dragon Soul	ds2	64230000	ds3	1337	712	sp.soul=75000	Use for 75000 souls, its DS2 value.
+boss-soul.ds2.giant-lord-soul	Giant Lord Soul	ds2	64240000	ds3	1338	712	sp.soul=25000	Use for 25000 souls, its DS2 value.
+boss-soul.ds2.soul-of-nashandra	Soul of Nashandra	ds2	64250000	ds3	1339	712	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.throne-defender-soul	Throne Defender Soul	ds2	64260000	ds3	1340	712	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.throne-watcher-soul	Throne Watcher Soul	ds2	64270000	ds3	1341	712	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.darklurker-soul	Darklurker Soul	ds2	64280000	ds3	1342	712	sp.soul=22000	Use for 22000 souls, its DS2 value.
+boss-soul.ds2.belfry-gargoyle-soul	Belfry Gargoyle Soul	ds2	64290000	ds3	1343	712	sp.soul=6000	Use for 6000 souls, its DS2 value.
+boss-soul.ds2.old-witch-soul	Old Witch Soul	ds2	64300000	ds3	1344	712	sp.soul=60000	Use for 60000 souls, its DS2 value.
+boss-soul.ds2.old-king-soul	Old King Soul	ds2	64310000	ds3	1345	712	sp.soul=75000	Use for 75000 souls, its DS2 value.
+boss-soul.ds2.old-dead-one-soul	Old Dead One Soul	ds2	64320000	ds3	1346	712	sp.soul=60000	Use for 60000 souls, its DS2 value.
+boss-soul.ds2.old-paledrake-soul	Old Paledrake Soul	ds2	64330000	ds3	1347	712	sp.soul=60000	Use for 60000 souls, its DS2 value.
+boss-soul.ds2.soul-of-sinh-the-slumbering-dragon	Soul of Sinh, the Slumbering Dragon	ds2	64500000	ds3	1348	712	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-fume-knight	Soul of the Fume Knight	ds2	64510000	ds3	1349	712	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-aava-the-king-s-pet	Soul of Aava, the King's Pet	ds2	64520000	ds3	1350	712	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-elana-squalid-queen	Soul of Elana, Squalid Queen	ds2	64530000	ds3	1351	712	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.soul-of-nadalia-bride-of-ash	Soul of Nadalia, Bride of Ash	ds2	64540000	ds3	1352	712	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.soul-of-alsanna-silent-oracle	Soul of Alsanna, Silent Oracle	ds2	64550000	ds3	1353	712	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.soul-of-sir-alonne	Soul of Sir Alonne	ds2	64560000	ds3	1354	712	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-the-ivory-king	Soul of the Ivory King	ds2	64580000	ds3	1355	712	sp.soul=30000	Use for 30000 souls, its DS2 value.
+boss-soul.ds2.soul-of-zallen-the-king-s-pet	Soul of Zallen, the King's Pet	ds2	64590000	ds3	1356	712	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds2.soul-of-lud-the-king-s-pet	Soul of Lud, the King's Pet	ds2	64610000	ds3	1357	712	sp.soul=16000	Use for 16000 souls, its DS2 value.
+boss-soul.ds1.soul-of-quelaag	Soul of Quelaag	dsr	700	ds3	1358	712	sp.soul=8000	Use for 8000 souls, its DS1 value.
+boss-soul.ds1.soul-of-sif	Soul of Sif	dsr	701	ds3	1359	712	sp.soul=16000	Use for 16000 souls, its DS1 value.
+boss-soul.ds1.soul-of-gwyn-lord-of-cinder	Soul of Gwyn, Lord of Cinder	dsr	702	ds3	1360	712	sp.soul=20000	Use for 20000 souls, its DS1 value.
+boss-soul.ds1.core-of-an-iron-golem	Core of an Iron Golem	dsr	703	ds3	1361	712	sp.soul=12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-ornstein	Soul of Ornstein	dsr	704	ds3	1362	712	sp.soul=12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-the-moonlight-butterfly	Soul of the Moonlight Butterfly	dsr	705	ds3	1363	712	sp.soul=1200	Use for 1200 souls, its DS1 value.
+boss-soul.ds1.soul-of-smough	Soul of Smough	dsr	706	ds3	1364	712	sp.soul=12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-priscilla	Soul of Priscilla	dsr	707	ds3	1365	712	sp.soul=12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-gwyndolin	Soul of Gwyndolin	dsr	708	ds3	1366	712	sp.soul=16000	Use for 16000 souls, its DS1 value.
+boss-soul.ds1.guardian-soul	Guardian Soul	dsr	709	ds3	1367	712	sp.soul=12000	Use for 12000 souls, its DS1 value.
+boss-soul.ds1.soul-of-artorias	Soul of Artorias	dsr	710	ds3	1368	712	sp.soul=16000	Use for 16000 souls, its DS1 value.
+boss-soul.ds1.soul-of-manus	Soul of Manus	dsr	711	ds3	1369	712	sp.soul=18000	Use for 18000 souls, its DS1 value.
+buff.def.magic	Blue Bug Pellet	ds3	458	dsr	1285	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=120;sp.magicDamageCutRate=0.85	Magic damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+buff.def.fire	Red Bug Pellet	ds3	459	dsr	1286	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=120;sp.fireDamageCutRate=0.85	Fire damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+buff.def.lightning	Yellow Bug Pellet	ds3	460	dsr	1287	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=120;sp.thunderDamageCutRate=0.85	Lightning damage taken x0.85 for 120 s (DS3 pellet: x0.85 from enemies).
+buff.resin.magic	Pale Pine Resin	ds3	336	dsr	1288	310	sp.fireAttackPower=0;sp.magicAttackPower=80;sp.stateInfo=28;sp.spAttribute=3	Magic on the right-hand weapon for 60 s: +80 magic like DS1 Magic Weapon (its state 28), on Charcoal Pine Resin's use.
+cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	dsr	1289	310	sp.fireAttackPower=0;sp.magicAttackPower=80;sp.stateInfo=28;sp.spAttribute=3	DS2's magic resin: +80 magic on the right-hand weapon for 60 s, as Pale Pine Resin.
+item.discovery	Rusted Coin	ds3	455	dsr	1290	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=60;sp.stateInfo=66	Item discovery up for 60 s: DS1 Covetous Gold Serpent Ring's state 66.
+item.discovery-gold	Rusted Gold Coin	ds3	457	dsr	1291	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=60;sp.stateInfo=66	Item discovery up for 60 s: DS1 Covetous Gold Serpent Ring's state 66.
+tool.silver-talisman	Silver Talisman	ds2	60370000	ds3	1370	454		DS2's disguise charm: DS3 Young White Branch's chameleon.
+cure.aromatic-ooze	Aromatic Ooze	ds2	60240000	ds3	1371	336		DS2's magic resin: DS3 Pale Pine Resin's buff.
+throw.bleed-knife	Kukri	ds3	290	dsr	1292	290	b.spEffectId0=6400	Thrown knife that builds bleed: DS1 Throwing Knife with Bandit's Knife's bleed (SpEffect 6400) on hit.
+throw.lightning-urn	Lightning Urn	ds3	300	dsr	1293	292	a.atkFire=0;a.atkThun=180;a.spAttribute=3;h.sfxId_Bullet=20231	Firebomb's throw with 180 lightning instead of fire and Lightning Spear's hit flash.
+throw.witching-urn	Witching Urn	ds2	60550000	dsr	1294	292	a.atkFire=0;a.atkMag=180;a.spAttribute=3;h.sfxId_Bullet=20290	Firebomb's throw with 180 magic instead of fire and Soul Arrow's hit flash.
+throw.witching-urn	Witching Urn	ds2	60550000	ds3	1372	300	a.AtkThun=0;a.AtkMag=150;h.sfxIdBullet=523003	Lightning Urn's throw with 150 magic instead of lightning and Soul Arrow's hit flash.
+throw.hexing-urn	Hexing Urn	ds2	60580000	ds3	1373	300	a.AtkThun=0;a.atkDark=150;h.sfxIdBullet=526003	Lightning Urn's throw with 150 dark instead of lightning and Dark Orb's hit flash.
+buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	dsr	1295	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-40;sp.motionInterval=0.2;sp.stateInfo=11;sp.effectEndurance=4.25	Cures poison and toxic (DS1 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
+buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	dsr	1296	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-40;sp.motionInterval=0.2;sp.stateInfo=11;sp.effectEndurance=7.5	Cures poison and toxic (DS1 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
+buff.siegbrau	Siegbräu	ds3	456	dsr	1297	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=0;sp.stateInfo=0;sp.changeHpRate=-20;sp.changeHpPoint=-100	Restores 20% HP + 100 at once, DS3's heal (its frost resistance has no DS1 status).
+buff.ds2.monastery-charm	Monastery Charm	ds2	60090000	ds3	1374	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-40;sp.motionInterval=0.2;sp.stateInfo=11;sp.effectEndurance=4.25	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 850 HP over 4 s, like DS2.
+buff.ds2.dragon-charm	Dragon Charm	ds2	60100000	ds3	1375	260	sp.staminaRecoverChangeSpeed=0;sp.changeHpPoint=-40;sp.motionInterval=0.2;sp.stateInfo=11;sp.effectEndurance=7.5	Cures poison and toxic (DS3 Blooming Purple Moss's state 11) and restores 1500 HP over 7.5 s, like DS2.
+heal.amber-herb	Amber Herb	ds2	60040000	dsr	1298	380		No effect in DSR: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+heal.amber-herb	Amber Herb	ds2	60040000	ds3	1376	260	sp.staminaRecoverChangeSpeed=0;sp.changeMpPoint=-3;sp.motionInterval=0.2;sp.effectEndurance=2	DS2 spell-use refill as DS3 FP: 30 FP over 2 s, 15 FP a second (DS2 small / some / a great deal; amounts estimated).
+heal.twilight-herb	Twilight Herb	ds2	60050000	dsr	1299	380		No effect in DSR: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+heal.twilight-herb	Twilight Herb	ds2	60050000	ds3	1377	260	sp.staminaRecoverChangeSpeed=0;sp.changeMpPoint=-3;sp.motionInterval=0.2;sp.effectEndurance=4	DS2 spell-use refill as DS3 FP: 60 FP over 4 s, 15 FP a second (DS2 small / some / a great deal; amounts estimated).
+heal.wilted-dusk-herb	Wilted Dusk Herb	ds2	60060000	dsr	1300	380		No effect in DSR: DS1 spell uses refill only at a bonfire; no item or SpEffect restores them.
+heal.wilted-dusk-herb	Wilted Dusk Herb	ds2	60060000	ds3	1378	260	sp.staminaRecoverChangeSpeed=0;sp.changeMpPoint=-3;sp.motionInterval=0.2;sp.effectEndurance=8	DS2 spell-use refill as DS3 FP: 120 FP over 8 s, 15 FP a second (DS2 small / some / a great deal; amounts estimated).
+cure.frost	Rime-blue Moss Clump	ds3	276	dsr	1301	380		No effect in DSR: DS1 has no frostbite to cure.
+cure.egg	Egg Vermifuge	dsr	275	ds3	1379	380		No effect in DS3: DS3 has no egg parasite to cure.
+buff.resin.dark	Human Pine Resin	ds3	334	dsr	1302	310	sp.fireAttackPower=0;sp.magicAttackPower=80;sp.stateInfo=28;sp.spAttribute=3	Dark on the right-hand weapon: DS1 has no dark element (its Abyss sorceries deal magic), so +80 magic for 60 s as Pale Pine Resin.
+buff.resin.bleed	Carthus Rouge	ds3	335	dsr	1303	313		Status on the right-hand weapon: DS1 has no bleed weapon buff, so Rotten Pine Resin's poison buff (closest status buff).
+buff.transient-curse	Transient Curse	dsr	312	ds3	1380	380		No effect in DS3: DS3 has no ghosts to strike.
+buff.def.dark	Black Bug Pellet	ds3	461	dsr	1304	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=120;sp.magicDamageCutRate=0.85	Dark damage taken x0.85 for 120 s as DS1 magic (DS1 has no dark element; its Abyss attacks deal magic).
+buff.ds2.old-growth-balm	Old Growth Balm	ds2	60235000	dsr	1305	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=45;sp.physicsAttackPowerRate=1.05	STR +5 for 45 s (DS2 1000:0): DS1 SpEffects cannot add stats, so physicsAttackPowerRate x1.05 for 45 s (estimated equivalent).
+buff.ds2.vine-balm	Vine Balm	ds2	60236000	dsr	1306	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=45;sp.physicsAttackPowerRate=1.05	DEX +5 for 45 s (DS2 1000:0): DS1 SpEffects cannot add stats, so physicsAttackPowerRate x1.05 for 45 s (estimated equivalent).
+buff.ds2.blackweed-balm	Blackweed Balm	ds2	60237000	dsr	1307	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=45;sp.magicAttackPowerRate=1.05	INT +5 for 45 s (DS2 1000:0): DS1 SpEffects cannot add stats, so magicAttackPowerRate x1.05 for 45 s (estimated equivalent).
+buff.ds2.goldenfruit-balm	Goldenfruit Balm	ds2	60238000	dsr	1308	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=45;sp.thunderAttackPowerRate=1.05	FTH +5 for 45 s (DS2 1000:0): DS1 SpEffects cannot add stats, so thunderAttackPowerRate x1.05 for 45 s (estimated equivalent).
+buff.ds2.brightbug	Brightbug	ds2	60239000	dsr	1309	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=30;sp.physicsAttackPowerRate=1.2;sp.magicAttackPowerRate=1.2;sp.fireAttackPowerRate=1.2;sp.thunderAttackPowerRate=1.2	DS2 "great power for a short time": all attack x1.2 for 30 s (strength and duration estimated).
+buff.ds2.brightbug	Brightbug	ds2	60239000	ds3	1381	260	sp.staminaRecoverChangeSpeed=0;sp.effectEndurance=30;sp.physicsAttackPowerRate=1.2;sp.magicAttackPowerRate=1.2;sp.fireAttackPowerRate=1.2;sp.thunderAttackPowerRate=1.2;sp.darkAttackPowerRate=1.2	DS2 "great power for a short time": all attack x1.2 for 30 s (strength and duration estimated).
+buff.young-white-branch	Young White Branch	ds3	454	dsr	1310	380		No effect in DSR: DS1's disguise is the Chameleon sorcery; a goods SpEffect cannot turn the player into an object.
+buff.hidden-blessing	Hidden Blessing	ds3	241	dsr	1311	380		No effect in DSR: DS1 has no FP and spell uses refill only at a bonfire.
+throw.hexing-urn	Hexing Urn	ds2	60580000	dsr	1312	292	a.atkFire=0;a.atkMag=180;a.spAttribute=3;h.sfxId_Bullet=20290	Firebomb's throw with 180 magic instead of fire (DS1 has no dark element; its Abyss attacks deal magic) and Soul Arrow's hit flash.
+throw.corrosive-urn	Corrosive Urn	ds2	60610000	dsr	1313	292	a.atkFire=0;a.atkPhys=120	Firebomb's throw with 120 physical (acid splash) instead of fire; DS1 has no gear-corroding attack, so the corrosion is lost.
+throw.corrosive-urn	Corrosive Urn	ds2	60610000	ds3	1382	300	a.AtkThun=0;a.AtkPhys=120	Lightning Urn's throw with 120 physical (acid splash) instead of lightning; DS3 has no gear-corroding attack, so the corrosion is lost.
+throw.holy-water-urn	Holy Water Urn	ds2	60620000	dsr	1314	292	a.atkFire=0;a.atkThun=150;a.spAttribute=3;h.sfxId_Bullet=20231	Firebomb's throw with 150 lightning (DS1's faith element) instead of fire and Lightning Spear's hit flash; no extra damage to Hollows.
+throw.holy-water-urn	Holy Water Urn	ds2	60620000	ds3	1383	300	a.AtkThun=150	Lightning Urn's throw at 150 lightning (DS3's faith element); no extra damage to Hollows.
+throw.duel-charm	Duel Charm	ds3	304	dsr	1315	380		No effect in DSR: DS1 has no effect that strips weapon buffs.
+tool.return-unlimited	Coiled Sword Fragment	ds3	351	dsr	1316	330	g.isConsume=0	Unlimited return to the last bonfire: DS1 Homeward Bone that is not used up.
+tool.torch	Torch	ds2	60420000	dsr	1317	380		No effect in DSR: DS1 has no torch; its light sources are Cast Light and the Sunlight Maggot.
+tool.torch	Torch	ds2	60420000	ds3	1384	380		No effect in DS3: DS3's torch is a weapon (Torch), not a usable goods item.
+tool.dragon-head-stone	Dragon Head Stone	ds3	377	dsr	1318	377		Dragon head transformation: DS1 Dragon Head Stone's effect.
+tool.dragon-torso-stone	Dragon Torso Stone	ds3	378	dsr	1319	378		Dragon torso transformation: DS1 Dragon Torso Stone's effect.
+tool.twinkling-dragon-head	Twinkling Dragon Head Stone	ds3	387	dsr	1320	377		Dragon head transformation: DS1 Dragon Head Stone's effect.
+tool.twinkling-dragon-torso	Twinkling Dragon Torso Stone	ds3	388	dsr	1321	378		Dragon torso transformation: DS1 Dragon Torso Stone's effect.
+tool.seed-giant-tree	Seed of a Giant Tree	ds3	440	dsr	1322	380		No effect in DSR: DS1 enemies have no faction that the seed could turn.
+tool.flame-butterfly	Flame Butterfly	ds2	60430000	dsr	1323	380		No effect in DSR: it only lights a DS2 torch, and DS1 has no torch.
+tool.flame-butterfly	Flame Butterfly	ds2	60430000	ds3	1385	380		No effect in DS3: it only lights a DS2 torch; DS3's Torch weapon is always lit.
+tool.silver-talisman	Silver Talisman	ds2	60370000	dsr	1324	380		No effect in DSR: DS1's disguise is the Chameleon sorcery; a goods SpEffect cannot turn the player into an object.
+tool.soul-vessel	Soul Vessel	ds2	50960000	dsr	1325	380		No effect in DSR: DS1 has no stat respec.
+tool.soul-vessel	Soul Vessel	ds2	50960000	ds3	1386	380		No effect in DS3: DS3's respec is Rosaria's service, not an item.
+tool.bonfire-ascetic	Bonfire Ascetic	ds2	60527000	dsr	1326	380		No effect in DSR: DS1 bonfires cannot be raised to the next cycle one at a time.
+tool.bonfire-ascetic	Bonfire Ascetic	ds2	60527000	ds3	1387	380		No effect in DS3: DS3 bonfires cannot be raised to the next cycle one at a time.
+tool.fragrant-branch	Fragrant Branch of Yore	ds2	60537000	dsr	1327	380		No effect in DSR: DS1 has no petrified statues to restore.
+tool.fragrant-branch	Fragrant Branch of Yore	ds2	60537000	ds3	1388	380		No effect in DS3: DS3 has no petrified statues to restore.
+tool.pharros-lockstone	Pharros' Lockstone	ds2	60536000	dsr	1328	380		No effect in DSR: DS1 has no Pharros contraptions.
+tool.pharros-lockstone	Pharros' Lockstone	ds2	60536000	ds3	1389	380		No effect in DS3: DS3 has no Pharros contraptions.
+tool.smooth-silky	Smooth & Silky Stone	ds2	50880000	dsr	1329	380		No effect in DSR: it is a DS2 crow-nest trade item; DS1's Snuggly trades only her own list.
+tool.smooth-silky	Smooth & Silky Stone	ds2	50880000	ds3	1390	380		No effect in DS3: it is a DS2 crow-nest trade item; DS3's Pickle Pee trades only her own list.
+tool.small-smooth-silky	Small Smooth & Silky Stone	ds2	50885000	dsr	1330	380		No effect in DSR: it is a DS2 crow-nest trade item; DS1's Snuggly trades only her own list.
+tool.small-smooth-silky	Small Smooth & Silky Stone	ds2	50885000	ds3	1391	380		No effect in DS3: it is a DS2 crow-nest trade item; DS3's Pickle Pee trades only her own list.
+tool.silver-pendant	Silver Pendant	dsr	220	ds3	1392	380		No effect in DS3: DS3 has no Seath crystal beams to deflect.
+tool.dark-sigil	Dark Sigil	ds3	490	dsr	1331	380		No effect in DSR: online multiplayer items stay offline in the Collection.
+mp.small-white-soapstone	Small White Sign Soapstone	ds2	62040000	dsr	1332	380		No effect in DSR: online multiplayer items stay offline in the Collection.
+mp.small-white-soapstone	Small White Sign Soapstone	ds2	62040000	ds3	1393	380		No effect in DS3: online multiplayer items stay offline in the Collection.
+mp.red-eye-orb	Red Eye Orb	ds3	102	dsr	1333	380		No effect in DSR: online multiplayer items stay offline in the Collection.
+mp.blue-eye-orb	Blue Eye Orb	ds2	62050000	dsr	1334	380		No effect in DSR: online multiplayer items stay offline in the Collection.
+mp.blue-eye-orb	Blue Eye Orb	ds2	62050000	ds3	1394	380		No effect in DS3: online multiplayer items stay offline in the Collection.
+mp.way-of-white-circlet	Way of White Circlet	ds3	119	dsr	1335	380		No effect in DSR: online multiplayer items stay offline in the Collection.
+mp.forked-pale-tongue	Forked Pale Tongue	ds3	368	dsr	1336	380		No effect in DSR: online multiplayer items stay offline in the Collection.
+mp.concord-well-kept	Proof of a Concord Well Kept	ds3	369	dsr	1337	380		No effect in DSR: online multiplayer items stay offline in the Collection.
+mp.orange-soapstone	Orange Guidance Soapstone	dsr	106	ds3	1395	380		No effect in DS3: online multiplayer items stay offline in the Collection.
+mp.purple-coward	Purple Coward's Crystal	dsr	118	ds3	1396	380		No effect in DS3: online multiplayer items stay offline in the Collection.
+mp.crushed-eye-orb	Crushed Eye Orb	ds2	51000000	dsr	1338	380		No effect in DSR: online multiplayer items stay offline in the Collection.
+mp.crushed-eye-orb	Crushed Eye Orb	ds2	51000000	ds3	1397	380		No effect in DS3: online multiplayer items stay offline in the Collection.
+upgrade.fire-seed	Fire Seed	ds2	60538000	dsr	1339	380		No effect in DSR: DS1 pyromancy flames are reinforced with souls by the pyromancy trainers.
+upgrade.fire-seed	Fire Seed	ds2	60538000	ds3	1398	368	award:1001	Use to receive: Large Titanite Shard: DS2 Fire Seeds reinforce the pyromancy flame; DS3's Pyromancy Flame takes the standard titanite path (EquipParamWeapon 13400000 materialSetId 0), so a mid-tier shard.
+world.ds1.large-ember	Large Ember	dsr	800	ds3	1410	368	award:1002	Use to receive: Titanite Chunk: the Large Ember opens a standard weapon's +6 to +10; DS3's standard path uses Titanite Chunks for +7 to +9.
+world.ds1.very-large-ember	Very Large Ember	dsr	801	ds3	1411	368	award:1003	Use to receive: Titanite Slab: the Very Large Ember opens a standard weapon's top levels (+15); DS3's top level takes the Titanite Slab.
+world.ds1.crystal-ember	Crystal Ember	dsr	802	ds3	1412	368	award:1220	Use to receive: Raw Gem: DS1 Crystal adds physical damage; the infusion table (migration.md section 2) maps DS1 Crystal to DS3 Raw, not DS3 Crystal (INT magic).
+world.ds1.large-magic-ember	Large Magic Ember	dsr	806	ds3	1413	368	award:1130	Use to receive: Crystal Gem: DS1 Magic maps to DS3 Crystal (infusion table).
+world.ds1.enchanted-ember	Enchanted Ember	dsr	807	ds3	1414	368	award:1130	Use to receive: Crystal Gem: DS1 Enchanted (INT-scaled magic) maps to DS3 Crystal (infusion table).
+world.ds1.divine-ember	Divine Ember	dsr	808	ds3	1415	368	award:1230	Use to receive: Blessed Gem: DS1 Divine maps to DS3 Blessed (infusion table).
+world.ds1.large-divine-ember	Large Divine Ember	dsr	809	ds3	1416	368	award:1230	Use to receive: Blessed Gem: DS1 Divine maps to DS3 Blessed (infusion table).
+world.ds1.dark-ember	Dark Ember	dsr	810	ds3	1417	368	award:1230	Use to receive: Blessed Gem: DS1 Occult maps to DS3 Blessed (infusion table: Divine and Occult -> Blessed).
+world.ds1.large-flame-ember	Large Flame Ember	dsr	812	ds3	1418	368	award:1150	Use to receive: Fire Gem: DS1 Fire maps to DS3 Fire.
+world.ds1.chaos-flame-ember	Chaos Flame Ember	dsr	813	ds3	1419	368	award:1160	Use to receive: Chaos Gem: DS1 Chaos maps to DS3 Chaos (infusion table).
+infuse.magic	Crystal Gem	ds3	1130	dsr	1340	274	award:807;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Enchanted Ember: DS3 Crystal is INT-scaled magic; DS1's INT-scaled magic path is Enchanted (Enchanted Ember, from Magic +5).
+infuse.lightning	Lightning Gem	ds3	1170	dsr	1341	274	award:1030;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Titanite Chunk: DS1 has no lightning ember; its Lightning path is reinforced with Titanite Chunks (Titanite Chunk text: crystal, lightning weapons to +4).
+infuse.fire	Fire Gem	ds3	1150	dsr	1342	274	award:812;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Flame Ember: DS1's Fire path (fire weapons to +10).
+infuse.dark	Dark Gem	ds3	1190	dsr	1343	274	award:810;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Dark Ember: DS1's dark path is Occult (Dark Ember, from Divine +5).
+infuse.poison	Poison Gem	ds3	1200	dsr	1344	274	award:800;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Ember: DS1 has no poison infusion; the standard path (Large Ember, +10) keeps the weapon's physical base.
+infuse.bleed	Blood Gem	ds3	1210	dsr	1345	274	award:800;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Ember: DS1 has no bleed infusion; the standard path (Large Ember, +10) keeps the weapon's physical base.
+infuse.raw	Raw Gem	ds3	1220	dsr	1346	274	award:800;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Ember: DS1 Raw is ascended with the Large Ember (its text: +5 standard weapon to raw).
+infuse.reset	Shriving Stone	ds3	1250	dsr	1347	274	award:1010;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Titanite Shard: DS1 infusions cannot be removed; a standard-path reinforcement material instead (+6 to +10).
+infuse.enchanted	Magic Stone	ds2	61140000	dsr	1348	274	award:807;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Enchanted Ember: DS2 Enchanted is DS1 Enchanted (Enchanted Ember).
+infuse.enchanted	Magic Stone	ds2	61140000	ds3	1399	368	award:1130	Use to receive: Crystal Gem: DS2 Enchanted (INT-scaled magic) is DS3 Crystal.
+infuse.mundane	Hollow Gem	ds3	1240	dsr	1349	274	award:800;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Ember: DS1 has no Hollow infusion (or luck stat); the standard path (Large Ember, +10).
+infuse.heavy	Heavy Gem	ds3	1100	dsr	1350	274	award:801;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Very Large Ember: DS1 has no Heavy infusion; its STR scaling grows on the standard path (Very Large Ember, +15).
+infuse.sharp	Sharp Gem	ds3	1110	dsr	1351	274	award:801;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Very Large Ember: DS1 has no Sharp infusion; its DEX scaling grows on the standard path (Very Large Ember, +15).
+infuse.refined	Refined Gem	ds3	1120	dsr	1352	274	award:801;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Very Large Ember: DS1 has no Refined infusion; its STR/DEX scaling grows on the standard path (Very Large Ember, +15).
+infuse.simple	Simple Gem	ds3	1140	dsr	1353	274	award:806;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Large Magic Ember: DS3 Simple trades scaling for flat magic damage, as DS1's Magic path does (Large Magic Ember, +10).
+infuse.chaos	Chaos Gem	ds3	1160	dsr	1354	274	award:813;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Chaos Flame Ember: DS1's Chaos path (from Fire +5).
+infuse.deep	Deep Gem	ds3	1180	dsr	1355	274	award:810;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Dark Ember: DS1's dark path is Occult (Dark Ember).
+infuse.blessed	Blessed Gem	ds3	1230	dsr	1356	274	award:808;sp.registCurse=0;sp.stateInfo=0;sp.effectEndurance=1	Use to receive: Divine Ember: DS3 Blessed is faith-scaled; DS1's faith path is Divine (Divine Ember, from +5 standard).
+soul.50	Fading Soul	ds3	400	dsr	1357	400	sp.soul=50	Use for 50 souls, its DS3 value.
+soul.500	Soul of a Proud Paladin	ds3	411	dsr	1358	400	sp.soul=500	Use for 500 souls, its DS3 value.
+soul.2500	Large Soul of an Intrepid Hero	ds3	414	dsr	1359	400	sp.soul=2500	Use for 2500 souls, its DS3 value.
+soul.7500	Large Soul of a Seasoned Warrior	ds3	416	dsr	1360	400	sp.soul=7500	Use for 7500 souls, its DS3 value.
+soul.12500	Soul of an Old Hand	ds3	417	dsr	1361	400	sp.soul=12500	Use for 12500 souls, its DS3 value.
+soul.25000	Soul of a Champion	ds3	419	dsr	1362	400	sp.soul=25000	Use for 25000 souls, its DS3 value.
+soul.50000	Soul of a Great Champion	ds3	420	dsr	1363	400	sp.soul=50000	Use for 50000 souls, its DS3 value.
+goods.ds1.copper-coin	Copper Coin	dsr	381	ds3	1400	380		A keepsake with no use, as in DS1 (its DS1 text: coins have little value in Lordran); carried on the Rubbish row.
+goods.ds1.silver-coin	Silver Coin	dsr	382	ds3	1401	380		A keepsake with no use, as in DS1 (its DS1 text: coins have little value in Lordran); carried on the Rubbish row.
+goods.ds1.gold-coin	Gold Coin	dsr	383	ds3	1402	380		A keepsake with no use, as in DS1 (its DS1 text: coins have little value in Lordran); carried on the Rubbish row.
+goods.ds2.simpleton-s-spice	Simpleton's Spice	ds2	51010000	dsr	1364	380		No effect in DSR: DS1 has no spell-requirement reduction.
+goods.ds2.simpleton-s-spice	Simpleton's Spice	ds2	51010000	ds3	1403	380		No effect in DS3: DS3 has no spell-requirement reduction.
+goods.ds2.skeptic-s-spice	Skeptic's Spice	ds2	51020000	dsr	1365	380		No effect in DSR: DS1 has no spell-requirement reduction.
+goods.ds2.skeptic-s-spice	Skeptic's Spice	ds2	51020000	ds3	1404	380		No effect in DS3: DS3 has no spell-requirement reduction.

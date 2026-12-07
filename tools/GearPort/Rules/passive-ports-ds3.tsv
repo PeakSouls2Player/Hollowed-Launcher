@@ -1,0 +1,13 @@
+# DS1 weapons' passive effects (EquipParamWeapon residentSpEffectId) on their DS3 ports (GearPort port-ds3-passives, 2026-11-10).
+# Each line: the DS3 port's base row, its name, the DS1 SpEffect, the DS3 SpEffect cloned as the base, field=value sets (DS3 SpEffectParam
+# names; DS1 registIllness = DS3 registDisease), why. The new SpEffect is 15,000,000 + k*10 (k = line number); the whole weapon family
+# (base + infused rows) gets it in its first free residentSpEffectId slot (2, then 1, then 0).
+# ds3Id	name	ds1SpEffect	template	sets	why
+64140000	Sanctus	6740	130213000	changeHpPoint=-2;motionInterval=2	DS1 6740: 2 HP every 2 s (DS3 130213000 is a weapon regen of 2 HP)
+64150000	Bloodshield	6750	130213000	changeHpPoint=0;iconId=-1;registPoizonChangeRate=1.5;registDiseaseChangeRate=1.5;registBloodChangeRate=1.5;registCurseChangeRate=1.5	DS1 6750: poison/toxic/bleed/curse resistance x1.5
+60050000	Drake Sword	6810	130213000	changeHpPoint=0;iconId=-1;magicDiffence=15;fireDiffence=15	DS1 6810: +15 magic and fire defence
+60130000	Dragon Greatsword	6830	130213000	changeHpPoint=0;iconId=-1;magicDiffence=20;fireDiffence=20	DS1 6830: +20 magic and fire defence
+60230000	Dragon King Greataxe	6850	130213000	changeHpPoint=0;iconId=-1;magicDiffence=20;fireDiffence=20	DS1 6850: +20 magic and fire defence
+60280000	Dragon Bone Fist	6870	130213000	changeHpPoint=0;iconId=-1;magicDiffence=15;fireDiffence=15	DS1 6870: +15 magic and fire defence
+60220000	Gargoyle Tail Axe	6840	130213000	changeHpPoint=0;iconId=-1;registPoizonChangeRate=2;registDiseaseChangeRate=2;registBloodChangeRate=2	DS1 6840: poison/toxic/bleed resistance x2
+60350000	Gargoyle's Halberd	6880	130213000	changeHpPoint=0;iconId=-1;registPoizonChangeRate=1.25;registDiseaseChangeRate=1.25;registBloodChangeRate=1.25	DS1 6880: poison/toxic/bleed resistance x1.25

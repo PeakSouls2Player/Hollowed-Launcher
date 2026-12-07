@@ -1,0 +1,49 @@
+# durabilityDamage for the damage rows of port-ds2-bullets' bullets (2026-12-03, in-game checks m2c / m2e).
+# Key = the line's first column as "anim N" (Rules/bullet-ports-ds2.tsv) or "weapon N" (Rules/bullet-ports-ds2-weapons.tsv).
+# Applied per use: the first PlayerDamageParam row of the line's bullet (id .. id+3) with damageRate > 0 (the main hit) gets value,
+# every other such row (children) 1, overriding the template's own costs; so one use costs ~value (+1 per extra child hit), as the
+# source's per-use cost (check el 2026-12-03: template children 8-16 + source mains put weapons at risk after 2-4 uses).
+# Why: in DS2 a weapon-scaled bullet whose damage row has durabilityDamage 0 did not fire (check m2e: the bow specials fired
+# with 10 in m2c and not with 0, nothing else changed), and every vanilla damage row a WAM names (bulletDamageId) with
+# damageRate > 0 has durabilityDamage > 0 (3..16). Some vanilla CHILD rows have 0 (20030520, 20080920 ...: explosion children
+# of mains that cost); ours get the value too, as asked (one value per line, main and children).
+# value = the source move's own per-use durability cost, mapped to DS2 by the weapon's durability ratio
+#   round(source cost * DS2 port durability / source durability), at least 1;
+# source cost 0 (DS3 BehaviorParam_PC.consumeDurability 0 for every bow, shield, catalyst, claw, paired greatsword and torch
+# move ported here) -> 1, the smallest value that fires.
+# DS1 source = DSR BehaviorParam_PC "mp" of the special's behaviour (DS1's durability cost; DS3 kept the same rows as
+# consumeDurability, e.g. 102305800 Drake Sword 30 in both).
+# melee (optional, weapon lines; install-prep16h 2026-12-03): durabilityDamage for the melee hits of the line's matched attacks.
+# Their WAM clones otherwise keep the template's vanilla bash rows (10072100 / 10072200 / 10073600 / 10073700: 15 / 13 / 16 / 18
+# per hit, the floor counts), so a use cost template melee + bullet (check el3: Dragonslayer Greatshield at risk on the 2nd RT).
+# Each such row costing more is cloned (bullet id + 50 + n) with this cost; the vanilla rows stay. - = keep the template's.
+line	value	source	sourceCost	sourceDurability	ds2Durability	why	melee
+anim 29031351	9	DS1 Drake Sword 211000, behaviour 102305800	30	360	108	30*108/360 = 9
+anim 29031352	9	DS1 Drake Sword 211000, behaviour 102305800	30	360	108	30*108/360 = 9
+anim 35011323	7	DS1 Golem Axe 704000, behaviour 103002800	30	600	144	30*144/600 = 7.2
+anim 31011322	7	DS1 Golem Axe 704000, behaviour 103002800	30	600	144	30*144/600 = 7.2
+anim 34031355	56	DS1 Grant 851000, behaviour 103500800	200	600	168	200*168/600 = 56
+anim 34031356	56	DS1 Grant 851000, behaviour 103500800	200	600	168	200*168/600 = 56
+anim 34031385	17	DS1 Dragon King Greataxe 752000, behaviour 103201800	50	400	133	50*133/400 = 16.6
+anim 36031386	17	DS1 Dragon King Greataxe 752000, behaviour 103201800	50	400	133	50*133/400 = 16.6
+anim 31031415	15	DS1 Obsidian Greatsword 9020000, behaviour 102509800	50	350	105	50*105/350 = 15
+anim 31031416	15	DS1 Obsidian Greatsword 9020000, behaviour 102509800	50	350	105	50*105/350 = 15
+anim 25011294	6	DS1 Dragonslayer Spear 1051000, behaviour 103603800	20	300	83	20*83/300 = 5.5
+anim 25011295	6	DS1 Dragonslayer Spear 1051000, behaviour 103603800	20	300	83	20*83/300 = 5.5
+anim 20031179	1	DS3 claw weapon art (bullet 100110000)	0	-	-	source 0 -> 1 (fires)
+anim 32031235	1	DS3 Ringed Knight Paired Greatswords weapon art	0	-	-	source 0 -> 1 (fires)
+anim 28031229	1	DS3 Follower Torch art 1104 (variation 4901)	0	-	-	source 0 -> 1 (fires)
+anim 31031230	1	DS3 Follower Torch art 1104 (variation 4901)	0	-	-	source 0 -> 1 (fires)
+weapon 19060000	1	DS3 Dragonhead Shield art (variation 4806)	0	-	-	source 0 -> 1 (fires); its parry melee rows 10069600 / 10071100 already cost 0, so no melee value	-
+weapon 19062000	1	DS3 Dragonhead Greatshield art (variation 4707)	0	-	-	source 0 -> 1 (fires); bash melee hits 1 (source 0: the whole L2 move is the art; install-prep16i)	1
+weapon 19048000	1	DS3 Dragonslayer Greatshield (variation 4704)	0	-	-	source 0 -> 1 (fires); bash melee hits 1 (source 0: the whole L2 move is the art)	1
+weapon 9165000	1	DS3 White Hair Talisman art Combustion	0	-	-	source 0 -> 1 (fires)
+weapon 9210000	1	DS3 Pyromancer's Parting Flame art	0	-	-	source 0 -> 1 (fires)
+weapon 9145000	1	DS3 Storyteller's Staff art Poison Spores	0	-	-	source 0 -> 1 (fires)
+weapon 9213000	1	DS3 Preacher's Right Arm art Feasting Branch	0	-	-	source 0 -> 1 (fires)
+weapon 18411000	1	DS1 Crystal Ring Shield 1411000, behaviour 104802800	4	120	42	4*42/120 = 1.4
+weapon 19030000	1	DS3 Pierce Shield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
+weapon 19029000	1	DS3 Spiked Shield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
+weapon 19008000	1	DS3 Ghru Rotshield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
+weapon 19015000	1	DS3 Plank Shield art Shield Bash (no bullet)	0	-	-	bash melee hits 1 (source 0 -> 1, the smallest that still counts; Havel's bash rows cost 15 / 13 per hit)	1
+weapon 18471000	1	DSR Crystal Shield bash (no bullet)	0	-	-	bash melee hits 1 (Havel's bash rows cost 15 / 13 per hit)	1

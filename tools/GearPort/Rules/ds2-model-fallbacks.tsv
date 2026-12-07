@@ -1,0 +1,5 @@
+# DS2 model fallbacks (run 19, 2026-11-13). Read by GearPort port-ds2-params (Ds2WeaponParams): the DS2 weapon row gets this
+# model instead of its ported one. fallbackModel: "template" = the DS2 template weapon's own model, or a DS2 model id.
+# Each line: a ported model DS2 crashes on, with the evidence. Remove a line once the model is re-converted and boot-tested.
+ds2Item	name	fallbackModel	portedModel	why
+# run 20: Butcher Knife line removed (its crash was FaceSet.Unk06, fixed in Ds2WeaponModel; wp_7880 boot-clean in uk1 / s8).

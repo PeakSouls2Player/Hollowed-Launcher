@@ -1,0 +1,23 @@
+# DSR (DS1) FXR1 action -> DS3 FXR3 action, for port-ds3-fx-from-dsr (src/Fx/DsrToDs3Fx.cs). docs/fx-port-study.md.
+# DS1 names: SoulsFormats FXR1 ActionData classes. DS3 names: EvenTorset/fxr ActionType (https://fxr-docs.pages.dev).
+# how: mapped = rebuilt on a DS3 action from the DS1 values (fields listed in note); template = the DS3 template slot's own
+#   action stands in (DS1 values not carried); dropped = no DS3 counterpart used. "-" = none.
+# ds1_action	ds1_name	ds3_action	ds3_name	how	note
+59	ParticleAppearanceBillboard	603	BillboardEx	mapped	texture, size (ScaleX/Y), colour RGBA -> color1, rotation Z, sprite-sheet columns/frames/timeline, blend (fields1[3], same values in both games: survey); lifetime = the end of its latest curve -> 129 or 128 duration; orientation stays the template's
+71	ClusterAppearanceBillboard	603	BillboardEx	mapped	texture, size (Scale2 or Scale1), Color2 RGBA -> color1, Color1 RGBA -> color2, rotation Z and its speed, sprite sheet, blend (fields1[3]), Duration x DurationMult -> particle lifetime (129, or 128 when 129 is not a positive constant); orientation stays the template's
+40	ParticleAppearanceTracer	606	LegacyTracer	mapped	texture, colour RGBA -> color1, blend (fields1[3]), Duration -> 129/128; width (DS1 TrailThickness is an int of unknown unit), segments and fades stay the template's
+107	ParticleAppearanceRadialBlur	608	RadialBlur	template	the template's radial blur slot is kept when it has one
+28	ClusterEmitterCone	65	ParticleSpeedPartialFollow (speed)	mapped	EmitterSpeed -> the slot's 65 speed; DS1 has no particle count or interval here: the slot's 300 emitter, 400-405 shape and 500/501 spread stay the template's
+32	ClusterEmitterBox	404	BoxEmitterShape	template	not in the Soul Arrow effects; the DS3 slot's own emitter
+55	ClusterMovementAcceleration	55	ParticleAcceleration	mapped	Gravity, MovementFalloff, MovementFalloffMult -> gravity, acceleration, accelerationMultiplier (parallel layouts, INFERRED) when the slot has a 55
+105	ClusterMovementPartialFollow	65	ParticleSpeedPartialFollow	mapped	Gravity, MovementFalloff, MovementFalloffMult, TurnAngle, FollowRate, TurnInterval -> gravity, speed, speedMultiplier, maxTurnAngle, followFactor, turnInterval (parallel layouts, INFERRED) when the slot has a 65
+84	ClusterMovementWobbling	-	-	dropped	DS3 84 is ParticleAccelerationRandomTurns: same number, other meaning (not used)
+75	Sound	75	NodeSound	mapped	sound id kept (DSR's ids exist in DS3 fdp_main.fev as s000NNNNNN)
+35	Transform	35	StaticNodeTransform	template	the DS3 slot's own transform
+1	(node acceleration / identity)	1	NodeAcceleration	template	-
+14	(call / lifetime control)	-	-	dropped	no counterpart identified
+24	(unknown)	-	-	dropped	no counterpart identified
+79	(unknown)	-	-	dropped	no counterpart identified
+87	(unknown)	-	-	dropped	no counterpart identified
+106	(unknown)	-	-	dropped	no counterpart identified
+0	(empty slot)	-	-	dropped	structural placeholder

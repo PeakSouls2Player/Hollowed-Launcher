@@ -1,0 +1,4 @@
+# DS3 weapon (English name) -> DS2 ItemParam id of its BEHAVIOUR template (2026-12-01 rule): only WeaponParam
+# weaponActionCategoryId and weaponTypeId come from it (moveset, class, casting); every number stays the class template's.
+# ds3Name	ds2BehaviourItem	why
+Golden Ritual Spear	3910000	DS3 spear that casts sorceries: Pilgrim's Spontoon's type 620 (the spear that is also a staff) so it casts in DS2; its attack and upgrade growth stay the Winged Spear class pick's

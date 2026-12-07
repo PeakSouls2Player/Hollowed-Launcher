@@ -1,0 +1,179 @@
+# Shared spell standard (DSCollection): one slots/casts value per spell for DSR, DS2 and DS3.
+# casts = DSR uses (flat in DSR); DS2/DS3 cast casts x tier factor (SpellStandard.TierFactor). Ids: '-' = not in that game.
+name	school	slots	casts	dsr	ds2	ds3	source
+Aural Decoy	sorcery	1	20	3520	-	1356000	DSR
+Cast Light	sorcery	1	3	3500	31270000	1350000	DSR
+Chameleon	sorcery	1	11	3550	31280000	1355000	DSR
+Crystal Hail	sorcery	1	8	-	-	1373000	DS3 150/FP
+Crystal Magic Weapon	sorcery	1	3	3120	31200000	1312000	DSR
+Crystal Soul Spear	sorcery	1	4	3070	31100000	1307000	DSR
+Fall Control	sorcery	1	10	3540	31240000	-	DSR
+Farron Dart	sorcery	1	50	-	-	1200000	DS3 150/FP
+Farron Flashsword	sorcery	1	38	-	-	1375000	DS3 150/FP
+Farron Hail	sorcery	1	38	-	-	1372000	DS3 150/FP
+Focus Souls	sorcery	2	2	-	31310000	-	DS2 x1.0
+Great Farron Dart	sorcery	1	38	-	-	1210000	DS3 150/FP
+Great Heavy Soul Arrow	sorcery	1	8	3030	31040000	1303000	DSR
+Great Magic Shield	sorcery	1	3	3310	31210000	1331000	DSR
+Great Magic Weapon	sorcery	1	3	3110	31190000	1311000	DSR
+Great Soul Arrow	sorcery	1	20	3010	31020000	1301000	DSR
+Heavy Homing Soul Arrow	sorcery	1	8	-	31060000	-	DS2 x1.0
+Heavy Soul Arrow	sorcery	1	12	3020	31030000	1302000	DSR
+Hidden Body	sorcery	1	3	3410	-	1341000	DSR
+Hidden Weapon	sorcery	1	3	3400	31250000	1340000	DSR
+Homing Crystal Soulmass	sorcery	1	10	3050	31080000	1305000	DSR
+Homing Soul Arrow	sorcery	1	10	-	31050000	-	DS2 x1.0
+Homing Soulmass	sorcery	1	10	3040	31070000	1304000	DSR
+Hush	sorcery	1	6	3510	31230000	-	DSR
+Magic Shield	sorcery	1	5	3300	-	1330000	DSR
+Magic Weapon	sorcery	1	5	3100	31180000	1310000	DSR
+Pestilent Mist	sorcery	1	12	-	-	1740000	DS3 150/FP
+Remedy	sorcery	1	4	3610	-	-	DSR
+Repair	sorcery	1	1	3530	31260000	1353000	DSR
+Resist Curse	sorcery	1	4	3600	-	-	DSR
+Shockwave	sorcery	1	3	-	31110000	-	DS2 x1.0
+Soul Arrow	sorcery	1	30	3000	31010000	1300000	DSR
+Soul Bolt	sorcery	1	3	-	31160000	-	DS2 x1.0
+Soul Flash	sorcery	1	4	-	31300000	-	DS2 x1.0
+Soul Geyser	sorcery	1	1	-	31170000	-	DS2 x1.0
+Soul Greatsword	sorcery	1	3	-	31140000	1374000	DS2 x1.0
+Soul Shower	sorcery	1	5	-	31130000	-	DS2 x1.0
+Soul Spear	sorcery	1	4	3060	31090000	1306000	DSR
+Soul Spear Barrage	sorcery	1	3	-	31120000	-	DS2 x1.0
+Soul Stream	sorcery	2	3	-	-	1620000	DS3 150/FP
+Soul Vortex	sorcery	1	4	-	31150000	-	DS2 x1.0
+Spook	sorcery	1	10	-	-	1354000	DS3 150/FP
+Unleash Magic	sorcery	3	1	-	31290000	-	DS2 x1.0
+White Dragon Breath	sorcery	1	20	3700	-	1370000	DSR
+Yearn	sorcery	1	4	-	31220000	-	DS2 x1.0
+Affinity	hex	1	8	-	34040000	1603000	DS2 x1.0
+Black Fire Orb	hex	1	7	-	-	2610000	DS3 150/FP
+Black Flame	hex	1	8	4530	-	2453000	DSR
+Black Serpent	hex	1	8	-	-	2407000	DS3 150/FP
+Climax	hex	4	3	-	35050000	-	DS2 x1.0
+Dark Bead	hex	1	6	3720	-	-	DSR
+Dark Blade	hex	1	4	-	-	3640000	DS3 150/FP
+Dark Dance	hex	2	3	-	35310000	-	DS2 x1.0
+Dark Edge	hex	1	6	-	-	1613000	DS3 150/FP
+Dark Fog	hex	1	2	3730	34030000	-	DSR
+Dark Greatsword	hex	2	3	-	34300000	-	DS2 x1.0
+Dark Hail	hex	2	8	-	34020000	-	DS2 x1.0
+Dark Orb	hex	1	12	3710	34010000	-	DSR
+Dark Weapon	hex	1	4	-	34060000	-	DS2 x1.0
+Darkstorm	hex	2	3	-	35020000	-	DS2 x1.0
+Dead Again	hex	1	10	-	34050000	3700000	DS2 x1.0
+Deep Soul	hex	1	25	-	-	1308000	DS3 150/FP
+Dorhys' Gnawing	hex	1	8	-	-	3555000	DS3 150/FP
+Dorris Swarm	hex	1	8	-	-	3750000	DS3 150/FP
+Great Deep Soul	hex	1	17	-	-	1309000	DS3 150/FP
+Great Resonant Soul	hex	2	4	-	35040000	-	DS2 x1.0
+Lifedrain Patch	hex	1	3	-	35080000	-	DS2 x1.0
+Lifehunt Scythe	hex	1	8	-	-	3730000	DS3 150/FP
+Numbness	hex	2	3	-	34100000	-	DS2 x1.0
+Profound Still	hex	2	1	-	35090000	-	DS2 x1.0
+Promised Walk of Peace	hex	2	2	-	35300000	-	DS2 x1.0
+Pursuers	hex	2	3	3740	-	-	DSR
+Recollection	hex	1	6	-	34310000	-	DS2 x1.0
+Repel	hex	3	15	-	34080000	-	DS2 x1.0
+Resonant Flesh	hex	1	2	-	35060000	-	DS2 x1.0
+Resonant Soul	hex	2	20	-	35030000	-	DS2 x1.0
+Resonant Weapon	hex	2	2	-	35070000	-	DS2 x1.0
+Scraps of Life	hex	1	4	-	35010000	-	DS2 x1.0
+Twisted Barricade	hex	2	20	-	34090000	-	DS2 x1.0
+Twisted Wall of Light	hex	1	15	-	-	1651000	DS3 150/FP
+Whisper of Despair	hex	1	2	-	34070000	-	DS2 x1.0
+Atonement	miracle	1	8	-	-	3780000	DS3 120/FP
+Blessed Weapon	miracle	1	3	-	-	3760000	DS3 120/FP
+Blinding Bolt	miracle	1	6	-	32180000	-	DS2 x1.5
+Bountiful Light	miracle	1	3	-	-	3507000	DS3 120/FP
+Bountiful Sunlight	miracle	2	2	5050	32080000	3505000	DSR
+Caressing Prayer	miracle	1	12	-	32090000	-	DS2 x1.5
+Caressing Tears	miracle	1	9	-	-	3508000	DS3 120/FP
+Darkmoon Blade	miracle	1	1	5910	-	3591000	DSR
+Deep Protection	miracle	1	5	-	-	3770000	DS3 120/FP
+Denial	miracle	3	2	-	32300000	-	DS2 x1.5
+Divine Pillars of Light	miracle	1	4	-	-	3720000	override: DS3 param FP 3 looks per-pillar, check in game
+Emit Force	miracle	1	6	5320	32120000	3532000	DSR
+Escape Death	miracle	1	1	5200	-	-	DSR
+Force	miracle	1	21	5300	32100000	3530000	DSR
+Gnaw	miracle	1	8	-	-	3554000	DS3 120/FP
+Gravelord Greatsword Dance	miracle	1	40	5110	-	-	DSR
+Gravelord Sword Dance	miracle	1	40	5100	-	-	DSR
+Great Heal	miracle	1	3	5010	32040000	3502000	DSR
+Great Heal Excerpt	miracle	1	1	5020	32030000	-	DSR
+Great Lightning Spear	miracle	1	10	5510	32150000	3551000	DSR
+Great Magic Barrier	miracle	2	2	5610	32200000	3561000	DSR
+Heal	miracle	1	5	5000	32010000	3500000	DSR
+Heal Aid	miracle	1	4	-	-	3490000	DS3 120/FP
+Heavenly Thunder	miracle	1	8	-	32130000	-	DS2 x1.5
+Homeward	miracle	1	1	5210	32210000	3521000	DSR
+Karmic Justice	miracle	1	4	5700	-	-	DSR
+Lightning Blade	miracle	1	2	-	-	3590000	DS3 120/FP
+Lightning Spear	miracle	1	10	5500	32140000	3550000	DSR
+Lightning Stake	miracle	1	4	-	-	3710000	DS3 120/FP
+Lightning Storm	miracle	2	3	-	-	3553000	DS3 120/FP
+Magic Barrier	miracle	1	4	5600	32190000	3560000	DSR
+Med Heal	miracle	1	3	-	32020000	3501000	DS2 x1.5
+Morbid Temptation	miracle	1	12	-	-	3513000	DS3 120/FP
+Perseverance	miracle	1	12	-	32250000	-	DS2 x1.5
+Replenishment	miracle	1	2	5040	32060000	3504000	DSR
+Resplendent Life	miracle	2	3	-	32070000	-	DS2 x1.5
+Sacred Oath	miracle	2	4	-	32230000	3563000	DS2 x1.5
+Seek Guidance	miracle	1	5	5400	32220000	3540000	DSR
+Soothing Sunlight	miracle	1	3	5030	32050000	3503000	DSR
+Soul Appease	miracle	1	3	-	32170000	-	DS2 x1.5
+Splintering Lightning Spear	miracle	1	3	-	32310000	-	DS2 x1.5
+Sunlight Blade	miracle	1	1	5900	32260000	-	DSR
+Sunlight Spear	miracle	1	5	5520	32160000	3552000	DSR
+Tears of Denial	miracle	2	1	-	-	3520000	DS3 120/FP
+Tranquil Walk of Peace	miracle	1	5	5800	-	-	DSR
+Unveil	miracle	1	12	-	32240000	-	DS2 x1.5
+Vow of Silence	miracle	2	2	5810	-	3581000	DSR
+Wrath of the Gods	miracle	2	3	5310	32110000	3531000	DSR
+Acid Surge	pyromancy	1	2	4220	33130000	2422000	DSR
+Boulder Heave	pyromancy	1	5	-	-	2630000	DS3 82/FP
+Bursting Fireball	pyromancy	1	6	-	-	2620000	DS3 82/FP
+Carthus Beacon	pyromancy	2	2	-	-	2650000	DS3 82/FP
+Carthus Flame Arc	pyromancy	1	3	-	-	2435000	DS3 82/FP
+Chaos Bed Vestiges	pyromancy	2	2	-	-	2456000	DS3 82/FP
+Chaos Fire Whip	pyromancy	2	80	4520	-	-	DSR
+Chaos Storm	pyromancy	2	20	4510	33070000	2451000	DSR
+Combustion	pyromancy	1	16	4100	33080000	-	DSR
+Dance of Fire	pyromancy	1	4	-	33310000	-	DS2 x1.5
+Fire Orb	pyromancy	1	6	4010	33020000	2402000	DSR
+Fire Snake	pyromancy	2	3	-	33300000	-	DS2 x1.5
+Fire Surge	pyromancy	1	80	4050	-	2405000	DSR
+Fire Tempest	pyromancy	1	20	4040	33060000	-	DSR
+Fire Whip	pyromancy	1	80	4060	33100000	2452000	DSR
+Fireball	pyromancy	1	8	4000	33010000	2400000	DSR
+Firestorm	pyromancy	1	20	4030	33050000	2403000	DSR
+Flame Swathe	pyromancy	1	3	-	33150000	-	DS2 x1.5
+Flame Weapon	pyromancy	1	6	-	33170000	-	DS2 x1.5
+Flash Sweat	pyromancy	1	3	4310	33180000	2431000	DSR
+Forbidden Sun	pyromancy	3	2	-	33160000	-	DS2 x1.5
+Great Chaos Fire Orb	pyromancy	2	3	-	-	2450000	DS3 82/FP
+Great Chaos Fireball	pyromancy	2	4	4500	33040000	-	DSR
+Great Combustion	pyromancy	1	8	4110	33090000	2411000	DSR
+Great Fireball	pyromancy	1	4	4020	33030000	-	DSR
+Immolation	pyromancy	1	12	-	33210000	-	DS2 x1.5
+Iron Flesh	pyromancy	1	3	4300	33190000	2430000	DSR
+Lingering Flame	pyromancy	2	6	-	33140000	-	DS2 x1.5
+Outcry	pyromancy	2	2	-	33320000	-	DS2 x1.5
+Poison Mist	pyromancy	1	3	4200	33110000	2420000	DSR
+Power Within	pyromancy	1	1	4400	-	2440000	DSR
+Profaned Flame	pyromancy	1	3	-	-	2455000	DS3 82/FP
+Profuse Sweat	pyromancy	1	4	-	-	2562000	DS3 82/FP
+Rapport	pyromancy	1	7	4360	-	2436000	DSR
+Sacred Flame	pyromancy	1	3	-	-	2640000	DS3 82/FP
+Toxic Mist	pyromancy	1	1	4210	33120000	2421000	DSR
+Warmth	pyromancy	2	6	-	33200000	2470000	DS2 x1.5
+Frozen Weapon	sorcery	1	5	-	-	1313000	DS3 150/FP
+Old Moonlight	sorcery	1	7	-	-	1376000	DS3 150/FP
+Great Soul Dregs	hex	1	5	-	-	1604000	DS3 150/FP
+Snap Freeze	sorcery	1	9	-	-	1741000	DS3 150/FP
+Floating Chaos	pyromancy	1	4	-	-	2457000	DS3 82/FP
+Flame Fan	pyromancy	1	9	-	-	2458000	DS3 82/FP
+Seething Chaos	pyromancy	1	3	-	-	2660000	DS3 82/FP
+Lightning Arrow	miracle	1	6	-	-	3509000	DS3 120/FP
+Way of White Corona	miracle	1	8	-	-	3556000	DS3 120/FP
+Projected Heal	miracle	1	2	-	-	3557000	DS3 120/FP

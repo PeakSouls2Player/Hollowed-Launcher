@@ -1,0 +1,14 @@
+# DS1R weapon -> DS3, hand choices for map-ds3-from-ds1 (first column: DS1 English name, or id:NNNN for one DS1 row).
+# action: shared = it is DS3's own item under another name (value = DS3 name); template = new item on this DS3 weapon
+# (value = DS3 name); rename = new item under this name (value); skip = not an item.
+# key	action	value	why
+Astora's Straight Sword	shared	Astora Straight Sword	DS3 ships DS1's sword as "Astora Straight Sword" (same weapon, DS3 dropped the possessive).
+Smough's Hammer	shared	Smough's Great Hammer	DS3's Smough's Great Hammer is DS1's Smough's Hammer (Smough's weapon, great hammer class in both).
+Wooden Arrow	shared	Wood Arrow	DS3 renamed DS1's Wooden Arrow to Wood Arrow (same cheap arrow).
+Dragonslayer Arrow	shared	Dragonslayer Greatarrow	DS1's greatbow arrow; DS3 calls the same item Dragonslayer Greatarrow.
+Gough's Great Arrow	template	Dragonslayer Greatarrow	A greatbow arrow: DS3's greatarrow class (the nearest-weight rule would pick a plain arrow a greatbow can't fire).
+Skull Lantern	template	Torch	DS1's left-hand light source; DS3's equivalent is the Torch (DS3 has no lantern weapon).
+id:1332000	rename	Ascended Pyromancy Flame	DS1 shows the ascended flame under the plain flame's name; DS3 already has a Pyromancy Flame, so it keeps Smithbox's row name.
+Gough's Greatbow	template	Dragonslayer Greatbow	A greatbow: DS3 moved greatbows to wepmotionCategory 45 (DS1's own Dragonslayer Greatbow is 44 in DS1, 45 in DS3), so the class rule would land on a plain bow.
+Dragon Bone Fist	template	Caestus	A fist weapon: the class rule's nearest weight picks DS3's bare Fists row (no mesh, no material); Caestus is DS3's plain fist weapon.
+id:311000	rename	Greatsword of Artorias (Cursed)	DS1 shows the cursed greatsword (its own model and numbers, hits ghosts) under the plain greatsword's name; DS2 ports it as its own item (7311000), so DS3 does too (2026-11-09).

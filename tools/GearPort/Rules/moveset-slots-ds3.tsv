@@ -1,0 +1,36 @@
+# DS3 weapon animation categories for ported movesets (run 16, 2026-11-10). DS3 plays extra weapon categories only in
+# 268-295 (28 numbers; 296+ crash or play another set, vanilla gaps below 268 play a20). This plan decides who gets them:
+# Michael's rule, "only movesets unique to the item deserve their own set". Ranked by own clips (DS1: clips from the item's
+# own DS1 TAE a50+; DS2: clips used by <= 2 DS2 weapons), then iconic value. Every ported weapon not listed here keeps its
+# plain DS3 class moveset (spAtkCategory 0; listed in movesets\fallbacks-*.tsv). Both moveset fronts read this file; a
+# category may appear on several weapons only when they share one moveset key.
+# front: ds1 / ds2 = a moveset port; special = reserved for a cloned category in Rules\specials-ds3.tsv (fronts skip it).
+category	front	ds3Id	name	why
+268	ds1	60380000	Lifehunt Scythe	19/26 own clips (DS1 a50)
+269	ds1	60570000	Dark Silver Tracer	26/26 own clips (DS1 a130)
+270	ds1	60010000	Priscilla's Dagger	own R2s (DS1 a73); iconic
+271	ds1	60340000	Titanite Catch Pole	8 own clips (DS1 a111)
+272	ds1	60360000	Black Knight Halberd	own R2s (DS1 a112); iconic
+273	ds2	41770000	Bone Fist	8 DS2-unique clips
+274	ds1	60050000	Drake Sword	7 own clips (DS1 a58, a53); iconic
+275	ds2	41410000	Smelter Hammer	4 DS2-unique clips
+276	ds1	60580000	Abyss Greatsword	own R2s (DS1 a131); iconic
+277	ds2	40170000	Puzzling Stone Sword	4 DS2-unique clips
+278	ds2	40360000	Ricard's Rapier	4 DS2-unique clips
+279	ds1	60090000	Stone Greatsword	own R2s (DS1 a77); iconic
+280	ds1	60100000	Greatsword of Artorias	own R2s (DS1 a78); iconic
+281	ds1	60110000	Great Lord Greatsword	own R2s (DS1 a97); iconic
+282	ds1	60180000	Gravelord Sword	22/26 own clips (DS1 a51, a116)
+283	ds1	60170000	Server	22/26 own clips (DS1 a51)
+284	ds1	60130000	Dragon Greatsword	own R2s (DS1 a98); iconic
+285	ds1	60120000	Demon Great Machete	own R2s (DS1 a96); iconic
+286	ds1	60200000	Velka's Rapier	own R2s (DS1 a114); iconic
+287	ds1	60560000	Gold Tracer	26/26 own clips (DS1 a132)
+288	ds2	41290000	Yorgh's Spear	3 DS2-unique clips
+289	ds1	60150000	Painting Guardian Sword	own R2s (DS1 a101)
+290	ds1	60160000	Quelaag's Furysword	26/26 own clips (DS1 a56)
+291	ds1	60190000	Iaito	own R2s (DS1 a89)
+292	ds1	60210000	Golem Axe	own R2s (DS1 a104)
+293	ds2	41210000	Sacred Chime Hammer	reserved: its 2H special fires the orbs (Rules\specials-ds3.tsv)
+294	special	42240000	Sanctum Crossbow + Sanctum Repeating Crossbow	reserved: one shared clone of a262 for the lightning-bolt art
+295	special	64010000	Crystal Ring Shield	reserved: clone of a48 for the R2 shockwave

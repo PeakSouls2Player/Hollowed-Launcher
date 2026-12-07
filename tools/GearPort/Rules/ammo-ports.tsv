@@ -1,0 +1,16 @@
+# Cross-game arrows and bolts (GearPort port-ammo, 2026-11-10): the target game's ammo row (template) cloned with g.field sets
+# (DSR attackBase*, DS3 atkBase*; status: spEffectBehaviorId0). Element splits follow the host's own elemental ammo.
+# std_id	name	from	from_id	to	to_id	template	sets	why
+ammo.arrow.lightning	Lightning Arrow	ds2	60790000	dsr	2020000	2000000	g.attackBasePhysics=35;g.attackBaseThunder=50	DS1 Fire Arrow's split (35 + 50) in lightning.
+ammo.arrow.bleed	Lacerating Arrow	ds2	60830000	dsr	2021000	2000000	g.spEffectBehaviorId0=6400	Standard Arrow with Bandit's Knife's bleed (SpEffect 6400).
+ammo.greatarrow.fire	Fire Greatarrow	ds2	60880000	dsr	2022000	2007000	g.attackBasePhysics=50;g.attackBaseFire=75	Dragonslayer Arrow split 50 + 75 fire.
+ammo.greatarrow.lightning	Lightning Greatarrow	ds2	60870000	dsr	2023000	2007000	g.attackBasePhysics=50;g.attackBaseThunder=75	Dragonslayer Arrow split 50 + 75 lightning.
+ammo.greatarrow.onislayer	Onislayer Greatarrow	ds3	402300	dsr	2024000	2007000	g.attackBasePhysics=67	Dragonslayer Arrow at DS3's Onislayer/Dragonslayer ratio (60/90).
+ammo.bolt.fire	Fire Bolt	ds2	60950000	dsr	2120000	2100000	g.attackBasePhysics=38;g.attackBaseFire=78	DS1 Lightning Bolt's split (38 + 78) in fire.
+ammo.bolt.magic	Magic Bolt	ds2	60930000	dsr	2121000	2100000	g.attackBasePhysics=38;g.attackBaseMagic=78	DS1 Lightning Bolt's split (38 + 78) in magic.
+ammo.bolt.splintering	Splintering Bolt	ds3	404500	dsr	2122000	2100000		Standard Bolt (its splinter burst is DS3 bullet work, not ported).
+ammo.arrow.lightning	Lightning Arrow	ds2	60790000	ds3	400800	400000	g.atkBasePhysics=25;g.atkBaseThunder=40	DS3 Fire Arrow's split (25 + 40) in lightning.
+ammo.arrow.bleed	Lacerating Arrow	ds2	60830000	ds3	400900	400000	g.spEffectBehaviorId0=129001200	Standard Arrow with Bandit's Knife's bleed (SpEffect 129001200).
+ammo.greatarrow.fire	Fire Greatarrow	ds2	60880000	ds3	402500	402000	g.atkBasePhysics=0;g.atkBaseFire=90	DS3 Dragonslayer Lightning Arrow's 90 in fire.
+ammo.bolt.dark	Dark Bolt	ds2	60960000	ds3	404700	404000	g.atkBasePhysics=0;g.atkBaseDark=110	DS3 Lightning Bolt's 110 in dark.
+ammo.bolt.magic	Magic Bolt	ds2	60930000	ds3	404800	404000	g.atkBasePhysics=0;g.atkBaseMagic=110	DS3 Lightning Bolt's 110 in magic.

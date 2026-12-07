@@ -1,0 +1,18 @@
+# GearPort: track source, rules, tables, scripts and docs only (local repo, no remote)
+bin/
+obj/
+.vs/
+out/
+out-*/
+_transfer/
+_linux/
+_linux_cloud/
+_old/
+# game files copied for the cloud build, and any other archive
+*.dcx
+*.bdt
+*.bnd
+# backups made beside edited files (kept on disk, not tracked)
+*.before-*
+*.bak
+*.log

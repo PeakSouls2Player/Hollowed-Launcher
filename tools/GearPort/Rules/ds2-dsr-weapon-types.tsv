@@ -1,0 +1,48 @@
+ds2_type	dsr_motion	dsr_category	casts	note
+20	42	9		Claws: DSR fist weapons (Caestus, Claw)
+21	42	9		Work Hook: fist weapon
+22	42	9		Malformed Claws: fist weapon
+90	28	3		Twinblades: DSR has none; curved sword moveset
+91	28	3		Twinblades
+92	28	3		Twinblades
+110	36	6		Lances: DSR spear moveset
+330	41	8	sorc	Staffs: DSR sorcery catalysts
+331	41	8	sorc	Staff
+334	41	8	sorc	Staff
+335	41	8	sorc	Staff
+338	41	8	sorc	Staff
+339	41	8	sorc	Staff
+340	41	8	sorc	Staff
+341	41	8	sorc	Staff
+342	41	8	sorc	Staff
+343	41	8	sorc	Staff
+350	41	8	mir	Chimes: DSR talismans
+351	41	8	mir	Chime
+352	41	8	mir	Chime
+353	41	8	mir	Chime
+354	41	8	mir	Chime
+355	41	8	mir	Chime
+357	41	8	mir	Chime
+410	48	12	var=4801	Small shields (DS2 types 410: guard level 1): behaviour from DSR's small-shield set, variation 4801; the quick-parry ones take set 91 (DsrFromDs2); numbers stay the class pick's (2026-12-01)
+420	48	12		Small shields
+440	48	12		Medium shields
+500	28	3		Sorcerer's Twinblade: curved sword moveset
+510	23	1		Ivory Straight Sword: straight sword
+540	44	10	spatk=83	Greatbow: DSR bow moveset, heaviest bow by weight
+550	44	10	spatk=83	Greatbow
+560	46	11		Sanctum Crossbow
+570	46	11	bspatk=84	Sanctum Repeating Crossbow: every DS2 shot fires three bolts (anim 42210011, as DS2's Avelyn) = DSR's Avelyn set spAtk 84 as its behaviour; numbers stay the Light Crossbow pick's (2026-12-01)
+580	48	12		Sanctum Shield
+590	29	3		Bewitched Alonne Sword: katana
+600	42	9		Bone Fist
+610	33	5		Sanctum Mace: hammer
+620	36	6		Pilgrim's Spontoon: spear
+630	27	2		Ice Rapier: thrusting sword
+641	36	6		Yorgh's Spear
+650	41	8	mir	Chime of Screams
+670	25	1		Crypt Blacksword: greatsword
+680	38	7		Helix Halberd
+690	35	5		Smelter Hammer: great hammer
+700	36	6		Spitfire Spear
+710	26	1		Loyce Greatsword: ultra greatsword
+730	41	8	sorc	Retainer Staff

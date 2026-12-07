@@ -1,0 +1,14 @@
+# DS3 port icons whose own source picture is blank (GearPort port-ds3-icons, queue 2026-12-03). source	srcId	sourceIconId	why
+# DSR's Dragon Head / Body / Arms / Legs rows have iconId 0 (an empty sprite: they are the transformation's parts, never in the menu);
+# the stones that give them carry the pictures: Dragon Head Stone (goods 377, EquIcon 2121), Dragon Torso Stone (goods 378, EquIcon 2122).
+dsr:armour	1000000	2121	Dragon Head: Dragon Head Stone's picture
+dsr:armour	1001000	2122	Dragon Body: Dragon Torso Stone's picture
+dsr:armour	1002000	2122	Dragon Arms: Dragon Torso Stone's picture (the torso stone gives body, arms and legs)
+dsr:armour	1003000	2122	Dragon Legs: Dragon Torso Stone's picture
+# ds3:armour = a VANILLA DS3 row with no icon (iconIdM / iconIdF 0, so DS3 drew the TEST DATA cell): sourceIconId is the vanilla
+# DS3 picture made for it but never named by a param (vanilla 01_common cell + menu_knowledge file). The row gets a cell of its
+# own with that picture (the vanilla cell itself may hold a port's icon by now).
+# Man Serpent's Mask 59500000 (cut item, DS3 text "Metallic mask worn by a man serpent priest"): vanilla icon ids follow the row
+# order (Undead Legion 58000000.. = 3184-3187, 59000100.. = 3188-3191 Dummy, Fire Witch 60000000 = 3196), so 59500000.. = 3192-3195;
+# cell 3192 is a painted, unreferenced metal mask with a priest's hood (3193 its robe, 3194 / 3195 Dummy), knowledge 03192 the same.
+ds3:armour	59500000	3192	Man Serpent's Mask: vanilla DS3's own unused picture (cell 3192)

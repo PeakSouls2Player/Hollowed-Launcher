@@ -1,0 +1,213 @@
+# Description lines on DSR weapon families (GearPort port-dsr-tags; all-dsr and the port-dsr-movesets chain run it).
+# Entries dsrId..dsrId+999 of every Weapon_long_desc FMG get "line" after their first line (the origin tag), once.
+# Spell parry (DS3 weapon art / DS2 shield property) has no DSR counterpart.
+# Lines "<Thing> not available in DS1: <reason>" (anim survey 2026-12-01, can't-carry lines): what the source item does that DSR cannot
+# host; the item still works as its DSR template. Weapon arts: every DS3 port whose art is not hosted elsewhere (dsr-specials /
+# dsr-unique-specs art / dsr-bursts), except shield Parry (DSR shields parry), "Weapon Skill" (no art of its own) and the families above.
+# Column 4 (note) is not used by the step.
+# dsrId	name	line
+7127000	Sacred Bloom Shield	Spell parry: no effect in DS1
+7128000	Ancient Dragon Greatshield	Spell parry: no effect in DS1
+7129000	Lothric Knight Shield	Spell parry: no effect in DS1
+7130000	Pontiff Knight Shield	Spell parry: no effect in DS1
+7131000	Carthus Shield	Spell parry: no effect in DS1
+7132000	Sunset Shield	Spell parry: no effect in DS1
+7133000	Golden Wing Crest Shield	Spell parry: no effect in DS1
+7134000	Blue Wooden Shield	Spell parry: no effect in DS1
+7135000	Silver Eagle Kite Shield	Spell parry: no effect in DS1
+7136000	Stone Parma	Spell parry: no effect in DS1
+7137000	Spirit Tree Crest Shield	Spell parry: no effect in DS1
+7138000	Porcine Shield	Spell parry: no effect in DS1
+7139000	Shield of Want	Spell parry: no effect in DS1
+7140000	Wargod Wooden Shield	Spell parry: no effect in DS1
+7141000	Lothric Knight Greatshield	Spell parry: no effect in DS1
+7142000	Cathedral Knight Greatshield	Spell parry: no effect in DS1
+7680000	Cleric's Parma	Spell parry: no effect in DS1
+7681000	Cleric's Small Shield	Spell parry: no effect in DS1
+7682000	Magic Shield	Spell parry: no effect in DS1
+7683000	Cursed Bone Shield	Spell parry: no effect in DS1
+7684000	Sanctum Shield	Spell parry: no effect in DS1
+7685000	Varangian Shield	Spell parry: no effect in DS1
+7686000	Watcher's Shield	Spell parry: no effect in DS1
+7687000	Drangleic Shield	Spell parry: no effect in DS1
+7688000	Lion Clan Shield	Spell parry: no effect in DS1
+7689000	Archdrake Shield	Spell parry: no effect in DS1
+7690000	King's Shield	Spell parry: no effect in DS1
+7691000	Mirrah Shield	Spell parry: no effect in DS1
+7692000	Old Knight's Shield	Spell parry: no effect in DS1
+7695000	Spirit Tree Shield	Spell parry: no effect in DS1
+7696000	Golden Wing Shield	Spell parry: no effect in DS1
+7697000	Vessel Shield	Spell parry: no effect in DS1
+7698000	Shield of the Insolent	Spell parry: no effect in DS1
+7699000	Silverblack Shield	Spell parry: no effect in DS1
+7700000	Grand Spirit Tree Shield	Spell parry: no effect in DS1
+7701000	Moon Butterfly Shield	Spell parry: no effect in DS1
+7702000	Slumbering Dragon Shield	Spell parry: no effect in DS1
+7703000	Chaos Shield	Spell parry: no effect in DS1
+7704000	Royal Kite Shield	Spell parry: no effect in DS1
+7705000	Red Rust Shield	Spell parry: no effect in DS1
+7706000	Rampart Golem Shield	Spell parry: no effect in DS1
+7707000	Bell Keeper Shield	Spell parry: no effect in DS1
+7708000	Defender's Shield	Spell parry: no effect in DS1
+7709000	Black Dragon Shield	Spell parry: no effect in DS1
+7000000	Rotten Ghru Dagger	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Quickstep
+7001000	Harpe	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Quickstep
+7002000	Scholar's Candlestick	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Guiding Light
+7003000	Tailbone Short Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Unleash Dragon
+7004000	Corvian Greatknife	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Blind Spot
+7005000	Handmaid's Dagger	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Blind Spot
+7151000	Aquamarine Dagger	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Crystal Blade
+7152000	Murky Hand Scythe	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Quickstep
+7006000	Lothric Knight Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance
+7007000	Rotten Ghru Curved Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Slash
+7008000	Irithyll Straight Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance
+7009000	Cleric's Candlestick	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Guiding Light
+7010000	Morion Blade	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance
+7011000	Astora Straight Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance
+7012000	Executioner's Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stomp
+7013000	Anri's Straight Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance
+7154000	Ringed Knight Straight Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Ember
+7155000	Gael's Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Blade of Peril
+7014000	Crystal Sage's Rapier	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance
+7015000	Irithyll Rapier	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Shield Splitter
+7016000	Carthus Curved Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Slash
+7017000	Carthus Curved Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Slash
+7018000	Pontiff Knight Curved Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Frost Blade
+7019000	Storm Curved Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Tornado
+7020000	Painting Guardian's Curved Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Chained Dance
+7021000	Crescent Moon Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Crescent Blade
+7022000	Carthus Shotel	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Slash
+7156000	Follower Sabre	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Prying Wedge
+7023000	Black Blade	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Hold
+7024000	Bloodlust	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Bloodlust
+7025000	Darkdrift	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Darkdrift
+7026000	Astora Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Charge
+7027000	Lothric Knight Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stomp
+7028000	Exile Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Slash
+7029000	Greatsword of Judgment	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance of Judgment
+7030000	Profaned Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Profaned Flame
+7031000	Cathedral Knight Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stomp
+7032000	Farron Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Parry
+7033000	Yhorm's Great Machete	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Warcry
+7034000	Lorian's Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Flame of Lorian
+7035000	Twin Princes' Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Sacred Light and Flame
+7036000	Lothric's Holy Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Sacred Lothric Light
+7037000	Wolnir's Holy Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Wrath of the Gods
+7038000	Wolf Knight's Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Wolf Sword
+7039000	Hollowslayer Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance
+7040000	Drakeblood Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stance
+7041000	Firelink Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Ember
+7042000	Fume Ultra Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Stomp
+7043000	Old Wolf Curved Sword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Wolf Leap
+7044000	Storm Ruler	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Storm King
+7159000	Harald Curved Greatsword	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Sever
+7045000	Brigand Axe	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Warcry
+7046000	Dragonslayer's Axe	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Warcry
+7047000	Thrall Axe	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Quickstep
+7049000	Eleonora	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Feast Bell
+7050000	Man Serpent Hatchet	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Warcry
+7160000	Millwood Battle Axe	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Warcry
+7051000	Great Mace	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Perseverance
+7052000	Great Wooden Hammer	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Bash
+7053000	Gargoyle Flame Hammer	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Kindled Flurry
+7054000	Vordt's Great Hammer	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Perseverance
+7055000	Old King's Great Hammer	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Molten Perseverance
+7056000	Heysel Pick	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7057000	Smough's Great Hammer	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Perseverance
+7058000	Morne's Great Hammer	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Morne's Rage
+7059000	Spiked Mace	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Bash
+7162000	Quakestone Hammer	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Quake
+7060000	Greatlance	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Charge
+7061000	Lothric Knight Long Spear	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Charge
+7062000	Four-Pronged Plow	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Charge
+7063000	Gargoyle Flame Spear	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Kindled Charge
+7064000	Rotten Ghru Spear	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Charge
+7065000	Tailbone Spear	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Unleash Dragon
+7066000	Soldering Iron	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Charge
+7068000	Arstor's Spear	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Shield Splitter
+7069000	Saint Bident	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Charge
+7070000	Yorshka's Spear	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Pacify
+7167000	Crucifix of the Mad King	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Mad King's Folly
+7071000	Glaive	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Sweep
+7073000	Great Corvian Scythe	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Neck Swipe
+7074000	Winged Knight Halberd	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Chain Spin
+7075000	Gundyr's Halberd	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Champion's Charge
+7076000	Red Hilted Halberd	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Perseverance
+7077000	Black Knight Glaive	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Sweep
+7170000	Crow Talons	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Raptor Flurry
+7081000	Witch's Locks	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Flame Whip
+7082000	Spotted Whip	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Impact
+7171000	Rose of Ariandel	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Awakening
+7083000	Sorcerer's Staff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7085000	Mendicant's Staff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7086000	Man-grub's Staff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7087000	Archdeacon's Great Staff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7088000	Golden Ritual Spear	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7089000	Yorshka's Chime	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Gentle Prayer
+7090000	Sage's Crystal Staff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7091000	Heretic's Staff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7092000	Court Sorcerer's Staff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7093000	Witchtree Branch	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7094000	Izalith Staff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Steady Chant
+7095000	Cleric's Sacred Chime	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Gentle Prayer
+7096000	Priest's Chime	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Gentle Prayer
+7097000	Saint-tree Bellvine	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Gentle Prayer
+7098000	Caitha's Chime	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Gentle Prayer
+7099000	Crystal Chime	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Gentle Prayer
+7100000	Sunless Talisman	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Unfaltering Prayer
+7101000	Saint's Talisman	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Unfaltering Prayer
+7173000	Murky Longstaff	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Chant from the Depths
+7174000	Sacred Chime of Filianore	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Pray for Favor
+7103000	Arbalest	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Tackle
+7104000	Dragonrider Bow	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Puncture
+7105000	Knight's Crossbow	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Tackle
+7176000	White Birch Bow	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Unseen Arrow
+7106000	Darkmoon Longbow	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Darkmoon Arrow
+7107000	Onislayer Greatbow	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Puncturing Arrow
+7177000	Millwood Greatbow	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Pierce Earth
+7108000	Sellsword Twinblades	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Slash
+7109000	Warden Twinblades	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Slash
+7110000	Winged Knight Twinaxes	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Chain Spin
+7111000	Dancer's Enchanted Swords	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Dancer's Grace
+7112000	Great Machete	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Sharpen
+7113000	Brigand Twindaggers	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Quickstep
+7114000	Gotthard Twinswords	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Slash
+7115000	Onikiri and Ubadachi	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Onislayer
+7116000	Drang Twinspears	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Charge
+7179000	Giant Door Shield	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Lockout
+7117000	Drang Hammers	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Spin Bash
+7180000	Valorheart	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Lion Stance
+7121000	Ghru Rotshield	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Shield Bash
+7144000	Moaning Shield	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Moan
+7145000	Yhorm's Greatshield	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Shield Bash
+7146000	Black Iron Greatshield	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Shield Bash
+7148000	Twin Dragon Greatshield	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Shield Bash
+7149000	Greatshield of Glory	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Shield Bash
+7187000	Follower Torch	Weapon art not available in DS1: DS1 has no weapon arts	DS3 art Breathe Fire
+7620000	Staff of Amana	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 330→41/8)
+7621000	Lizard Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 334→41/8)
+7622000	Olenford's Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 343→41/8)
+7623000	Archdrake Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 338→41/8)
+7624000	Bat Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 335→41/8)
+7625000	Bone Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 339→41/8)
+7626000	Staff of Wisdom	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 341→41/8)
+7627000	Sunset Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 331→41/8)
+7629000	Azal's Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 342→41/8)
+7630000	Retainer Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 730→41/8)
+7631000	Witchtree Bellvine	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 350→41/8)
+7632000	Dragon Chime	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 357→41/8)
+7633000	Chime of Want	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 354→41/8)
+7634000	Archdrake Chime	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 353→41/8)
+7635000	Idol's Chime	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 352→41/8)
+7636000	Protective Chime	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 351→41/8)
+7637000	Disc Chime	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 355→41/8)
+7638000	Chime of Screams	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 650→41/8)
+7639000	Black Witch's Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 340→41/8)
+7670000	Dark Pyromancy Flame	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 11→41/8)
+7675000	Transgressor's Staff	Cast speed not available in DS1: DS1 catalysts have no cast-speed stat	DS2 catalyst (type 330→41/8)
+7642000	Bow of Want	Dark bolt special not available in DS1: DS1 bows have no special-attack input	DS2 2H L2 (bullet 20071900)
+7647000	Shield Crossbow	Guard while loaded not available in DS1: DS1 crossbows cannot guard	DS2 type 381 guard
+7648000	Sanctum Crossbow	Homing bolt special not available in DS1: DS1 crossbows have no special-attack input	DS2 2H L2 (bullet 20090100)
+7649000	Sanctum Repeating Crossbow	Lightning burst special not available in DS1: DS1 crossbows have no special-attack input	DS2 2H L2
+7684000	Sanctum Shield	Spell casting not available in DS1: DS1 shields cannot cast	DS2 casting shield (also has the spell-parry line)
+7175000	Preacher's Right Arm	Own casting animations not available in DS1: DS1 casts play the spell's animation	DS3 a265 cast set (its art is on R2)

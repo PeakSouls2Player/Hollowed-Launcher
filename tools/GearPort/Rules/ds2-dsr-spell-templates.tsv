@@ -1,0 +1,50 @@
+ds2_name	dsr_template	why	cast
+Homing Soul Arrow	Homing Soulmass	Homing soul projectiles.
+Heavy Homing Soul Arrow	Homing Crystal Soulmass	Stronger homing projectiles.
+Shockwave	Heavy Soul Arrow	Short-range soul burst. Deviation: projectile.
+Soul Spear Barrage	Soul Spear	Volley of soul spears.
+Soul Shower	Homing Crystal Soulmass	Rain of soul masses.
+Soul Vortex	Homing Soulmass	Soul masses around the caster.
+Soul Bolt	Great Heavy Soul Arrow	Volley of strong arrows.
+Soul Geyser	Crystal Soul Spear	DSR's strongest sorcery.
+Yearn	Aural Decoy	Draws enemies.
+Unleash Magic	Magic Weapon	Spell-power self buff. Deviation: weapon buff.
+Soul Flash	Heavy Soul Arrow	Close-range soul blast. Deviation: projectile.
+Focus Souls	Crystal Soul Spear	Soul beam.
+Resplendent Life	Replenishment	Regeneration.
+Caressing Prayer	Heal	DSR has no status-curing miracle. Deviation.
+Heavenly Thunder	Wrath of the Gods	Area attack. Cast effect: Lightning Spear (INFERRED: lightning; Wrath of the Gods' cast effect is a white force).	Lightning Spear
+Soul Appease	Emit Force	Anti-hollow burst. Deviation.
+Blinding Bolt	Lightning Spear	Lightning attack.
+Guidance	Seek Guidance	Shows messages.
+Unveil	Seek Guidance	Reveals. Deviation.
+Perseverance	Magic Barrier	Self protection.
+Denial	Escape Death	Self protection. Deviation.
+Splintering Lightning Spear	Great Lightning Spear	Strong lightning spear.
+Lingering Flame	Fire Orb	Fire projectile.
+Flame Swathe	Great Combustion	Fire burst.
+Forbidden Sun	Great Chaos Fireball	Huge fireball.
+Flame Weapon	Power Within	DSR pyromancy has no weapon buff. Deviation.
+Immolation	Firestorm	Fire around the caster.
+Fire Snake	Fire Orb	Fire on the ground. Deviation: orb.
+Dance of Fire	Fire Tempest	Fire pillars around the caster.
+Outcry	Flash Sweat	Self buff. Cast effect: Fireball (INFERRED: fire pyromancy; Flash Sweat's cast effect is steam).	Fireball
+Dark Hail	Dark Bead	Volley of dark masses.
+Dark Weapon	Darkmoon Blade	Weapon buff.
+Whisper of Despair	Dark Fog	Debuff. Deviation: cloud.
+Repel	Magic Shield	Defence. Deviation.
+Twisted Barricade	Magic Barrier	Defensive barrier. Cast effect: Vow of Silence (INFERRED: dark (hex) barrier; Magic Barrier's cast effect is light).	Vow of Silence
+Numbness	Dark Fog	Debuff cloud.
+Dark Greatsword	Dark Bead	Dark burst. Deviation: beads.
+Recollection	Magic Weapon	Self buff. Deviation. Cast effect: Dark Orb (INFERRED: dark (hex) buff; Magic Weapon's cast effect is blue).	Dark Orb
+Scraps of Life	Pursuers	Homing dark masses.
+Darkstorm	Dark Bead	Dark burst.
+Resonant Soul	Dark Orb	Dark projectile.
+Great Resonant Soul	Dark Orb	Stronger dark projectile.
+Climax	Pursuers	Many dark masses.
+Resonant Flesh	Replenishment	Heal. Deviation: over time.
+Resonant Weapon	Darkmoon Blade	Weapon buff.
+Lifedrain Patch	Dark Fog	Lingering patch.
+Profound Still	Vow of Silence	No spells in the area.
+Promised Walk of Peace	Tranquil Walk of Peace	Same effect.
+Dark Dance	Pursuers	Dark masses.

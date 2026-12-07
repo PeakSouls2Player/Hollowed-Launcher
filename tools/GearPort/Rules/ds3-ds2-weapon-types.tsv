@@ -1,0 +1,44 @@
+# DS3 weapon class -> DS2 WeaponTypeParam (each DS2 type is one moveset family). First matching row wins.
+# A DS3 weapon whose English name is also a DS2 weapon takes that DS2 weapon's own type and moveset instead (shared
+# weapons, e.g. Claymore, Uchigatana); Rules/ds3-ds2-overrides.tsv beats both.
+# match: name:TEXT (name contains), weight>=N, parry (shield can parry), dual (DS3 paired weapon), art:N (DS3 weapon art id), else *; a match starting "behaviour " picks only the behaviour template (weapon type and moveset), never the numbers
+# ds3WeaponCategory	ds3Wepmotion	match	ds2Type	note
+0	20	*	44	dagger
+1	23	*	141	straight sword (Longsword)
+1	25	*	161	greatsword (Claymore)
+1	26	*	170	ultra greatsword
+1	43	*	70	whip
+2	27	name:Estoc	61	estoc
+2	27	*	62	rapier
+3	28	weight>=7	180	curved greatsword (DS3 files them with curved swords)
+3	28	*	121	curved sword (Falchion/Scimitar)
+3	29	*	132	katana (Uchigatana)
+4	30	weight>=5	271	axe (Battle Axe)
+4	30	*	270	axe (Hand Axe)
+4	32	*	287	greataxe
+5	33	*	204	hammer (Mace/Club)
+5	35	*	240	great hammer
+6	36	name:Greatlance	110	lance
+6	36	name:Pike	100	spear
+6	36	*	100	spear
+7	38	name:Scythe	150	scythe
+7	38	*	290	halberd
+6	38	*	290	halberd (Crucifix of the Mad King: DS3 files it as a spear but swings it with the halberd moveset)
+8	41	name:Pyromancy	11	pyromancy flame
+8	41	name:Flame	11	pyromancy flame
+8	41	name:Chime	356	chime
+8	41	name:Talisman	356	talisman -> chime (DS2 has no talismans)
+8	41	name:Bellvine	350	bellvine
+8	41	*	336	staff
+9	42	name:Claw	20	claw
+9	42	*	30	fist
+9	43	*	70	whip (Rose of Ariandel: DS3 files it as a fist weapon but swings it as a whip)
+10	44	name:Short Bow	361	short bow
+10	44	*	362	bow
+10	45	*	370	greatbow
+11	46	name:Heavy	386	heavy crossbow
+11	46	*	380	crossbow
+12	47	*	460	greatshield
+12	48	behaviour art:90	410	small shield (BEHAVIOUR only: numbers stay the medium-shield class pick's): DS3 small-shield Parry art 90 (Hawkwood's, Iron Round, Elkhorn, Caduceus Round, Red and White, Leather Shield...; DS3 enableParry is 0 on them, so the parry line below missed them until 2026-12-01)
+12	48	parry	410	small shield (DS3 shield that can parry)
+12	48	*	430	medium shield

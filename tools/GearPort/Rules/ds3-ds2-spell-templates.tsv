@@ -1,0 +1,62 @@
+ds3_id	name	ds2_template	anchor_ds3	body	ops	why
+1200000	Farron Dart	31010000	1300000	-	-	Small fast soul projectile: DS2 Soul Arrow, numbers by DS3 Farron Dart / Soul Arrow.
+1210000	Great Farron Dart	31020000	1301000	-	-	As Farron Dart, one step up: DS2 Great Soul Arrow, numbers by DS3 Great Farron Dart / Great Soul Arrow.
+1308000	Deep Soul	34010000	2600000	31010000	cast=34010000	Dark projectile: DS2 Dark Orb (a hex there), cast as a sorcery (Soul Arrow body), numbers by DS3 Deep Soul / Dark Orb. Cast effect: Dark Orb 34010000 (INFERRED: dark sorcery on Soul Arrow's body, whose hand effect is blue).
+1309000	Great Deep Soul	34010000	2600000	31020000	cast=34010000	As Deep Soul, stronger: DS2 Dark Orb, Great Soul Arrow body. Cast effect: Dark Orb 34010000 (INFERRED: dark sorcery on Great Soul Arrow's body, whose hand effect is blue).
+1330000	Magic Shield	31210000	-	-	-	Shield buff sorcery: DS2 Strong Magic Shield (no DS3 anchor: school calibration).
+1331000	Great Magic Shield	31210000	-	-	-	As Magic Shield.
+1341000	Hidden Body	31280000	1355000	-	-	Body near-invisible: DS2 has no transparency; Chameleon is its stealth sorcery. Deviation: disguise instead of transparency.
+1354000	Spook	31230000	-	-	-	Silences footsteps and fall damage: DS2 Hush (muffles the caster's sound).
+1356000	Aural Decoy	31220000	-	-	-	Sound that lures enemies: DS2 Yearn (a decoy that draws foes).
+1370000	White Dragon Breath	31310000	-	-	-	Crystal breath in a line ahead: DS2 Focus Souls (focused beam). Deviation: soul beam instead of crystals.
+1372000	Farron Hail	31130000	-	-	-	Volley of small darts: DS2 Soul Shower (a rain of small soul masses).
+1373000	Crystal Hail	31130000	-	-	-	Crystal shards rain on the target: DS2 Soul Shower.
+1375000	Farron Flashsword	31140000	1374000	-	-	Short magic blade swing: DS2 Soul Greatsword, numbers by DS3 Farron Flashsword / Soul Greatsword.
+1613000	Dark Edge	34300000	-	31140000	cast=34300000	Dark blade swing: DS2 Dark Greatsword, cast as a sorcery (Soul Greatsword body). Cast effect: Dark Greatsword 34300000 (INFERRED: dark blade sorcery on Soul Greatsword's body, whose hand effect is blue).
+1620000	Soul Stream	31310000	-	-	-	Great soul beam: DS2 Focus Souls (beam).
+1651000	Twisted Wall of Light	34090000	-	31240000	-	Wall that deflects spells: DS2 Twisted Barricade, cast as a sorcery self-buff (Fall Control body).
+1740000	Pestilent Mist	34030000	-	31010000	dmgtype=1,cast=34030000	Slow damaging mist: DS2 Dark Fog's lingering cloud with magic damage, Soul Arrow body. Cast effect: Dark Fog 34030000 (INFERRED: dark mist sorcery on Soul Arrow's body).
+2405000	Fire Surge	33100000	2452000	-	-	Continuous short fire stream: DS2 Fire Whip, numbers by DS3 Fire Surge / Fire Whip.
+2407000	Black Serpent	33300000	-	-	dmgtype=4	Flames that crawl along the ground: DS2 Fire Snake, dark damage.
+2435000	Carthus Flame Arc	33170000	-	-	-	Fire weapon buff: DS2 Flame Weapon.
+2436000	Rapport	31220000	-	33010000	-	Charms an enemy: DS2 has no charm; Yearn's lure with a pyromancy body (Fireball). Deviation: lure, not ally.
+2440000	Power Within	32230000	-	33180000	-	Attack boost that drains HP: DS2 Sacred Oath (attack and defence) with a pyromancy self-cast body (Flash Sweat). Deviation: no HP drain.
+2450000	Great Chaos Fire Orb	33040000	-	-	-	Large chaos fireball: DS2 Great Chaos Fireball.
+2453000	Black Flame	33090000	2411000	-	-	Close-range black fire burst: DS2 Great Combustion, numbers by DS3 Black Flame / Great Combustion.
+2455000	Profaned Flame	33150000	-	-	-	Flame erupts at the target's position: DS2 Flame Swathe (fire column at a distance).
+2456000	Chaos Bed Vestiges	33160000	-	-	-	Huge slow fireball: DS2 Forbidden Sun.
+2562000	Profuse Sweat	33180000	2431000	-	-	Fire/bleed resistance sweat: DS2 Flash Sweat, numbers by DS3 Profuse Sweat / Flash Sweat.
+2610000	Black Fire Orb	33020000	2402000	-	-	Black fire orb: DS2 Fire Orb, numbers by DS3 Black Fire Orb / Fire Orb. Deviation: fire only (DS3 splits fire and dark).
+2620000	Bursting Fireball	33030000	-	-	-	Fireball that bursts into fragments: DS2 Great Fireball.
+2630000	Boulder Heave	33020000	2402000	-	dmgtype=0	Thrown boulder: DS2 Fire Orb's arc with physical damage. Deviation: fire visuals.
+2640000	Sacred Flame	33080000	2410000	-	-	Close-range ignition: DS2 Combustion, numbers by DS3 Sacred Flame / Combustion. Deviation: no grab and delayed burst.
+2650000	Carthus Beacon	33210000	-	-	-	Flame aura around the caster: DS2 Immolation.
+3490000	Heal Aid	32010000	3500000	-	-	Small heal: DS2 Heal, numbers by DS3 Heal Aid / Heal.
+3507000	Bountiful Light	32070000	-	-	-	Regeneration over time: DS2 Resplendent Life.
+3508000	Caressing Tears	32090000	-	-	-	Cures poison and bleed: DS2 Caressing Prayer.
+3513000	Morbid Temptation	31220000	-	32220000	cast=34020000	Light that lures enemies: DS2 Yearn's lure, cast as a miracle (Guidance body). Cast effect: Dark Hail 34020000 (INFERRED: dark lure miracle on Guidance's body, whose hand effect is golden).
+3520000	Tears of Denial	32300000	-	-	-	Survive one lethal hit: DS2 Denial (same effect).
+3553000	Lightning Storm	32130000	-	-	-	Lightning rains around the caster: DS2 Heavenly Thunder.
+3554000	Gnaw	34020000	-	32100000	dmgtype=0,cast=34020000	Swarm of moths: DS2 Dark Hail's volley of small projectiles, physical damage, Force body. Cast effect: Dark Hail 34020000 (INFERRED: dark miracle on Force's body, whose hand effect is white).
+3555000	Dorhys' Gnawing	34020000	-	32100000	dmgtype=4,cast=34020000	Dark swarm: as Gnaw with dark damage. Cast effect: Dark Hail 34020000 (INFERRED: dark miracle on Force's body, whose hand effect is white).
+3581000	Vow of Silence	35090000	-	32220000	cast=35090000	No spells in the area: DS2 Profound Still, cast as a miracle (Guidance body). Cast effect: Profound Still 35090000 (INFERRED: dark silence miracle on Guidance's body, whose hand effect is golden).
+3590000	Lightning Blade	32260000	-	-	-	Lightning weapon buff: DS2 Sunlight Blade.
+3591000	Darkmoon Blade	32260000	-	-	element=1	Magic weapon buff: DS2 Sunlight Blade with the element switched to magic (Echoes' rule for DS1's Darkmoon Blade).
+3640000	Dark Blade	34060000	-	32260000	cast=34060000	Dark weapon buff: DS2 Dark Weapon, cast as a miracle (Sunlight Blade body). Cast effect: Dark Weapon 34060000 (INFERRED: dark weapon buff on Sunlight Blade's body, whose hand effect is golden).
+3710000	Lightning Stake	32130000	-	-	-	Lightning bolt from the ground ahead: DS2 Heavenly Thunder. Deviation: bolts from the sky.
+3720000	Divine Pillars of Light	32130000	-	-	-	Pillars of light fall around the caster: DS2 Heavenly Thunder.
+3730000	Lifehunt Scythe	34300000	-	32100000	cast=34300000	Dark scythe swing that costs HP: DS2 Dark Greatsword, Force body. Deviation: no HP cost. Cast effect: Dark Greatsword 34300000 (INFERRED: dark scythe miracle on Force's body, whose hand effect is white).
+3750000	Dorris Swarm	34020000	-	32100000	dmgtype=4,cast=34020000	Swarm of dark insects: DS2 Dark Hail, dark damage, Force body. Cast effect: Dark Hail 34020000 (INFERRED: dark miracle on Force's body, whose hand effect is white).
+3760000	Blessed Weapon	32260000	-	-	-	Weapon buff with regeneration: DS2 Sunlight Blade. Deviation: lightning instead of physical, no regeneration.
+3770000	Deep Protection	32230000	3563000	-	-	Small boost to stats and absorption: DS2 Sacred Oath, numbers by DS3 Deep Protection / Sacred Oath.
+3780000	Atonement	31220000	-	32220000	-	Draws enemies' attention: DS2 Yearn, cast as a miracle (Guidance body).
+1313000	Frozen Weapon	31180000	1310000	-	-	Weapon buff (Ashes of Ariandel): DS2 Magic Weapon, numbers by DS3 Frozen Weapon / Magic Weapon. Deviation: magic, no frost.
+1376000	Old Moonlight	31140000	1374000	-	-	Moonlight blade swing with a wave (Ringed City): DS2 Soul Greatsword, numbers by DS3 Old Moonlight / Soul Greatsword. Deviation: no wave.
+1604000	Great Soul Dregs	34010000	2600000	31020000	cast=34010000	Slow heavy dark masses (Ringed City): DS2 Dark Orb, cast as a sorcery (Great Soul Arrow body). Cast effect: Dark Orb 34010000 (INFERRED: dark sorcery on Great Soul Arrow's body, whose hand effect is blue).
+1741000	Snap Freeze	34030000	-	31010000	dmgtype=1	Short-range frost mist (Ashes of Ariandel): DS2 Dark Fog's cloud with magic damage, Soul Arrow body. Deviation: no frost.
+2457000	Floating Chaos	33040000	-	-	-	Chaos flames that wait and fly at foes (Ringed City): DS2 Great Chaos Fireball. Deviation: one thrown fireball.
+2458000	Flame Fan	33100000	2452000	-	-	Sweeping arc of flame (Ringed City): DS2 Fire Whip, numbers by DS3 Flame Fan / Fire Whip.
+2660000	Seething Chaos	33070000	2451000	-	-	Lingering chaos lava (Ashes of Ariandel): DS2 Chaos Storm, numbers by DS3 Seething Chaos / Chaos Storm.
+3509000	Lightning Arrow	32140000	3550000	-	-	Lightning bolt fired like an arrow (Ringed City): DS2 Lightning Spear, numbers by DS3 Lightning Arrow / Lightning Spear.
+3556000	Way of White Corona	32160000	3552000	-	-	Thrown discs of light (Ashes of Ariandel): DS2 Sunlight Spear, numbers by DS3 Way of White Corona / Sunlight Spear. Deviation: the discs do not return.
+3557000	Projected Heal	32010000	3500000	-	-	Heal that reaches allies at range (Ringed City): DS2 Heal, numbers by DS3 Projected Heal / Heal. Deviation: around the caster.
