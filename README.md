@@ -171,3 +171,9 @@ After `dsc write` or `dsc migrate`, the updated file is `<out>.launcher.json`, n
 - Every offset and flag is either verified against a real save or a primary source, or it is labelled unverified in the research docs **and** in `GameCharacter.Warnings`, which `dsc` prints.
 - Save files are gitignored (`*.sl2`, `data/saves/`) and are never committed.
 - Anything only the game can confirm is listed as "needs in-game check" (`docs/milestone2-results.md`) and is never presented as verified.
+
+## License and game content
+
+This project is licensed under the GNU General Public License v3 (see `LICENSE`), because it includes [SoulsFormatsNEXT](vendor/SoulsFormatsNEXT), which is GPLv3. Third-party components and their licenses are listed in `THIRD-PARTY-NOTICES.txt`.
+
+Dark Souls is a trademark and work of FromSoftware, Inc. and Bandai Namco Entertainment Inc. This is an unofficial fan project. No game files are in this repository: the bonfire and PvP arena pictures (`data/bonfire-art`, `data/pvp/previews`) and the DSR area banner strips are left out, and the launcher shows its fallback when they are missing. `tools/bonfire-art` can rebuild the DS3 pictures from your own copy of the game.
