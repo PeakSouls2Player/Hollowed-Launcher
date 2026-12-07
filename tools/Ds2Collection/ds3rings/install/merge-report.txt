@@ -1,0 +1,6 @@
+ItemParam.param: +6 rows, 0 changed
+RingParam.param: +6 rows, 0 changed
+CHANGED non-param file SpEffectRing.emevd (19112 -> 19736 bytes)
+itemname.fmg: +6 entries
+detailedexplanation.fmg: +6 entries
+6 model/icon files; 6 new items

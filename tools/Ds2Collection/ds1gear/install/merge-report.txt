@@ -1,0 +1,9 @@
+ArmorParam.param: +249 rows, 0 changed
+ArmorReinforceParam.param: +249 rows, 0 changed
+ItemParam.param: +329 rows, 0 changed
+CHANGED non-param file SpEffectWeapon.emevd (9736 -> 11400 bytes)
+WeaponParam.param: +80 rows, 0 changed
+WeaponReinforceParam.param: +80 rows, 0 changed
+itemname.fmg: +329 entries
+detailedexplanation.fmg: +329 entries
+2437 model/icon files; 329 new items
