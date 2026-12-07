@@ -1,0 +1,38 @@
+# DS3 behavior slot (shared enemy graph c9997/c9996, by name) <- DS2 animation (full DS3 id: category * 1000000 + DS2
+# group * 10000 + number; DS2 clip aCC_GG_NNNN -> a0CC_GGNNNN). First present ID wins. Used by chr-anims --class ds2.
+# DS2 clip names (Morpheme export): a00_00_0000 Idle, a00_01 WalkStay(Turn), a00_03 Walk, a00_04 Jog, a00_06 SideWalk
+# F/B/L/R, a00_07 SideWalkJog, a00_09 Guard, a00_16 Dmg*, a00_17 Die*, a65_* attacks (assigned to Attack slots in order by
+# chr-anims), a79_* caught by backstab/parry. Wep01/Wep02 variants (7xxx) are second choices.
+# regex	ds2Ids	status	evidence
+^(IdleDefault|Init|IdleBattle|AnimeTest)_CMSG$	0,7001	P	DS2 a00_00_0000 Idle
+^IdleUnique\d+_CMSG$	0,7001	P	DS2 idle
+^(GuardIdle|ParryIdle)_CMSG$	97003,0	P	DS2 a00_09_7003 Wep03_Guard
+^(TransTo\w+|Generate|GuardStart|GuardEnd|ParryStart|ParryEnd)_CMSG$	0	P	no DS2 transition clip -> idle
+^(WalkFrontDefault)_CMSG$	30010,37001	P	DS2 a00_03_0010 Walk
+^(WalkFrontBattle|ParallelMoveFront|GuardWalkFront|ParryWalkFront)_CMSG$	60011,67011,30010	P	DS2 a00_06_0011 SideWalkForward
+^(WalkBackBattle|ParallelMoveBack|GuardWalkBack|ParryWalkBack)_CMSG$	60012,67012	P	DS2 a00_06_0012 SideWalkBack
+^(WalkLeftBattle|ParallelMoveLeft|GuardWalkLeft|ParryWalkLeft)_CMSG$	60013,67013	P	DS2 a00_06_0013 SideWalkLeft
+^(WalkRightBattle|ParallelMoveRight|GuardWalkRight|ParryWalkRight)_CMSG$	60014,67014	P	DS2 a00_06_0014 SideWalkRight
+^(RunBattle|RunDefault|GuardRun|ParryRun)_CMSG$	40010,47001,30010	P	DS2 a00_04_0010 Jog
+^Turn\w+_Right(90|45)_CMSG$	10011,0	P	DS2 a00_01_0011 WalkStayTurnRight
+^Turn\w+_Left(90|45)_CMSG$	10012,0	P	DS2 a00_01_0012 WalkStayTurn(Left)
+^Turn\w+_(Left|Right)180_CMSG$	30071,10011,0	P	DS2 a00_03_0071 WalkTurn180
+^Step600[0-3]_CMSG$	140020,0	P	DS2 a00_14_0020 RollLanding
+^(Falling\w*|FallStartDefault)_CMSG$	0	P	no DS2 fall loop in the export
+^(Land_Default|LandHeavy|LandUpward|LandDownward)_CMSG$	140020,0	P	DS2 landing
+^DamageMinimum_\w+_CMSG$	160015,0	P	DS2 a00_16_0015 DmgKnockBackLight
+^DamageSmall_\w+_CMSG$	160015,160016,0	P	DS2 a00_16_0015 DmgKnockBackLight
+^DamageMiddle_\w+_CMSG$	160025,160015,0	P	DS2 a00_16_0025 DmgKnockBackLight (stronger)
+^DamageLarge_\w+_CMSG$	160055,160056,160015,0	P	DS2 a00_16_0055 DmgKnockBackHeavy
+^(DamageSmallBlow|DamageLargeBlow|DamageFling|DamageUpper)_CMSG$	160210,160220,160055,0	P	DS2 a00_16_0210 DmgBlowAway
+^(DamagePush_\w+|DamageWeak_\w+|SABreak_\w+|DamageSpecial\w*)_CMSG$	161230,160015,0	P	DS2 a00_16_1230 DmgStagger
+^Damage\w*Fire\w*_CMSG$	160015,0	P	DS2 light hit
+^(GuardDamage\w+)_CMSG$	97013,97023,160015,0	P	DS2 a00_09_7013 Guard_HitLight
+^(GuardBreak)_CMSG$	161010,160055,0	P	DS2 a00_16_1010 DmgParryBreak_Start
+^(DamageParryEnemy1|DamageParryEnemy2)_CMSG$	161010,160055,0	P	DS2 parry break
+^(AttackBoundEnemy1|AttackBoundEnemy2)_CMSG$	161010,160015,0	P	DS2 attack repelled
+^(DeathDefault\d|DeathFire_\w|DeathWeak|DeathBlast|DeathFling|DeathUpper|DeathStartLand\w*|DeathLandDown)_CMSG$	170010,170020,160710,0	P	DS2 a00_17_0010 DieNormalSlash_F
+^(DeathIdle\w+)_CMSG$	160720,160750,0	P	DS2 a00_16_0720 DmgDownFaceDownLoop
+^(ThrowDef\d+)_CMSG$	79020010,0	P	DS2 a79_02_0010 CatchBackStabSlash
+^(ThrowDefDeath\d+)_CMSG$	170020,170010,0	P	DS2 death
+^(ThrowDefDeathIdle\d+)_CMSG$	160720,0	P	DS2 down loop

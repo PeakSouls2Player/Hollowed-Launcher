@@ -1,0 +1,21 @@
+# DS2 NPC -> DS3 TalkID (ds2-talk), read by ds2-msb
+# target	chr	talkId	name
+m53_00_00_00	c7005	530100	Emerald Herald
+m53_00_00_00	c7045	530101	Laddersmith Gilligan
+m53_00_00_00	c7430	530102	Benhart of Jugo
+m53_00_00_00	c7510	530103	Cartographer Cale
+m53_00_00_00	c7540	530104	Merchant Hag Melentia
+m53_00_00_00	c7620	530105	Stone Trader Chloanne
+m53_00_00_00	c7640	530106	Blacksmith Lenigrast
+m53_00_00_00	c7690	530107	Licia of Lindeldt
+m53_00_00_00	c7770	530108	Sweet Shalquoir
+m53_00_00_00	c7230	530109	Milibeth
+m53_00_00_00	c7055	530110	Strowen
+m53_00_00_00	c7056	530111	Morrel
+m53_00_00_00	c7058	530112	Griant
+m53_00_00_00	c7440	530113	Mild Mannered Pate
+m53_00_00_00	c7710	530114	Royal Sorcerer Navlaan
+m53_00_00_00	c7850	530115	Blue Sentinel Targray
+m53_00_00_00	c7420	530116	Creighton the Wanderer
+m53_00_00_00	c7700	530117	Felkin the Outcast
+m53_00_00_00	c7830	530118	Titchy Gren

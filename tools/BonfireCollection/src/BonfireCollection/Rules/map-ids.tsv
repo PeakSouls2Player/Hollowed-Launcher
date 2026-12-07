@@ -1,0 +1,16 @@
+# DS1 map -> the DS3 map ID it is built as (ID plan). DS3 1.15.2 only loads map IDs its exe lists; m18 is not one
+# (L1: endless loading, no file requested). Until the list is patched, DS1 maps use DS3's online-only arena slots:
+# m47_00_00_00, m46_00_00_00, m53_00_00_00, m54_00_00_00 (never loaded offline; we never go online).
+# First areas (Michael, 2026-10-27): Firelink Shrine (DS1) and Majula (DS2). The Asylum is parked.
+# ds1Map	ds3Map
+m10_02_00_00	m46_00_00_00
+m18_01_00_00	m47_00_00_00
+ds2-m10_04_00_00	m53_00_00_00
+# DS2 neighbours merged into Majula's slot (Ds2Group: DS2 streams them in seamlessly; DS3 only has a few slots).
+# Majula's exits: m10_10 Forest of Fallen Giants, m10_02 Things Betwixt (also m10_23, m10_29, m10_31, m10_34: later)
+ds2-m10_10_00_00	m53_00_00_00
+ds2-m10_02_00_00	m53_00_00_00
+ds2-m10_31_00_00	m53_00_00_00
+ds2-m10_23_00_00	m53_00_00_00
+ds2-m10_29_00_00	m53_00_00_00
+ds2-m10_34_00_00	m53_00_00_00

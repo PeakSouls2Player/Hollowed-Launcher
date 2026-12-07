@@ -1,0 +1,24 @@
+﻿# DS1 TAE event type -> DS3 event type. Parameters are copied by name (Smithbox templates); DS3 parameters DS1
+# doesn't have stay 0. A DS1 type missing from this table is reported by chr-tae and blocks the gate.
+# Most DS1 types keep their number and meaning in DS3 (DS3 only appends parameters), so they map to themselves.
+# ds1	ds3	note
+0	0	Jump Table (IDs checked against tae-jumptables)
+1	1	Attack Behavior
+2	2	Bullet Behavior
+5	5	Common Behavior
+16	16	Blend
+66	66	Add SpEffect - Multiplayer
+67	67	Add SpEffect
+99	99	Spawn FFX (repeating)
+100	100	Spawn FFX [100]
+101	110	DS1 general FFX = DS3 "Spawn FFX [General]" (110); DS3 101 is a different single-ID FFX slot
+109	100	DS1-only FFX variant (FFX, dummy poly, slot); DS3 has no 109, 100 takes the same parameters
+110	101	DS1 110 (single FFX ID, not general) = DS3 101
+112	112	Spawn FFX [Floor Determined] (dummy poly s32 -> s16)
+128	128	Play Sound - General
+129	129	Play Sound (dummy poly, slot)
+224	224	Set Turn Speed
+225	225	Set Stamina Regeneration Percentage
+226	226	Set Knockback Percentage
+228	228	Ragdoll Revive Time
+233	233	Change Character Draw Mask (8 masks -> first 8 of 32)

@@ -1,0 +1,31 @@
+# startUp = the NPC's DS2 startUpStateType (GeneratorRegistParam): its signature pose. DS2 plays StartUp clip a75_01_{7100 + (startUp-2)*10} for it (Herald 2 -> 7100, Cale 4 -> 7120, Lenigrast 3 -> 7110); ds2-chr-tae makes that clip the DS3 idle loop.
+# DS2 NPCs placed in their DS3 slot by ds2-msb (characters built by ds2-chr-export / ds2-chr-havok / chr-model --ds2 /
+# ds2-chr-tae / chr-anims / chr-behbnd). Position/yaw = the NPC's DS2 GeneratorLocation (map-local; Majula has no
+# MapOffset). Params: a vanilla DS3 friendly NPC's NpcParam (Firelink 25000), ThinkParam 0 = no AI (stands in its idle,
+# as the c1000 bonfire flame does), TalkID 0 until DS2 talk is converted.
+# chr = the DS3 character ID the DS2 model is built under (Rules\ds2-chr-ids.tsv, DS2 c1000 -> c4000; vanilla DS3 IDs never: they replace DS3's own characters). ds2-spawns prints DS2 IDs: map them (ds2-chr-ids --map cNNNN).
+# ds2Map	chr	name	x	y	z	yaw	npcParam	think	talk	startUp
+m10_04_00_00	c7005	Emerald Herald	28.63	3.35	-16.47	157.4	25000	0	0	2
+m10_04_00_00	c7045	Laddersmith Gilligan	-48.28	5.87	-16.96	56.8	25000	0	0	4
+m10_04_00_00	c7430	Benhart of Jugo	-40.07	17.5	-76.32	0	25000	0	0	2
+m10_04_00_00	c7510	Cartographer Cale	-90.85	5.55	-0.95	-82.8	25000	0	0	4
+m10_04_00_00	c7540	Merchant Hag Melentia	-3.1	5.52	-27.17	-29.9	25000	0	0	2
+m10_04_00_00	c7620	Stone Trader Chloanne	1.96	5.55	-9.37	-117.8	25000	0	0	2
+m10_04_00_00	c7640	Blacksmith Lenigrast	-1.09	5.93	-0.12	147.3	25000	0	0	3
+m10_04_00_00	c7690	Licia of Lindeldt	-51.74	-2.44	63.29	169.4	25000	0	0	3
+m10_04_00_00	c7770	Sweet Shalquoir	-46.33	8.26	5.79	-180	25000	0	0	2
+# Things Betwixt (ds2-spawns m10_02_00_00; the three crones' gameplay models c7055/56/58 share anim set c7055, c70500-53 are cutscene-only; Dyna & Tillo use model c2250)
+m10_02_00_00	c7230	Milibeth	309.0067	-16.4167	102.6314	-16.36	25000	0	0	2
+m10_02_00_00	c7055	Strowen	309.754	-16.4432	107.6697	-103.63	25000	0	0	2
+m10_02_00_00	c7056	Morrel	308.3488	-16.4618	108.732	174.56	25000	0	0	2
+m10_02_00_00	c7058	Griant	312.0297	-16.3958	105.6577	16.37	25000	0	0	2
+# Forest of Fallen Giants (ds2-spawns m10_10_00_00: loose GeneratorParam/RegistParam; Cale, Melentia, Benhart stay at their Majula spots)
+m10_10_00_00	c7440	Mild Mannered Pate	-117.0944	-18.4322	-93.9016	90	25000	0	0	2
+m10_10_00_00	c7710	Royal Sorcerer Navlaan	-154.8603	-21.07	-25.3537	-65.45	25000	0	0	2
+# Heide's Tower, Huntsman's Copse, Path to Shaded Woods, Grave of Saints (ds2-spawns, 2026-10-28; summon phantoms/invaders c8xxx, Forlorn and Rosabeth (player rig), Invisible Hollow and the Rat King covenant rats left out)
+m10_31_00_00	c7690	Licia of Lindeldt	33.7794	8.8958	120.2772	82.4249	25000	0	0	2
+m10_31_00_00	c7850	Blue Sentinel Targray	-184.3059	24.0321	-12.0156	-109.09	25000	0	0	2
+m10_23_00_00	c7420	Creighton the Wanderer	-150.8349	48.0772	118.8044	-152.73	25000	0	0	2
+m10_23_00_00	c7700	Felkin the Outcast	1.8328	35.5315	80.6747	-25.0821	25000	0	0	2
+m10_23_00_00	c7830	Titchy Gren	-117.1089	69.1093	-26.622	138.4974	25000	0	0	2
+m10_29_00_00	c7430	Benhart of Jugo	5.7601	-0.7799	-17.5066	38.19	25000	0	0	2

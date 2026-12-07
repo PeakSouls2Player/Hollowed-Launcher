@@ -1,0 +1,22 @@
+# Bonfire Collection: track source, rules, tables, scripts and docs only (local repo, no remote)
+data/
+tools/
+out/
+**/bin/
+**/obj/
+.vs/
+# game-derived or binary files anywhere
+*.dcx
+*.bdt
+*.bnd
+*.dll
+*.exe
+*.pdb
+*.dds
+*.png
+*.jpg
+# backups made beside edited files (kept on disk, not tracked)
+*.before-*
+*.bak
+*.greybak
+*.log

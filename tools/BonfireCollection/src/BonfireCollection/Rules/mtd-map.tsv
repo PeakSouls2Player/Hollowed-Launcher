@@ -1,0 +1,6 @@
+# DS1 map material (MTD file name, regex) -> DS3 map MTD. DS1 M_*[DSB][L] = diffuse, specular, bump, lightmap;
+# DS3's M[ARSN] takes albedo, reflectance, shininess, normal (no lightmap: DS3 lights maps with GI). "_al" =
+# alpha-tested; DS1 marks those _Alp / [D] cut-outs / _Edge. Water and special shaders still use the plain rule.
+# ds1Mtd	ds3Mtd
+_Alp|_Edge	M[ARSN]_al.mtd
+.*	M[ARSN].mtd

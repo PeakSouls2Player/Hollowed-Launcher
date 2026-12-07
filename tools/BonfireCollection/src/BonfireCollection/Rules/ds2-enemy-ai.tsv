@@ -1,0 +1,10 @@
+# DS2 enemy variant (EnemyParam community name, first matching pattern wins) -> the DS3 Hollow variant that fights the
+# same way (NpcParam + NpcThinkParam, Smithbox DS3 row names), used by ds2-spawns for enemy rows. DS2's own AI scripts
+# (LogicComParam) aren't readable yet; these DS3 AIs ask for attack slots chr-anims fills with the DS2 clips.
+# regex	npcParam	think	why
+\((Bow|Crossbow)\)|Falconer|Archer	110040	110020	Hollow Soldier - Crossbow: keeps distance and shoots (eye/battle distance 30)
+\(Unarmed\)	110001	110001	Hollow Soldier - Firebomb: the Forest's unarmed Hollow Infantry on ledges throw firebombs in DS2
+Spear & Shield|Spear and Shield	110050	110050	Hollow Soldier - Spear and Shield
+Shield	110020	110010	Hollow Soldier - Sword and Shield: guards
+Dagger|Knife	110000	110060	Hollow Soldier - Dagger: quick
+.	110000	110000	Hollow Soldier - Straight Sword

@@ -1,0 +1,55 @@
+# DS2 WeaponTypeParam id range -> the DS3 EquipParamWeapon row used as template (moveset, hitbox, guard, sounds,
+# icons until DS2 icons are converted). The DS2 weapon keeps its own model, weight, durability, requirements and name;
+# its moveset is the template's DS3 moveset until DS2 movesets are converted (separate step). First matching row wins.
+# Types >= 500 are DS2 unique variants, mapped by class. Ids from Smithbox DS3 row names.
+# fromType	toType	ds3Template	class
+10	11	13400000	Pyromancy Flame
+20	29	11000000	Claw
+30	39	11010000	Fist (Caestus)
+40	49	1000000	Dagger
+60	69	3000000	Thrusting Sword (Estoc)
+62	62	3020000	Rapier
+70	79	12000000	Whip
+90	99	16000000	Twinblade (Sellsword Twinblades: DS3's paired-blade class, moveset 28, Spin Slash; DS2's double-ended model in the right hand, an empty left blade)
+100	109	9000000	Spear
+110	119	9200000	Lance (Pike)
+120	129	4030000	Curved Sword (Scimitar)
+130	139	5000000	Katana (Uchigatana)
+140	149	2010000	Straight Sword (Long Sword)
+150	159	10000000	Scythe (Great Scythe)
+160	169	6020000	Greatsword (Claymore)
+170	179	6040000	Ultra Greatsword (Zweihander)
+180	189	4060000	Curved Greatsword (Carthus)
+200	239	8010000	Hammer (Mace)
+240	269	8110000	Great Hammer (Great Mace)
+270	279	7000000	Axe (Hand Axe)
+280	289	7050000	Greataxe
+290	299	10030000	Halberd
+330	349	13060000	Staff (Sorcerer's Staff)
+350	359	13050000	Chime (Talisman)
+360	369	14060000	Bow (Longbow)
+370	379	13600000	Greatbow
+380	389	14040000	Crossbow (Light Crossbow)
+410	429	20000000	Small Shield (Buckler)
+430	459	20120000	Medium Shield (Kite Shield)
+460	469	22010000	Greatshield
+500	509	16000000	Twinblade variant (Sorcerer's Twinblade)
+510	519	2010000	Straight Sword variant
+520	529	6020000	Greatsword variant
+530	539	6040000	Ultra Greatsword variant
+540	559	13600000	Greatbow variant
+560	579	14040000	Crossbow variant
+580	589	20120000	Shield variant
+590	599	5000000	Katana variant
+600	609	11010000	Fist variant
+610	619	8010000	Hammer variant
+620	620	13120000	Spear catalyst (Pilgrim's Spontoon: a DS2 spear that is also a staff, cast point 200 on its head: Golden Ritual Spear, DS3's spear that casts sorceries)
+620	649	9000000	Spear variant
+650	659	13050000	Chime variant
+670	679	6040000	Ultra Greatsword variant
+680	689	10030000	Halberd variant
+690	699	8110000	Great Hammer variant
+700	709	9000000	Spear variant
+710	719	6020000	Greatsword variant
+730	739	13060000	Staff variant
+740	749	1000000	Dagger variant

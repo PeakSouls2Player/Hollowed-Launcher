@@ -1,0 +1,13 @@
+# DS2 WeaponTypeParam id range -> DS3 EquipParamWeapon row giving only the BEHAVIOUR (2026-12-01 rule, Michael: a template
+# change only changes behaviour, never the item's numbers): wepmotionCategory, guardmotionCategory, spAtkCategory,
+# swordArtsParamId, behaviorVariationId, wepmotionOneHandId, wepmotionBothHandId, enableParry, enableGuard. Everything else
+# stays the class template's (Rules\ds2-weapon-types.tsv) and DS2's own values. First matching row wins.
+# fromType	toType	ds3BehaviourTemplate	why
+385	385	14090000	Avelyn (DS2 type 385: every shot fires three bolts, DS2 anim 42210011): DS3 Avelyn's triple-shot set spAtk 84; numbers stay the Light Crossbow line's
+# 2026-12-03 (visualpass batch I): DS2 melee weapons that cast take a vanilla DS3 hybrid's casting set. DS3 casts on R2 (right
+# hand) / L2 (left hand) only for the spAtkCategory values c0000.hks lists (178 207 217 220 234 257, Ds2WeaponParams.Ds3CastCategories);
+# the school is the cast flag (DS2's allow flags, SetCastFlags). Sorcerer's Twinblade (500): no casting twinblade in DS3, keeps
+# Sellsword's set and gets a can't-carry line (GearPort Rules\ds3-tags.tsv).
+145	145	2160000	Blue Flame (DS2 straight sword, sorcery): Cleric's Candlestick's set (straight sword class 23, spAtk 207, art 202, variation 2340)
+201	201	8220000	Mace of the Insolent (DS2 mace, miracles): Heysel Pick's set (mace class 33, spAtk 220, art 1102, variation 3301); the school stays miracles
+620	620	13120000	Pilgrim's Spontoon (DS2 spear, sorcery): Golden Ritual Spear's set (spear class 36, spAtk 178, art 1304, variation 3600; also its class template)

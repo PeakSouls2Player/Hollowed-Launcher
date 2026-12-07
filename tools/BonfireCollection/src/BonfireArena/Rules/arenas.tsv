@@ -1,0 +1,14 @@
+# PvP arenas (Michael 2026-10-30). One arena per match: `arena build` writes a package per arena (map MSB + event script)
+# for the arena session's own me3 profile. kind: um = vanilla Undead Match map (spawns kept), trim = DS3 map copy with
+# enemies/items/NPCs/generators removed. A/B = spawns (each faces the other); bounds = world box, leaving it warps back to A.
+# Draft = spot picked from top-down renders, not yet seen in game. Undead Match names: menu FMG 506301-506304; which map is
+# which is inferred from geometry (m54 round, m47 Kiln's small ring).
+# id	name	map	kind	ax	ay	az	bx	by	bz	minx	miny	minz	maxx	maxy	maxz	note
+um-round-plaza	Round Plaza	m54_00_00_00	um	1.32	0.03	-13.36	-1.67	0.03	12.87	-20	-12	-20	20	20	20	FromSoftware duel points 5402600/5402610
+um-dragon-ruins	Dragon Ruins	m53_00_00_00	um	0.06	3.35	-16.26	0.11	3.44	15.36	-37	-10	-28	27	25	36	duel points 5302520/5302600
+um-kiln-of-flame	Kiln of Flame	m47_00_00_00	um	-118.29	81.59	98.33	-127.65	82.78	81.12	-150	65	60	-88	110	128	duel points 4702660/4702670
+um-grand-roof	Grand Roof	m46_00_00_00	um	-207.43	146.55	191.81	-173.65	147.29	190.21	-233	130	154	-145	175	241	no tagged duel points; 4602400/4602540 face each other
+ds3-pontiff	Pontiff courtyard	m37_00_00_00	trim	470	-219.4	-1192	540	-216.9	-1192	452	-240	-1232	560	-180	-1142	draft; garden courtyard east of Pontiff's church (floor -221..-211), bonfire hall below is out of bounds
+ds3-high-wall	High Wall courtyard	m30_00_00_00	trim	29	-9.1	110	29	-11.8	87	8	-30	55	50	15	128	draft; courtyard north of Vordt's arena
+ds3-archdragon-summit	Archdragon summit	m32_00_00_00	trim	-0.5	68.1	220	18.75	68.0	250	-22	55	198	42	100	272	draft; long summit strip (floor 67.7)
+ds3-archdragon-terraces	Archdragon round terraces	m32_00_00_00	trim	-110	61.2	260	-80	69.1	247	-134	50	224	-58	92	286	draft; round stone terraces by the Ancient Wyvern
