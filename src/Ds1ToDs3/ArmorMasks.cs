@@ -18,7 +18,7 @@ namespace GearPort.Ds1ToDs3;
 /// Rules (the piece's male part, bind pose; references are DS3's own parts in data\ds3\parts):
 /// <list type="bullet">
 /// <item>face #0-3: hidden when the source game hides it under that helm (DS1: invisibleFlag12/13; DS2: its interfere row
-/// culls group 11, 14 or 15; a visor's slit lets the rays below through: the Silver Knight Helm and DS2 Drangleic Helm showed a
+/// culls group 28 or 29, see Ds2FaceHidden; a visor's slit lets the rays below through: the Silver Knight Helm and DS2 Drangleic Helm showed a
 /// face inside, 2026-11-16 launcher sweep and game boot), or when the helm closes over the face: Rays 18 cm forward (-Z) from the central lower front of
 /// the default face (fg_a_0100: |x| &lt; 3.5 cm, below the median height; a hood's brim covers the forehead, a visor covers
 /// these): closed when half or more hit the helm. On DS3's own helms 85% agree with FromSoftware's face masks (closed 1111x vs
@@ -43,15 +43,23 @@ public static class ArmorMasks
     static readonly string[] Prefix = ["hd", "bd", "am", "lg"];
     public static bool Ported(int id) => id is >= 110_000_000 and < 130_000_000;
 
+    /// <summary>DS2 "helms" that are a patch on the face, not a cover: DS2 culls the head under them (28/29) because the piece
+    /// is the head, but on DS3's figure the port draws only its patch, so DS3's face stays (Hollow Skin, launcher preview).</summary>
+    static readonly HashSet<int> FaceOverlay = [120_124_000];
+
     public static int Run()
     {
         string reg = Program.Paths.GetValueOrDefault("reg", Ds3From1.RegOut);
         var partDirs = Program.Paths.GetValueOrDefault("parts", WeaponModels.PartsDir).Split(';', StringSplitOptions.RemoveEmptyEntries);
         bool apply = Program.Paths.GetValueOrDefault("apply") == "1";
+        bool faceOnly = Program.Paths.GetValueOrDefault("face-only") == "1";
+        var onlyRows = Program.Paths.TryGetValue("rows", out var rowList) ? rowList.Split(',').Select(int.Parse).ToHashSet() : null;
         string refDir = Ds3From1.Ds3Parts;
 
         var refs = Reference(refDir, 1500);
         var face = FacePoints(refDir);
+        var front = FacePoints(refDir, lowerOnly: false);
+        var diag = new System.Collections.Concurrent.ConcurrentDictionary<int, string>();
         var r3 = new Ds3Regulation(reg);
         var prot = r3["EquipParamProtector"];
         // how much of each section DS3's own pieces cover when FromSoftware hides it (median per slot and group): a port keeps a
@@ -70,7 +78,8 @@ public static class ArmorMasks
         var median = vanillaCover.ToDictionary(kv => kv.Key, kv => { var a = kv.Value.Order().ToArray(); return a[a.Length / 2]; });
         var rows = prot.Rows.Where(r => Ported(r.ID) && I(r, "protectorCategory") <= 3).ToList();
         var ds1FaceHidden = Ds1FaceHidden();
-        foreach (var (k, v) in Ds2FaceHidden()) ds1FaceHidden[k] = v;
+        var ds2Visor = new HashSet<int>();
+        foreach (var (k, v) in Ds2FaceHidden(ds2Visor)) ds1FaceHidden[k] = v;
         string? Part(int cat, string g, int model)
         {
             foreach (var d in partDirs) { var p = Path.Combine(d, $"{Prefix[cat]}_{g}_{model:D4}.partsbnd.dcx"); if (File.Exists(p)) return p; }
@@ -95,8 +104,14 @@ public static class ArmorMasks
             {
                 // a DS1 helm: DS1's own answer (its face-hiding flags), since a visor's slit lets the rays through and DS1 itself
                 // drew no face behind it; a DS2 helm: the helm's geometry
-                bool sourceHides = ds1FaceHidden.TryGetValue(r.ID, out bool ds1Hides) && ds1Hides;
-                closed = sourceHides || (face.Count > 0 && face.Count(p => mesh.Hit(p - Vector3.UnitZ * 0.003f, -Vector3.UnitZ, 0.18f)) >= face.Count * 0.5);
+                double lowerHit = HitFront(mesh, face), frontHit = HitFront(mesh, front);
+                bool sourceHides = !FaceOverlay.Contains(r.ID) && ds1FaceHidden.TryGetValue(r.ID, out bool ds1Hides) && ds1Hides
+                    // DS2 groups 11/14-15: only where the helm stands in front of about half the face (a visor: Drangleic,
+                    // Throne Watcher, Sanctum Knight; Leydia Black Hood's veil, 0.48: open, the face showed through its slit in
+                    // the launcher sweep of 2026-12-06; Bell Keeper Helmet's grille, 0.45, stays open), see Ds2FaceHidden
+                    || ds2Visor.Contains(r.ID) && frontHit >= 0.46;
+                closed = sourceHides || (face.Count > 0 && lowerHit >= 0.5);
+                diag[r.ID] = $"lower {lowerHit:0.00} front {frontHit:0.00}";
                 // #4 is the chin and beard (fg_a_0100 y 1.50-1.53): hidden too where the source game hides the whole face, as 8
                 // vanilla closed helms do (11111); a beard showed under the DS2 Drangleic Helm's visor in game (2026-11-16)
                 if (closed) hide.AddRange(sourceHides ? [0, 1, 2, 3, 4] : [0, 1, 2, 3]);
@@ -123,11 +138,15 @@ public static class ArmorMasks
         {
             if (!plans.TryGetValue(r.ID, out var plan)) continue;
             string before = Hidden(r), gBefore = I(r, "equipModelGender").ToString();
-            for (int g = 0; g < 81; g++) Set(r, $"Mask{g:D2}", plan.Hide.Contains(g) ? 1 : 0);
-            if (plan.Gender != I(r, "equipModelGender")) { Set(r, "equipModelGender", plan.Gender); genders++; }
+            // --face-only 1: the helms' face groups #0-4 only, every other mask and the gender as the regulation has them
+            if (faceOnly && I(r, "protectorCategory") != 0) continue;
+            // --rows a,b,c: only these rows
+            if (onlyRows != null && !onlyRows.Contains(r.ID)) continue;
+            for (int g = 0; g < (faceOnly ? 5 : 81); g++) Set(r, $"Mask{g:D2}", plan.Hide.Contains(g) ? 1 : 0);
+            if (!faceOnly && plan.Gender != I(r, "equipModelGender")) { Set(r, "equipModelGender", plan.Gender); genders++; }
             string after = Hidden(r);
             if (after != before || gBefore != plan.Gender.ToString()) changed++;
-            log.Add($"{r.ID}\t{r.Name}\tgender {gBefore}->{plan.Gender}\thide [{before}] -> [{after}]");
+            log.Add($"{r.ID}\t{r.Name}\tgender {gBefore}->{plan.Gender}\thide [{before}] -> [{after}]{(diag.TryGetValue(r.ID, out var d) ? "\t" + d : "")}");
         }
         Directory.CreateDirectory(Path.Combine(Program.Paths["out"], "ds3"));
         File.WriteAllLines(Path.Combine(Program.Paths["out"], "ds3", "armor-masks.tsv"), new[] { "row\tname\tgender\tmasks" }.Concat(log.OrderBy(l => l)));
@@ -157,9 +176,14 @@ public static class ArmorMasks
     }
 
     /// <summary>DS3 row → whether DS2 hides the face under that helm: Bonfire's Rules\ds2-face-hide.tsv (ds2-face-hide: the
-    /// helm's EquipInterfereParam cullingGroupNN_0). Closed and visored helms (Faraam, Alva, Royal Soldier, Ruin, Throne
-    /// Watcher, Drangleic) cull group 11 and/or 14-15; open hats and hoods only 12 or 13. Empty when the TSV is missing.</summary>
-    static Dictionary<int, bool> Ds2FaceHidden()
+    /// helm's EquipInterfereParam cullingGroupNN_0). Groups 28/29 mark the closed helms whose shell sits close round the face
+    /// (Loyce, Catarina, Ruin, Smelter Demon: the forward rays miss their narrow face plates). Groups 11 and 14-15 do not mean a
+    /// hidden face: DS2 culls them under open hoods, coifs and hats too (Imperious Helm, Cale's Helm, Targray's Helm, Saint's
+    /// Hood, Traveling Merchant Hat ...), and DS3 then drew a black hole where the face was (in-game boot, 2026-12-06).
+    /// So 11/14/15 only go into <paramref name="visor"/>: they count where the helm also stands in front of half the face
+    /// (Drangleic, Throne Watcher, Sanctum Knight; a beard showed under the Drangleic Helm's visor without #4 hidden,
+    /// 2026-11-16). Empty when the TSV is missing.</summary>
+    static Dictionary<int, bool> Ds2FaceHidden(HashSet<int> visor)
     {
         var result = new Dictionary<int, bool>();
         string tsv = Program.Paths.GetValueOrDefault("ds2-face-hide", @"C:\Modding\BonfireCollection\src\BonfireCollection\Rules\ds2-face-hide.tsv");
@@ -168,7 +192,9 @@ public static class ArmorMasks
         {
             var c = l.Split('\t');
             if (c.Length < 3 || !int.TryParse(c[0], out int row)) continue;
-            result[row] = c[2].Split(',', StringSplitOptions.RemoveEmptyEntries).Any(g => g is "11" or "14" or "15");
+            var groups = c[2].Split(',', StringSplitOptions.RemoveEmptyEntries);
+            result[row] = groups.Any(g => g is "28" or "29");
+            if (groups.Any(g => g is "11" or "14" or "15")) visor.Add(row);
         }
         return result;
     }
@@ -190,7 +216,7 @@ public static class ArmorMasks
 
     /// <summary>Central front points of DS3's default face (fg_a_0100; it spans z -0.104..0.001 in front of the head, so the face
     /// looks along -Z).</summary>
-    static List<Vector3> FacePoints(string dir)
+    static List<Vector3> FacePoints(string dir, bool lowerOnly = true)
     {
         string p = Path.Combine(dir, "fg_a_0100.partsbnd.dcx");
         if (!File.Exists(p)) return [];
@@ -201,8 +227,12 @@ public static class ArmorMasks
         if (front.Count == 0) return [];
         float yMid = front.Select(p => p.Y).Order().ElementAt(front.Count / 2);
         // the lower face (nose, mouth, chin): a hood's brim sits over the forehead, a visor covers these
-        return front.Where(p => MathF.Abs(p.X) < 0.035f && p.Y < yMid).ToList();
+        return front.Where(p => MathF.Abs(p.X) < 0.035f && (!lowerOnly || p.Y < yMid)).ToList();
     }
+
+    /// <summary>Fraction of face points whose forward ray (-Z) hits the helm within 18 cm.</summary>
+    static double HitFront(RayMesh m, List<Vector3> pts) =>
+        pts.Count == 0 ? 0 : pts.Count(p => m.Hit(p - Vector3.UnitZ * 0.003f, -Vector3.UnitZ, 0.18f)) / (double)pts.Count;
 
     /// <summary>Vertices (with normals) of every #NN# mesh of DS3's own male/unisex body parts, per group, subsampled.</summary>
     static Dictionary<int, List<(Vector3 P, Vector3 N)>> Reference(string dir, int maxPerGroup)
